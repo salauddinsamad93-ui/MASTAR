@@ -5,7 +5,6 @@ Full local setup combining the **Vexiso Seller Admin Panel** (`vexiso-seller`) a
 ## Apps in this workspace
 - **`vexiso-seller/`** — Active Seller Admin Panel (Vite + React 19 + TypeScript + Tailwind v4, default port `3000`)
 - **`Sellora_v1/`** — Active Customer Storefront & Express/Gemini AI Server (Vite + React 19 + TypeScript + Express, port `3001` via `.env`)
-- **`Vexiso_seller_admin_panel/`** — Earlier `2026-12-15` snapshot of the Seller Admin Panel (included for reference; configured for the same Supabase project)
 - **`supabase/migrations/0001_initial_schema.sql`** — Full idempotent SQL schema (16 tables, indexes, RLS policies, 3 storage buckets, Realtime publications, seed data)
 
 ## Local Setup
