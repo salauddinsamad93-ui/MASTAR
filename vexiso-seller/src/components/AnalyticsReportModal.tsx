@@ -285,6 +285,28 @@ export function AnalyticsReportModal({
   const { stepBack } = useBackNav();
   useBackLayer(Boolean(confirmTarget), () => setConfirmTarget(null));
 
+  useEffect(() => {
+    if (!open || confirmTarget || deleting) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, confirmTarget, deleting, onClose]);
+
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
   const meta = REPORT_META[reportType];
   const HeaderIcon = meta.icon;
 
@@ -526,22 +548,25 @@ export function AnalyticsReportModal({
         {
           label: lang === 'bn' ? 'মোট বিক্রি (Total Sales)' : 'Total Sales',
           value: formatTaka(totalSales, lang),
-          tone: 'text-emerald-700',
+          tone: 'text-emerald-700 dark:text-emerald-400',
         },
         {
           label: lang === 'bn' ? 'প্রোডাক্ট খরচ (Product Cost)' : 'Product Cost',
           value: formatTaka(totalCost, lang),
-          tone: 'text-slate-900',
+          tone: 'text-slate-900 dark:text-slate-100',
         },
         {
           label: lang === 'bn' ? 'নিট লাভ (সব বাদে)' : 'Net Profit',
           value: formatTaka(actualNetProfit, lang),
-          tone: actualNetProfit >= 0 ? 'text-violet-700' : 'text-rose-700',
+          tone:
+            actualNetProfit >= 0
+              ? 'text-violet-700 dark:text-violet-400'
+              : 'text-rose-700 dark:text-rose-400',
         },
         {
           label: lang === 'bn' ? 'ডিসকাউন্ট বাদ' : 'Discounts',
           value: formatTaka(totalDiscounts, lang),
-          tone: 'text-slate-700',
+          tone: 'text-slate-700 dark:text-slate-300',
         },
       ];
     }
@@ -681,7 +706,7 @@ export function AnalyticsReportModal({
                         key={tab.key}
                         type="button"
                         onClick={() => setChannelFilter(tab.key)}
-                        className={`flex items-center justify-center gap-1 min-w-0 px-1.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer${
+                        className={`flex items-center justify-center gap-1 min-w-0 px-1.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                           active
                             ? 'bg-white text-slate-900 shadow-xs font-semibold dark:bg-slate-900 dark:text-slate-100'
                             : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -692,10 +717,10 @@ export function AnalyticsReportModal({
                           {lang === 'bn' ? tab.labelBn : tab.labelEn}
                         </span>
                         <span
-                          className={`shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold font-mono tabular-nums${
+                          className={`shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold font-mono tabular-nums ${
                             active
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-slate-200/90 text-slate-700 dark:text-slate-300'
+                              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                              : 'bg-slate-200/90 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
                           }`}
                         >
                           {tab.count}
@@ -749,7 +774,7 @@ export function AnalyticsReportModal({
                         setFromDate(chip.from);
                         setToDate(chip.to);
                       }}
-                      className={`min-h-[30px] px-2.5 py-1 text-[11px] font-semibold rounded-md active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap cursor-pointer${
+                      className={`min-h-[30px] px-2.5 py-1 text-[11px] font-semibold rounded-md active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap cursor-pointer ${
                         activePreset === chip.key
                           ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                           : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -801,7 +826,7 @@ export function AnalyticsReportModal({
                 >
                   <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
                   <p
-                    className={`font-display text-lg sm:text-2xl font-bold tabular-nums${
+                    className={`font-display text-lg sm:text-2xl font-bold tabular-nums ${
                       'tone' in stat && stat.tone ? stat.tone : 'text-slate-900 dark:text-slate-100'
                     }`}
                   >
@@ -874,11 +899,15 @@ export function AnalyticsReportModal({
                       )}
                     </defs>
 
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke={isDark ? '#334155' : '#E2E8F0'}
+                    />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 11, fill: '#64748B' }}
-                      axisLine={{ stroke: '#E2E8F0' }}
+                      tick={{ fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' }}
+                      axisLine={{ stroke: isDark ? '#334155' : '#E2E8F0' }}
                       tickLine={false}
                       interval="preserveStartEnd"
                       minTickGap={22}
@@ -886,7 +915,7 @@ export function AnalyticsReportModal({
                     <YAxis
                       domain={[0, yMax]}
                       width={56}
-                      tick={{ fontSize: 11, fill: '#64748B' }}
+                      tick={{ fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' }}
                       axisLine={false}
                       tickLine={false}
                       allowDecimals={false}
@@ -895,20 +924,22 @@ export function AnalyticsReportModal({
                     <Tooltip
                       cursor={{ stroke: meta.strokeColor, strokeWidth: 1.5, strokeDasharray: '4 4' }}
                       contentStyle={{
-                        backgroundColor: '#FFFFFF',
+                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                         borderRadius: '12px',
-                        border: '1px solid #E2E8F0',
+                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
                         padding: '10px 14px',
-                        color: '#0F172A',
+                        color: isDark ? '#F1F5F9' : '#0F172A',
                         fontSize: '12px',
-                        boxShadow: '0 12px 30px rgba(15,23,42,0.12)',
+                        boxShadow: isDark
+                          ? '0 12px 30px rgba(0,0,0,0.45)'
+                          : '0 12px 30px rgba(15,23,42,0.12)',
                       }}
                       labelStyle={{
-                        color: '#64748B',
+                        color: isDark ? '#94A3B8' : '#64748B',
                         fontWeight: 600,
                         marginBottom: '4px',
                       }}
-                      itemStyle={{ color: '#0F172A', fontWeight: 700 }}
+                      itemStyle={{ color: isDark ? '#F1F5F9' : '#0F172A', fontWeight: 700 }}
                       labelFormatter={(_label, payload) => {
                         const first = payload?.[0]?.payload as { fullLabel?: string } | undefined;
                         return first?.fullLabel || String(_label);
@@ -940,7 +971,12 @@ export function AnalyticsReportModal({
                       filter={`url(#glow-${reportType})`}
                       fillOpacity={1}
                       fill={`url(#${gradientId})`}
-                      activeDot={{ r: 6, strokeWidth: 2.5, stroke: '#FFFFFF', fill: meta.strokeColor }}
+                      activeDot={{
+                        r: 6,
+                        strokeWidth: 2.5,
+                        stroke: isDark ? '#0F172A' : '#FFFFFF',
+                        fill: meta.strokeColor,
+                      }}
                     />
 
                     {reportType === 'fulfillment' && (
@@ -952,7 +988,12 @@ export function AnalyticsReportModal({
                         strokeWidth={2.5}
                         fillOpacity={1}
                         fill={`url(#${secondaryGradientId})`}
-                        activeDot={{ r: 5.5, strokeWidth: 2, stroke: '#FFFFFF', fill: '#E11D48' }}
+                        activeDot={{
+                          r: 5.5,
+                          strokeWidth: 2,
+                          stroke: isDark ? '#0F172A' : '#FFFFFF',
+                          fill: '#E11D48',
+                        }}
                       />
                     )}
                   </AreaChart>
@@ -1018,8 +1059,8 @@ export function AnalyticsReportModal({
                                 {formatTaka(p.selling_price, lang)}
                               </p>
                               <p
-                                className={`text-xs font-mono tabular-nums${
-                                  isLow ? 'text-rose-600 font-semibold' : 'text-slate-500 dark:text-slate-400'
+                                className={`text-xs font-mono tabular-nums ${
+                                  isLow ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
                                 }`}
                               >
                                 {p.stock} {lang === 'bn' ? 'পিস' : 'units'}

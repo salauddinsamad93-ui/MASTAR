@@ -39,7 +39,7 @@ interface MessagesViewProps {
   messages: StoreMessageRecord[];
   loading: boolean;
   tableMissing?: boolean;
-  onMessagesChange: (next: StoreMessageRecord[]) => void;
+  onMessagesChange: React.Dispatch<React.SetStateAction<StoreMessageRecord[]>>;
   onRefresh: () => Promise<void>;
   onErrorToast?: (title: string, message: string) => void;
 }
@@ -195,8 +195,8 @@ export function MessagesView({
       .map((m) => m.id);
     if (unreadIds.length > 0) {
       const idSet = new Set(unreadIds);
-      onMessagesChange(
-        messages.map((m) => (idSet.has(m.id) ? { ...m, is_read: true } : m))
+      onMessagesChange((prev) =>
+        prev.map((m) => (idSet.has(m.id) ? { ...m, is_read: true } : m))
       );
       markStoreMessagesRead(store.id, unreadIds).catch(() => {});
     }
@@ -217,8 +217,8 @@ export function MessagesView({
 
     if (unreadIds.length > 0) {
       const idSet = new Set(unreadIds);
-      onMessagesChange(
-        messages.map((m) => (idSet.has(m.id) ? { ...m, is_read: true } : m))
+      onMessagesChange((prev) =>
+        prev.map((m) => (idSet.has(m.id) ? { ...m, is_read: true } : m))
       );
       markStoreMessagesRead(store.id, unreadIds).catch(() => {});
     }
@@ -288,14 +288,14 @@ export function MessagesView({
     try {
       const res = await sendSellerMessageReply(store.id, target, replyText);
       if (res.mode === 'updated') {
-        onMessagesChange(
-          messages.map((m) => (m.id === res.record.id ? res.record : m))
+        onMessagesChange((prev) =>
+          prev.map((m) => (m.id === res.record.id ? res.record : m))
         );
       } else {
-        onMessagesChange(
-          messages.some((m) => m.id === res.record.id)
-            ? messages.map((m) => (m.id === res.record.id ? res.record : m))
-            : [res.record, ...messages.map((m) => (m.id === target.id ? { ...m, is_read: true } : m))]
+        onMessagesChange((prev) =>
+          prev.some((m) => m.id === res.record.id)
+            ? prev.map((m) => (m.id === res.record.id ? res.record : m))
+            : [res.record, ...prev.map((m) => (m.id === target.id ? { ...m, is_read: true } : m))]
         );
       }
       setReplyText('');
@@ -326,8 +326,7 @@ export function MessagesView({
     try {
       await deleteStoreMessagesByIds(store.id, ids);
       const idSet = new Set(ids);
-      const remaining = messages.filter((m) => !idSet.has(m.id));
-      onMessagesChange(remaining);
+      onMessagesChange((prev) => prev.filter((m) => !idSet.has(m.id)));
 
       if (deleteConfirm.type === 'thread') {
         if (selectedKey === deleteConfirm.thread.key) {
@@ -444,7 +443,7 @@ export function MessagesView({
                   placeholder={
                     lang === 'bn' ? 'নাম, ফোন বা মেসেজ খুঁজুন...' : 'Search name, phone, or message...'
                   }
-                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700"
+                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                 />
               </div>
             </div>
@@ -756,7 +755,7 @@ export function MessagesView({
                           ? 'নোটিফিকেশনের শিরোনাম (যেমন: স্পেশাল ডিসকাউন্ট / আপডেট)'
                           : 'Notification title (e.g., Delivery Update / Special Offer)'
                       }
-                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
                     />
                   )}
 

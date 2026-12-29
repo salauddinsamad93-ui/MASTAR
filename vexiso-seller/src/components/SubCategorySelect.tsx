@@ -99,13 +99,19 @@ export function SubCategorySelect({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className={`w-full min-h-[44px] px-3.5 py-2 text-left text-sm bg-white border rounded-lg flex items-center justify-between gap-2 transition-colors cursor-pointer dark:bg-slate-900${
+        className={`w-full min-h-[44px] px-3.5 py-2 text-left text-sm bg-white border rounded-lg flex items-center justify-between gap-2 transition-colors cursor-pointer dark:bg-slate-900 ${
           open
             ? 'border-teal-600 ring-2 ring-teal-600/20'
             : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
         }`}
       >
-        <span className={value ? 'text-slate-900 truncate' : 'text-slate-400 truncate'}>
+        <span
+          className={
+            value
+              ? 'text-slate-900 dark:text-slate-100 truncate'
+              : 'text-slate-400 dark:text-slate-500 truncate'
+          }
+        >
           {value
             ? getCategoryLabel(value, lang)
             : lang === 'bn'
@@ -113,7 +119,7 @@ export function SubCategorySelect({
               : 'Choose a sub-category...'}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform${
+          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
             open ? 'rotate-180 text-teal-700 dark:text-teal-400' : ''
           }`}
         />
@@ -173,7 +179,7 @@ export function SubCategorySelect({
                     placeholder={
                       lang === 'bn' ? 'সাব-ক্যাটাগরি খুঁজুন...' : 'Search sub-categories...'
                     }
-                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -202,16 +208,16 @@ export function SubCategorySelect({
                                 onChange(sub.value);
                                 setOpen(false);
                               }}
-                              className={`w-full min-h-[50px] px-4 py-3 text-left text-sm flex items-center justify-between gap-3 cursor-pointer transition-colors${
+                              className={`w-full min-h-[50px] px-4 py-3 text-left text-sm flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                                 isSelected
-                                  ? 'bg-teal-50/45 text-slate-900 font-bold dark:text-slate-100'
+                                  ? 'bg-teal-50/45 text-slate-900 font-bold dark:bg-teal-950/35 dark:text-slate-100'
                                   : 'bg-white text-slate-800 hover:bg-slate-50 font-medium dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
                               }`}
                             >
                               <span className="truncate">{lang === 'bn' ? sub.bn : sub.en}</span>
                               <span
                                 aria-hidden="true"
-                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors${
+                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                                   isSelected
                                     ? 'border-teal-600 bg-white dark:bg-slate-900'
                                     : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'

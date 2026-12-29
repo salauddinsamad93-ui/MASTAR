@@ -373,55 +373,55 @@ export const ORDER_STATUS_META: Record<
   pending_12h: {
     en: 'Pending (12h)',
     bn: 'পেন্ডিং (১২ ঘন্টা)',
-    colorClass: 'text-amber-700 bg-amber-50 border-amber-200',
+    colorClass: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/70',
     dotColor: 'bg-amber-600',
   },
   confirmed: {
     en: 'Confirmed',
     bn: 'কনফার্মড',
-    colorClass: 'text-sky-700 bg-sky-50 border-sky-200',
+    colorClass: 'text-sky-700 bg-sky-50 border-sky-200 dark:text-sky-300 dark:bg-sky-950/40 dark:border-sky-800/70',
     dotColor: 'bg-sky-600',
   },
   packed: {
     en: 'Packed',
     bn: 'প্যাক করা হয়েছে',
-    colorClass: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+    colorClass: 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/70',
     dotColor: 'bg-indigo-600',
   },
   shipped: {
     en: 'Shipped',
     bn: 'কুরিয়ারে পাঠানো হয়েছে',
-    colorClass: 'text-teal-700 bg-teal-50 border-teal-200',
+    colorClass: 'text-teal-700 bg-teal-50 border-teal-200 dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70',
     dotColor: 'bg-teal-600',
   },
   delivered: {
     en: 'Delivered',
     bn: 'ডেলিভারি সম্পন্ন',
-    colorClass: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    colorClass: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800/70',
     dotColor: 'bg-emerald-600',
   },
   return_requested: {
     en: 'Return Requested',
     bn: 'রিটার্ন/রিফান্ড আবেদন',
-    colorClass: 'text-amber-800 bg-amber-50 border-amber-200',
+    colorClass: 'text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/70',
     dotColor: 'bg-amber-500',
   },
   cancelled: {
     en: 'Cancelled',
     bn: 'বাতিল',
-    colorClass: 'text-rose-700 bg-rose-50 border-rose-200',
+    colorClass: 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-800/70',
     dotColor: 'bg-rose-600',
   },
   returned: {
     en: 'Returned',
     bn: 'রিটার্ন হয়েছে',
-    colorClass: 'text-slate-700 bg-slate-100 border-slate-200',
+    colorClass: 'text-slate-700 bg-slate-100 border-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:border-slate-700',
     dotColor: 'bg-slate-500',
   },
   refunded: {
     en: 'Refunded',
     bn: 'রিফান্ড সম্পন্ন',
-    colorClass: 'text-teal-700 bg-teal-50 border-teal-200',
+    colorClass: 'text-teal-700 bg-teal-50 border-teal-200 dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70',
     dotColor: 'bg-teal-600',
   },
 };
@@ -430,22 +430,22 @@ export const PLAN_META: Record<PlanTier, { en: string; bn: string; style: string
   starter: {
     en: 'Starter',
     bn: 'স্টার্টার',
-    style: 'text-slate-700 bg-slate-100 border-slate-200',
+    style: 'text-slate-700 bg-slate-100 border-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:border-slate-700',
   },
   business: {
     en: 'Business',
     bn: 'বিজনেস',
-    style: 'text-teal-800 bg-teal-50 border-teal-200',
+    style: 'text-teal-800 bg-teal-50 border-teal-200 dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70',
   },
   pro: {
     en: 'Pro',
     bn: 'প্রো',
-    style: 'text-slate-900 bg-amber-50 border-amber-300',
+    style: 'text-slate-900 bg-amber-50 border-amber-300 dark:text-amber-200 dark:bg-amber-950/40 dark:border-amber-700/70',
   },
   vip_free: {
     en: 'VIP Free',
     bn: 'ভিআইপি ফ্রি',
-    style: 'text-emerald-800 bg-emerald-50 border-emerald-200',
+    style: 'text-emerald-800 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800/70',
   },
 };
 

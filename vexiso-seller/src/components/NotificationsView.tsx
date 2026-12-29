@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -55,7 +55,7 @@ const CATEGORY_OPTIONS: Array<{
     bn: 'নতুন অর্ডার',
     hintEn: 'Instant chime & alert on new customer orders',
     hintBn: 'নতুন অর্ডার এলেই সাথে সাথে অ্যালার্ট',
-    accentBg: 'bg-indigo-100 text-indigo-700',
+    accentBg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
     icon: ShoppingBag,
   },
   {
@@ -64,7 +64,7 @@ const CATEGORY_OPTIONS: Array<{
     bn: 'বাতিল ও রিটার্ন',
     hintEn: 'Alert when an order is cancelled or returned',
     hintBn: 'অর্ডার বাতিল বা রিটার্ন হলে জানাবে',
-    accentBg: 'bg-rose-100 text-rose-700',
+    accentBg: 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
     icon: RotateCcw,
   },
   {
@@ -73,7 +73,7 @@ const CATEGORY_OPTIONS: Array<{
     bn: 'কম স্টক অ্যালার্ট',
     hintEn: 'Notify when stock drops to 5 units or less',
     hintBn: 'স্টক ৫টি বা তার কম হলে সতর্ক করবে',
-    accentBg: 'bg-amber-100 text-amber-700',
+    accentBg: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
     icon: AlertTriangle,
   },
   {
@@ -82,7 +82,7 @@ const CATEGORY_OPTIONS: Array<{
     bn: 'নতুন কাস্টমার রিভিউ',
     hintEn: 'Alert when a buyer posts a product rating',
     hintBn: 'কাস্টমার নতুন রিভিউ দিলে জানাবে',
-    accentBg: 'bg-emerald-100 text-emerald-700',
+    accentBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
     icon: MessageSquare,
   },
   {
@@ -91,7 +91,7 @@ const CATEGORY_OPTIONS: Array<{
     bn: 'নতুন কাস্টমার মেসেজ',
     hintEn: 'Alert when a customer sends an inquiry or chat message',
     hintBn: 'কাস্টমার মেসেজ বা প্রশ্ন পাঠালে সাথে সাথে জানাবে',
-    accentBg: 'bg-cyan-100 text-cyan-700',
+    accentBg: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300',
     icon: MessageCircle,
   },
   {
@@ -100,7 +100,7 @@ const CATEGORY_OPTIONS: Array<{
     bn: 'দৈনিক আপডেট ও সারসংক্ষেপ',
     hintEn: 'Daily sales recap & store status alerts',
     hintBn: 'বিক্রির সারসংক্ষেপ ও স্টোর আপডেট',
-    accentBg: 'bg-violet-100 text-violet-700',
+    accentBg: 'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
     icon: Sparkles,
   },
 ];
@@ -108,17 +108,17 @@ const CATEGORY_OPTIONS: Array<{
 function getNotifVisual(type?: string | null) {
   switch (type) {
     case 'new_orders':
-      return { icon: ShoppingBag, bg: 'bg-indigo-100 text-indigo-700' };
+      return { icon: ShoppingBag, bg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300' };
     case 'cancellations_returns':
-      return { icon: RotateCcw, bg: 'bg-rose-100 text-rose-700' };
+      return { icon: RotateCcw, bg: 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' };
     case 'low_stock':
-      return { icon: AlertTriangle, bg: 'bg-amber-100 text-amber-700' };
+      return { icon: AlertTriangle, bg: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' };
     case 'new_reviews':
-      return { icon: MessageSquare, bg: 'bg-emerald-100 text-emerald-700' };
+      return { icon: MessageSquare, bg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' };
     case 'new_messages':
-      return { icon: MessageCircle, bg: 'bg-cyan-100 text-cyan-700' };
+      return { icon: MessageCircle, bg: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300' };
     default:
-      return { icon: Bell, bg: 'bg-teal-100 text-teal-700' };
+      return { icon: Bell, bg: 'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300' };
   }
 }
 
@@ -138,6 +138,9 @@ export function NotificationsView({
   onRequestBrowserPush,
 }: NotificationsViewProps) {
   const [tab, setTab] = useState<'alerts' | 'settings'>(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
@@ -324,9 +327,13 @@ export function NotificationsView({
             {lang === 'bn' ? 'নোটিফিকেশন সেন্টার' : 'Notifications'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5 dark:text-slate-400">
-            {lang === 'bn'
-              ? 'মুছতে যেকোনো নোটিফিকেশনে চেপে ধরুন অথবা Select চাপুন'
-              : 'Long-press any alert or tap Select to multi-delete'}
+            {tab === 'settings'
+              ? lang === 'bn'
+                ? 'অ্যালার্ট সাউন্ড, ক্যাটাগরি ও পুশ নোটিফিকেশন নিয়ন্ত্রণ করুন'
+                : 'Manage alert sounds, categories, and push notifications'
+              : lang === 'bn'
+                ? 'মুছতে যেকোনো নোটিফিকেশনে চেপে ধরুন অথবা Select চাপুন'
+                : 'Long-press any alert or tap Select to multi-delete'}
           </p>
         </div>
 
@@ -335,7 +342,7 @@ export function NotificationsView({
           <button
             type="button"
             onClick={() => setTab('alerts')}
-            className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out flex items-center gap-1.5 cursor-pointer${
+            className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out flex items-center gap-1.5 cursor-pointer ${
               tab === 'alerts'
                 ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800'
@@ -353,7 +360,7 @@ export function NotificationsView({
               exitSelectionMode();
               setTab('settings');
             }}
-            className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out flex items-center gap-1.5 cursor-pointer${
+            className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out flex items-center gap-1.5 cursor-pointer ${
               tab === 'settings'
                 ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800'
@@ -467,7 +474,7 @@ export function NotificationsView({
                     type="button"
                     disabled={clearingAll || clearingRead}
                     onClick={handleClearAll}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg hover:shadow-xs active:scale-[0.96] disabled:opacity-50 transition-all duration-150 ease-out cursor-pointer dark:bg-rose-950/40 dark:border-rose-900/70"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg hover:shadow-xs active:scale-[0.96] disabled:opacity-50 transition-all duration-150 ease-out cursor-pointer dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 dark:border-rose-900/70"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>
@@ -536,17 +543,17 @@ export function NotificationsView({
                       onClick={() => handleItemClick(n)}
                       className={`px-4 py-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-teal-50/80'
+                          ? 'bg-teal-50/80 dark:bg-teal-950/40'
                           : n.is_read
                             ? 'bg-white hover:bg-slate-50/70 dark:bg-slate-900 dark:hover:bg-slate-800/60'
-                            : 'bg-indigo-50/35 hover:bg-indigo-50/60'
+                            : 'bg-indigo-50/35 hover:bg-indigo-50/60 dark:bg-indigo-950/25 dark:hover:bg-indigo-950/40'
                       }`}
                     >
                       {/* Circular Multi-Select Checkbox */}
                       {selectionMode && (
                         <div className="pt-1 shrink-0">
                           <span
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors${
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
                               isSelected
                                 ? 'bg-teal-600 border-teal-600 text-white'
                                 : 'bg-white border-slate-300 dark:bg-slate-900 dark:border-slate-600'
@@ -568,7 +575,7 @@ export function NotificationsView({
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-start justify-between gap-2">
                           <p
-                            className={`text-sm leading-snug${
+                            className={`text-sm leading-snug ${
                               n.is_read ? 'font-medium text-slate-800 dark:text-slate-200' : 'font-bold text-slate-900 dark:text-slate-100'
                             }`}
                           >
@@ -613,7 +620,7 @@ export function NotificationsView({
           {/* Master Sound Chime */}
           <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0 dark:text-teal-400">
+              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0 dark:bg-teal-950/50 dark:text-teal-400">
                 <Volume2 className="w-5 h-5" />
               </div>
               <div>

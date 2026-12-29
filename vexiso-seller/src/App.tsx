@@ -119,7 +119,7 @@ export default function App() {
     }
   });
 
-  const { themeMode, setThemeMode } = useSellerTheme();
+  const { isDark, themeMode, setThemeMode } = useSellerTheme();
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -181,12 +181,17 @@ export default function App() {
   const emittedAlertIdsRef = useRef<Set<string>>(new Set());
   const ordersRef = useRef<OrderRecord[]>(orders);
   const notifPrefsRef = useRef<NotificationPreferences>(notifPrefs);
+  const langRef = useRef<Language>(lang);
   const moreLayerTokenRef = useRef<string>('');
 
   useBackLayer(clearDemoConfirmOpen, () => setClearDemoConfirmOpen(false), {
     modalKey: 'clear-demo-confirm',
   });
   useBackLayer(bellOpen, () => setBellOpen(false), { bellOpen: true });
+
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
 
   useEffect(() => {
     ordersRef.current = orders;
@@ -584,21 +589,18 @@ export default function App() {
   }, []);
 
   // Load the logged-in seller's store
-  const loadStoreForUser = useCallback(
-    async (userId: string) => {
-      setStoreLoading(true);
-      setStoreError(null);
-      try {
-        const found = await fetchSellerStore(userId);
-        setStore(found);
-      } catch (err) {
-        setStoreError(formatSupabaseError(err, lang));
-      } finally {
-        setStoreLoading(false);
-      }
-    },
-    [lang]
-  );
+  const loadStoreForUser = useCallback(async (userId: string) => {
+    setStoreLoading(true);
+    setStoreError(null);
+    try {
+      const found = await fetchSellerStore(userId);
+      setStore(found);
+    } catch (err) {
+      setStoreError(formatSupabaseError(err, langRef.current));
+    } finally {
+      setStoreLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -727,8 +729,8 @@ export default function App() {
           if (isNew) {
             emitLiveAlert(
               'new_orders',
-              lang === 'bn' ? `নতুন অর্ডার — ${storeName}` : `New Order — ${storeName}`,
-              `${newOrder.customer_name} · ${formatTaka(newOrder.total_amount, lang)}`,
+              langRef.current === 'bn' ? `নতুন অর্ডার — ${storeName}` : `New Order — ${storeName}`,
+              `${newOrder.customer_name} · ${formatTaka(newOrder.total_amount, langRef.current)}`,
               { id: `order-in-${newOrder.id}` }
             );
           }
@@ -753,7 +755,7 @@ export default function App() {
           ) {
             emitLiveAlert(
               'cancellations_returns',
-              lang === 'bn'
+              langRef.current === 'bn'
                 ? updated.status === 'cancelled'
                   ? 'অর্ডার বাতিল হয়েছে'
                   : updated.status === 'refunded'
@@ -805,7 +807,7 @@ export default function App() {
           if (isNew) {
             emitLiveAlert(
               'new_reviews',
-              lang === 'bn' ? 'নতুন কাস্টমার রিভিউ' : 'New Customer Review',
+              langRef.current === 'bn' ? 'নতুন কাস্টমার রিভিউ' : 'New Customer Review',
               `${newReview.customer_name} (${newReview.rating}★): ${newReview.comment.slice(0, 60)}`,
               { id: `review-in-${newReview.id}` }
             );
@@ -866,7 +868,7 @@ export default function App() {
           if (isNew && incoming.sender_type === 'customer') {
             emitLiveAlert(
               'new_messages',
-              lang === 'bn'
+              langRef.current === 'bn'
                 ? `নতুন মেসেজ — ${incoming.customer_name}`
                 : `New Message — ${incoming.customer_name}`,
               incoming.message.slice(0, 80),
@@ -925,7 +927,7 @@ export default function App() {
           if (isNew) {
             emitLiveAlert(
               'cancellations_returns',
-              lang === 'bn'
+              langRef.current === 'bn'
                 ? `নতুন রিটার্ন অনুরোধ — ${incoming.customer_name}`
                 : `New Return Request — ${incoming.customer_name}`,
               incoming.reason.slice(0, 80) ||
@@ -1120,7 +1122,7 @@ export default function App() {
           if (isNew && incoming.sender_role === 'admin') {
             emitLiveAlert(
               'new_messages',
-              lang === 'bn' ? 'Vexiso সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from Vexiso Support',
+              langRef.current === 'bn' ? 'Vexiso সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from Vexiso Support',
               incoming.message.slice(0, 80),
               { force: true, id: `sup-in-${incoming.id}`, skipAddToList: true }
             );
@@ -1181,8 +1183,8 @@ export default function App() {
             const newest = brandNewOrders[0];
             emitLiveAlert(
               'new_orders',
-              lang === 'bn' ? `নতুন অর্ডার — ${storeName}` : `New Order — ${storeName}`,
-              `${newest.customer_name} · ${formatTaka(newest.total_amount, lang)}`,
+              langRef.current === 'bn' ? `নতুন অর্ডার — ${storeName}` : `New Order — ${storeName}`,
+              `${newest.customer_name} · ${formatTaka(newest.total_amount, langRef.current)}`,
               { id: `order-poll-${newest.id}` }
             );
           }
@@ -1197,7 +1199,7 @@ export default function App() {
             const newest = brandNewReviews[0];
             emitLiveAlert(
               'new_reviews',
-              lang === 'bn' ? 'নতুন কাস্টমার রিভিউ' : 'New Customer Review',
+              langRef.current === 'bn' ? 'নতুন কাস্টমার রিভিউ' : 'New Customer Review',
               `${newest.customer_name} (${newest.rating}★): ${newest.comment.slice(0, 60)}`,
               { id: `review-poll-${newest.id}` }
             );
@@ -1216,7 +1218,7 @@ export default function App() {
             const newest = brandNewCustomerMessages[0];
             emitLiveAlert(
               'new_messages',
-              lang === 'bn'
+              langRef.current === 'bn'
                 ? `নতুন মেসেজ — ${newest.customer_name}`
                 : `New Message — ${newest.customer_name}`,
               newest.message.slice(0, 80),
@@ -1235,7 +1237,7 @@ export default function App() {
             const newest = brandNewReturns[0];
             emitLiveAlert(
               'cancellations_returns',
-              lang === 'bn'
+              langRef.current === 'bn'
                 ? `নতুন রিটার্ন অনুরোধ — ${newest.customer_name}`
                 : `New Return Request — ${newest.customer_name}`,
               newest.reason.slice(0, 80) ||
@@ -1257,7 +1259,7 @@ export default function App() {
             const newest = brandNewReplies[0];
             emitLiveAlert(
               'new_messages',
-              lang === 'bn' ? 'Vexiso সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from Vexiso Support',
+              langRef.current === 'bn' ? 'Vexiso সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from Vexiso Support',
               newest.message.slice(0, 80),
               { force: true, id: `sup-poll-${newest.id}`, skipAddToList: true }
             );
@@ -1273,7 +1275,7 @@ export default function App() {
       supabase.removeChannel(channel);
       window.clearInterval(pollInterval);
     };
-  }, [store?.id, store?.name, lang, emitLiveAlert]);
+  }, [store?.id, store?.name, emitLiveAlert]);
 
   const handleUpdateNotifPrefs = (next: NotificationPreferences) => {
     setNotifPrefs(next);
@@ -1561,7 +1563,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => setActiveToast(null)}
-        aria-label="Dismiss notification"
+        aria-label={lang === 'bn' ? 'নোটিফিকেশন বন্ধ করুন' : 'Dismiss notification'}
         className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 cursor-pointer ${
           activeToast.variant === 'error'
             ? 'text-rose-200 hover:text-white hover:bg-rose-900'
@@ -1647,7 +1649,14 @@ export default function App() {
 
   // Unauthenticated -> Seller Sign Up / Login
   if (!session) {
-    return <AuthScreen lang={lang} onToggleLang={handleToggleLang} />;
+    return (
+      <AuthScreen
+        lang={lang}
+        onToggleLang={handleToggleLang}
+        isDark={isDark}
+        onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
+      />
+    );
   }
 
   // Fetching seller's store row
@@ -1705,6 +1714,8 @@ export default function App() {
         userEmail={session.user.email}
         lang={lang}
         onToggleLang={handleToggleLang}
+        isDark={isDark}
+        onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
         onSignOut={handleSignOut}
         onStoreCreated={(created) => setStore(created)}
       />

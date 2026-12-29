@@ -2846,6 +2846,12 @@ export function DesignView({
       {/* Product Picker Modal for Custom Storefront Sections */}
       {activePickerSection && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            activePickerSection.title ||
+            (lang === 'bn' ? 'পণ্য বাছাই করুন' : 'Select Section Products')
+          }
           className="fixed inset-0 z-[75] bg-slate-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => {
             setPickerSectionId(null);

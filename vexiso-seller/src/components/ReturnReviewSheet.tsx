@@ -41,27 +41,27 @@ export const RETURN_STATUS_META: Record<
   pending: {
     en: 'Pending',
     bn: 'অপেক্ষমাণ',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70',
   },
   need_info: {
     en: 'Need Info',
     bn: 'তথ্য প্রয়োজন',
-    badgeClass: 'bg-orange-50 text-orange-800 border-orange-200',
+    badgeClass: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/70',
   },
   approved: {
     en: 'Approved',
     bn: 'অনুমোদিত',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70',
   },
   refunded: {
     en: 'Refunded',
     bn: 'রিফান্ড সম্পন্ন',
-    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
+    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/70',
   },
   rejected: {
     en: 'Not Eligible',
     bn: 'প্রযোজ্য নয়',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/70',
   },
 };
 
@@ -72,17 +72,17 @@ export const RETURN_TYPE_META: Record<
   return: {
     en: 'Return',
     bn: 'রিটার্ন',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   refund: {
     en: 'Refund',
     bn: 'রিফান্ড',
-    badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    badgeClass: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/70',
   },
   return_refund: {
     en: 'Return & Refund',
     bn: 'রিটার্ন ও রিফান্ড',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/70',
   },
 };
 
@@ -319,28 +319,28 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
       labelEn: 'Approve / Returned',
       labelBn: 'অনুমোদন / রিটার্ন',
       icon: <CheckCircle2 className="w-4 h-4 shrink-0" />,
-      activeClass: 'border-emerald-500 bg-emerald-50 text-emerald-900',
+      activeClass: 'border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200',
     },
     {
       id: 'need_info',
       labelEn: 'Ask for Info',
       labelBn: 'তথ্য সংশোধন চাই',
       icon: <HelpCircle className="w-4 h-4 shrink-0" />,
-      activeClass: 'border-amber-500 bg-amber-50 text-amber-950',
+      activeClass: 'border-amber-500 bg-amber-50 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200',
     },
     {
       id: 'refunded',
       labelEn: 'Mark Refunded',
       labelBn: 'রিফান্ড সম্পন্ন',
       icon: <Wallet className="w-4 h-4 shrink-0" />,
-      activeClass: 'border-teal-600 bg-teal-50 text-teal-950',
+      activeClass: 'border-teal-600 bg-teal-50 text-teal-950 dark:bg-teal-950/40 dark:text-teal-200',
     },
     {
       id: 'rejected',
       labelEn: 'Not Eligible',
       labelBn: 'প্রযোজ্য নয়',
       icon: <XCircle className="w-4 h-4 shrink-0" />,
-      activeClass: 'border-rose-500 bg-rose-50 text-rose-950',
+      activeClass: 'border-rose-500 bg-rose-50 text-rose-950 dark:bg-rose-950/40 dark:text-rose-200',
     },
   ];
 
@@ -397,7 +397,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                     : 'Review Return / Refund'}
                 </h2>
                 <span
-                  className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap${reqTypeMeta.badgeClass}`}
+                  className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${reqTypeMeta.badgeClass}`}
                 >
                   {lang === 'bn' ? reqTypeMeta.bn : reqTypeMeta.en}
                 </span>
@@ -535,7 +535,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                       key={chip.en}
                       type="button"
                       onClick={() => appendChipToNote(chipLabel)}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer${
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                         selected
                           ? 'border-amber-400 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
                           : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -678,9 +678,9 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                       key={chip.en}
                       type="button"
                       onClick={() => appendChipToNote(chipLabel)}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer${
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                         selected
-                          ? 'border-rose-400 bg-rose-50 text-rose-900 dark:bg-rose-950/40'
+                          ? 'border-rose-400 bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200'
                           : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -763,7 +763,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className={`min-h-[42px] px-5 text-xs font-semibold rounded-xl transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap${activeConfirmStyle}`}
+            className={`min-h-[42px] px-5 text-xs font-semibold rounded-xl transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap ${activeConfirmStyle}`}
           >
             {submitting
               ? lang === 'bn'

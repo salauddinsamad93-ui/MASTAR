@@ -42,7 +42,7 @@ interface HelpSupportViewProps {
   supportMessages: PlatformSupportMessageRecord[];
   loading: boolean;
   tableMissing?: boolean;
-  onSupportMessagesChange: (next: PlatformSupportMessageRecord[]) => void;
+  onSupportMessagesChange: React.Dispatch<React.SetStateAction<PlatformSupportMessageRecord[]>>;
   onRefresh: () => Promise<void>;
   onErrorToast?: (title: string, message: string) => void;
 }
@@ -148,11 +148,22 @@ export function HelpSupportView({
   useEffect(() => {
     if (unreadAdminIds.length === 0) return;
     const idSet = new Set(unreadAdminIds);
-    onSupportMessagesChange(
-      supportMessages.map((m) => (idSet.has(m.id) ? { ...m, is_read: true } : m))
+    onSupportMessagesChange((prev) =>
+      prev.map((m) => (idSet.has(m.id) ? { ...m, is_read: true } : m))
     );
     void markPlatformSupportMessagesRead(store.id, unreadAdminIds).catch(() => {});
   }, [store.id, unreadAdminIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!stepBack()) setLightboxUrl(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxUrl, stepBack]);
 
   // Direct founder contact channels from platform_settings ('main')
   const contactChannels = useMemo(() => {
@@ -319,10 +330,8 @@ export function HelpSupportView({
         attachment_url: pendingAttachmentUrl,
       });
 
-      onSupportMessagesChange(
-        supportMessages.some((m) => m.id === created.id)
-          ? supportMessages
-          : [...supportMessages, created]
+      onSupportMessagesChange((prev) =>
+        prev.some((m) => m.id === created.id) ? prev : [...prev, created]
       );
       setMessageText('');
       setPendingAttachmentUrl(null);
@@ -352,8 +361,8 @@ export function HelpSupportView({
     setErrorMsg(null);
     try {
       await deletePlatformSupportMessage(store.id, deleteTarget);
-      onSupportMessagesChange(
-        supportMessages.filter((m) => m.id !== deleteTarget.id)
+      onSupportMessagesChange((prev) =>
+        prev.filter((m) => m.id !== deleteTarget.id)
       );
       setDeleteTarget(null);
     } catch (err) {
@@ -694,6 +703,9 @@ export function HelpSupportView({
       {/* Attachment Lightbox */}
       {lightboxUrl && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'bn' ? 'সংযুক্ত ছবি দেখুন' : 'Attachment preview'}
           className="fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-xs flex flex-col"
           onClick={() => {
             if (!stepBack()) setLightboxUrl(null);

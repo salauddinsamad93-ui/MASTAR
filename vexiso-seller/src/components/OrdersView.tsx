@@ -1213,8 +1213,9 @@ export function OrdersView({
           title: `${dynamicStoreName} — #${orderCode}`,
           text: `${dynamicStoreName} | Order #${orderCode} | ${order.customer_name} | ${formatTaka(order.total_amount, lang)}`,
         });
+        return;
       } catch {
-        // User dismissed native share or unsupported; still show clean invoice modal below
+        // User dismissed native share or unsupported; fall through to invoice modal
       }
     }
     setCopiedSlip(false);
@@ -1249,7 +1250,7 @@ export function OrdersView({
                   setSectionTab('orders');
                   setChannelFilter('all');
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer${
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   sectionTab === 'orders' && channelFilter === 'all'
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1267,7 +1268,7 @@ export function OrdersView({
                   setSectionTab('orders');
                   setChannelFilter('online');
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer${
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   sectionTab === 'orders' && channelFilter === 'online'
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1286,7 +1287,7 @@ export function OrdersView({
                   setSectionTab('orders');
                   setChannelFilter('in_shop');
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer${
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   sectionTab === 'orders' && channelFilter === 'in_shop'
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1303,7 +1304,7 @@ export function OrdersView({
                 <button
                   type="button"
                   onClick={() => setSectionTab('returns')}
-                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer${
+                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     sectionTab === 'returns'
                       ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1364,9 +1365,9 @@ export function OrdersView({
                       setEndDate('');
                       setDateFilter(d.key);
                     }}
-                    className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap cursor-pointer${
+                    className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap cursor-pointer ${
                       isSelected
-                        ? 'bg-slate-900 text-white shadow-xs'
+                        ? 'bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-900'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
@@ -1462,7 +1463,7 @@ export function OrdersView({
                     key={sub.key}
                     type="button"
                     onClick={() => setReturnSubFilter(sub.key)}
-                    className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer${
+                    className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
                         ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1470,10 +1471,10 @@ export function OrdersView({
                   >
                     <span>{lang === 'bn' ? sub.bn : sub.en}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold leading-none${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold leading-none ${
                         isSelected
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-200/90 text-slate-700 dark:text-slate-300'
+                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                          : 'bg-slate-200/90 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
                       }`}
                     >
                       {count}
@@ -1574,13 +1575,13 @@ export function OrdersView({
                               {customerName}
                             </span>
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap${reqTypeMeta.badgeClass}`}
+                              className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap ${reqTypeMeta.badgeClass}`}
                             >
                               {lang === 'bn' ? reqTypeMeta.bn : reqTypeMeta.en}
                             </span>
                             {statusBadge && (
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap${statusBadge.className}`}
+                                className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap ${statusBadge.className}`}
                               >
                                 {statusBadge.label}
                               </span>
@@ -1590,7 +1591,7 @@ export function OrdersView({
                               (linkedOrder.status === 'returned' ||
                                 linkedOrder.status === 'refunded') && (
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap${ORDER_STATUS_META[linkedOrder.status].colorClass}`}
+                                  className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap ${ORDER_STATUS_META[linkedOrder.status].colorClass}`}
                                 >
                                   {lang === 'bn'
                                     ? ORDER_STATUS_META[linkedOrder.status].bn
@@ -1795,7 +1796,7 @@ export function OrdersView({
                 htmlFor="orders-end-date"
                 className="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-teal-400 focus-within:border-teal-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-600/15 transition-all cursor-pointer dark:border-slate-700 dark:bg-slate-800/40"
               >
-                <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 dark:bg-indigo-950/40">
+                <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 dark:bg-indigo-950/40 dark:text-indigo-400">
                   <Calendar className="w-3.5 h-3.5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -1839,7 +1840,7 @@ export function OrdersView({
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-md active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer${
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-md active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer ${
                   statusFilter === 'all'
                     ? 'bg-white text-slate-900 shadow-xs font-semibold dark:bg-slate-900 dark:text-slate-100'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1861,7 +1862,7 @@ export function OrdersView({
                     key={itemKey}
                     type="button"
                     onClick={() => setStatusFilter(itemKey)}
-                    className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-md active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer${
+                    className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-md active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer ${
                       statusFilter === itemKey
                         ? 'bg-white text-slate-900 shadow-xs font-semibold dark:bg-slate-900 dark:text-slate-100'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -2076,7 +2077,7 @@ export function OrdersView({
                     : undefined
                 }
                 className={`transition-colors ${
-                  isExpanded ? 'rounded-2xl my-2 overflow-hidden shadow-xs bg-white dark:bg-slate-900' : isLongPressed ? 'bg-rose-50/70' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'
+                  isExpanded ? 'rounded-2xl my-2 overflow-hidden shadow-xs bg-white dark:bg-slate-900' : isLongPressed ? 'bg-rose-50/70 dark:bg-rose-950/40' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'
                 }`}
               >
                 {/* Compact Single-Line Order Row (Press & Hold 600ms to reveal Delete) */}
@@ -2141,8 +2142,8 @@ export function OrdersView({
                       <span
                         className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-semibold tabular-nums rounded-md border whitespace-nowrap ${
                           pending12h.isUrgent
-                            ? 'text-rose-700 bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/70'
-                            : 'text-amber-700 bg-amber-50 border-amber-200 dark:bg-amber-950/40 dark:border-amber-900/70'
+                            ? 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-900/70'
+                            : 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-900/70'
                         }`}
                         title={pending12h.label}
                       >
@@ -2407,7 +2408,11 @@ export function OrdersView({
                           className="inline-flex items-center gap-1.5 text-xs font-bold"
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>সেলার হিসাব (শুধুমাত্র আপনার জন্য)</span>
+                          <span>
+                            {lang === 'bn'
+                              ? 'সেলার হিসাব (শুধুমাত্র আপনার জন্য)'
+                              : 'Seller Accounting (Private)'}
+                          </span>
                         </p>
                         {order.payment_status && (
                           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-slate-200 bg-white text-slate-700 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
@@ -2426,7 +2431,9 @@ export function OrdersView({
                           <>
                             <div className="rounded-lg border border-slate-200/90 bg-white px-3 py-2 flex sm:block items-center justify-between dark:bg-slate-900 dark:border-slate-700">
                               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                পণ্যের আসল মূল্য ({enrichedItems.reduce((s, e) => s + e.realQty, 0)} টি)
+                                {lang === 'bn'
+                                  ? `পণ্যের আসল মূল্য (${enrichedItems.reduce((s, e) => s + e.realQty, 0)} টি)`
+                                  : `Original Product Value (${enrichedItems.reduce((s, e) => s + e.realQty, 0)} units)`}
                               </p>
                               <p className="font-mono text-sm font-bold text-slate-900 tabular-nums sm:mt-0.5 dark:text-slate-100">
                                 {formatTaka(packageOriginalTotal, lang)}
@@ -2435,7 +2442,7 @@ export function OrdersView({
                             {computedPackageDiscount > 0 && (
                               <div className="rounded-lg border border-amber-200/90 bg-amber-50/70 px-3 py-2 flex sm:block items-center justify-between dark:bg-amber-950/30 dark:border-amber-900/60">
                                 <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                                  প্যাকেজ / কম্বো ছাড়
+                                  {lang === 'bn' ? 'প্যাকেজ / কম্বো ছাড়' : 'Package / Combo Discount'}
                                 </p>
                                 <p className="font-mono text-sm font-bold text-amber-700 tabular-nums sm:mt-0.5 dark:text-amber-300">
                                   -{formatTaka(computedPackageDiscount, lang)}
@@ -2447,7 +2454,9 @@ export function OrdersView({
 
                         <div className="rounded-lg border border-slate-200/90 bg-white px-3 py-2 flex sm:block items-center justify-between dark:bg-slate-900 dark:border-slate-700">
                           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            বিক্রয় মূল্য (Selling Subtotal)
+                            {lang === 'bn'
+                              ? 'বিক্রয় মূল্য (Selling Subtotal)'
+                              : 'Selling Subtotal'}
                           </p>
                           <p className="font-mono text-sm font-bold text-slate-900 tabular-nums sm:mt-0.5 dark:text-slate-100">
                             {formatTaka(sellingSubtotal, lang)}
@@ -2457,7 +2466,9 @@ export function OrdersView({
                         {orderDiscount > 0 && (
                           <div className="rounded-lg border border-amber-200/90 bg-white px-3 py-2 flex sm:block items-center justify-between dark:bg-slate-900 dark:border-amber-900/60">
                             <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                              ছাড় / কুপন (Discount / Promo)
+                              {lang === 'bn'
+                                ? 'ছাড় / কুপন (Discount / Promo)'
+                                : 'Discount / Promo'}
                               {order.discount_percent ? ` · ${order.discount_percent}%` : ''}
                             </p>
                             <p className="font-mono text-sm font-bold text-amber-700 tabular-nums sm:mt-0.5 dark:text-amber-400">
@@ -2469,7 +2480,7 @@ export function OrdersView({
                         {orderVat > 0 && (
                           <div className="rounded-lg border border-sky-200/90 bg-white px-3 py-2 flex sm:block items-center justify-between dark:bg-slate-900 dark:border-sky-900/60">
                             <p className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
-                              ভ্যাট / ট্যাক্স (VAT / Tax)
+                              {lang === 'bn' ? 'ভ্যাট / ট্যাক্স (VAT / Tax)' : 'VAT / Tax'}
                               {order.vat_percent ? ` · ${order.vat_percent}%` : ''}
                             </p>
                             <p className="font-mono text-sm font-bold text-sky-700 tabular-nums sm:mt-0.5 dark:text-sky-400">
@@ -2480,7 +2491,9 @@ export function OrdersView({
 
                         <div className="rounded-lg border border-slate-200/90 bg-white px-3 py-2 flex sm:block items-center justify-between dark:bg-slate-900 dark:border-slate-700">
                           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            আসল ক্রয়মূল্য (Buying Cost)
+                            {lang === 'bn'
+                              ? 'আসল ক্রয়মূল্য (Buying Cost)'
+                              : 'Buying Cost'}
                             {enrichedItems.length === 1 && enrichedItems[0].unitCost > 0 && (
                               <span className="block text-[10px] font-mono text-slate-400">
                                 {enrichedItems[0].realQty} × {formatTaka(enrichedItems[0].unitCost, lang)}
@@ -2500,7 +2513,7 @@ export function OrdersView({
                           }`}
                         >
                           <p className="text-[11px] font-semibold">
-                            সব বাদে মোট লাভ (Net Profit)
+                            {lang === 'bn' ? 'সব বাদে মোট লাভ (Net Profit)' : 'Net Profit'}
                           </p>
                           <p
                             className={`font-mono text-sm font-bold tabular-nums sm:mt-0.5 ${
@@ -2857,7 +2870,7 @@ export function OrdersView({
                                   </p>
 
                                   {rev.seller_reply && !isReplying && (
-                                    <p className="text-xs text-teal-800 bg-teal-50/70 rounded-lg p-2 dark:text-teal-300">
+                                    <p className="text-xs text-teal-800 bg-teal-50/70 rounded-lg p-2 dark:bg-teal-950/40 dark:text-teal-300">
                                       <span className="font-semibold">
                                         {lang === 'bn' ? 'আপনার উত্তর: ' : 'Your reply: '}
                                       </span>
@@ -3305,7 +3318,7 @@ export function OrdersView({
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
-                  <span className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 flex items-center justify-center shrink-0">
                     <Truck className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
@@ -3356,7 +3369,7 @@ export function OrdersView({
                           key={c.id}
                           type="button"
                           onClick={() => setSelectedCourierId(c.id)}
-                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer${
+                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                             active
                               ? 'border-indigo-500 bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300'
                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'

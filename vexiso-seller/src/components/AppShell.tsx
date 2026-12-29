@@ -221,31 +221,31 @@ export function AppShell({
       id: 'landing_pages',
       label: lang === 'bn' ? 'ল্যান্ডিং পেজ বিল্ডার' : 'Landing Page Builder',
       icon: LayoutTemplate,
-      iconTint: 'text-teal-700 bg-teal-50',
+      iconTint: 'text-teal-700 bg-teal-50 dark:text-teal-300 dark:bg-teal-950/40',
     },
     {
       id: 'coupons',
       label: lang === 'bn' ? 'প্রোমো কোড ও কুপন' : 'Promo Codes',
       icon: Tag,
-      iconTint: 'text-indigo-600 bg-indigo-50',
+      iconTint: 'text-indigo-600 bg-indigo-50 dark:text-indigo-300 dark:bg-indigo-950/40',
     },
     {
       id: 'customers',
       label: lang === 'bn' ? 'কাস্টমার তালিকা' : 'Customers',
       icon: Users,
-      iconTint: 'text-cyan-600 bg-cyan-50',
+      iconTint: 'text-cyan-600 bg-cyan-50 dark:text-cyan-300 dark:bg-cyan-950/40',
     },
     {
       id: 'blocklist',
       label: lang === 'bn' ? 'ফেক অর্ডার ব্লক লিস্ট' : 'Fake Order Block List',
       icon: ShieldAlert,
-      iconTint: 'text-rose-600 bg-rose-50',
+      iconTint: 'text-rose-600 bg-rose-50 dark:text-rose-300 dark:bg-rose-950/40',
     },
     {
       id: 'marketing',
       label: lang === 'bn' ? 'মার্কেটিং ও পলিসি' : 'Marketing & Policies',
       icon: Megaphone,
-      iconTint: 'text-violet-600 bg-violet-50',
+      iconTint: 'text-violet-600 bg-violet-50 dark:text-violet-300 dark:bg-violet-950/40',
     },
   ];
 
@@ -455,8 +455,8 @@ export function AppShell({
             }
             className={`w-full min-h-[40px] px-3 py-2 rounded-lg flex items-center gap-3 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
               hasDemoData
-                ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
-                : 'bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200'
+                ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 dark:border-rose-900/70'
+                : 'bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-950/70 dark:border-teal-800/70'
             }`}
           >
             {demoBusy ? (
@@ -855,6 +855,9 @@ export function AppShell({
       {/* Mobile "More" Bottom Sheet Drawer */}
       {mobileMoreOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'bn' ? 'আরও মেনু' : 'More menu'}
           className="lg:hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-end"
           onClick={onCloseMobileMore}
         >
@@ -1472,7 +1475,7 @@ export function AppShell({
                                 }
                               }}
                               aria-label={lang === 'bn' ? 'মুছুন' : 'Delete notification'}
-                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer"
+                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-300 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer"
                             >
                               {deletingBellId === n.id ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

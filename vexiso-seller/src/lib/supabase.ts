@@ -936,6 +936,7 @@ export async function upsertStoreProduct(
     min_price: minVal,
     stock: Number(input.stock ?? 0),
     status: statusVal,
+    is_active: statusVal === 'active',
     sku: skuVal ?? null,
     warranty: warrantyVal ?? null,
     sold_count: soldVal,
@@ -1110,14 +1111,29 @@ export async function deleteStoreProduct(
 }
 
 export async function fetchStoreOrders(storeId: string): Promise<OrderRecord[]> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select('*')
-    .eq('store_id', storeId)
-    .order('created_at', { ascending: false });
+  const pageSize = 1000;
+  const allRows: Record<string, unknown>[] = [];
+  let from = 0;
 
-  if (error) throw error;
-  return ((data as Record<string, unknown>[]) ?? []).map(normalizeOrderRow);
+  while (true) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    const chunk = (data as Record<string, unknown>[]) ?? [];
+    allRows.push(...chunk);
+
+    if (chunk.length < pageSize) {
+      break;
+    }
+    from += pageSize;
+  }
+
+  return allRows.map(normalizeOrderRow);
 }
 
 export interface CreateOrderInput {
@@ -1415,42 +1431,19 @@ export async function autoConfirmPendingOrder(
   orderId: string
 ): Promise<OrderRecord | null> {
   const pendingStatuses = ['pending', 'Pending', 'pending_12h', 'Pending (12h)'];
-  const firstAttempt = await supabase
+  const { data, error } = await supabase
     .from('orders')
-    .update({ status: 'Confirmed' })
+    .update({ status: 'confirmed' })
     .eq('id', orderId)
     .eq('store_id', storeId)
     .in('status', pendingStatuses)
     .select();
 
-  if (!firstAttempt.error) {
-    if (Array.isArray(firstAttempt.data) && firstAttempt.data.length > 0) {
-      return normalizeOrderRow(firstAttempt.data[0] as Record<string, unknown>);
-    }
-    return null;
+  if (error) throw error;
+  if (Array.isArray(data) && data.length > 0) {
+    return normalizeOrderRow(data[0] as Record<string, unknown>);
   }
-
-  if (
-    firstAttempt.error.code === '23514' ||
-    firstAttempt.error.code === '22P02' ||
-    /check constraint|enum/i.test(firstAttempt.error.message || '')
-  ) {
-    const fallbackAttempt = await supabase
-      .from('orders')
-      .update({ status: 'confirmed' })
-      .eq('id', orderId)
-      .eq('store_id', storeId)
-      .in('status', pendingStatuses)
-      .select();
-
-    if (fallbackAttempt.error) throw fallbackAttempt.error;
-    if (Array.isArray(fallbackAttempt.data) && fallbackAttempt.data.length > 0) {
-      return normalizeOrderRow(fallbackAttempt.data[0] as Record<string, unknown>);
-    }
-    return null;
-  }
-
-  throw firstAttempt.error;
+  return null;
 }
 
 export async function deleteStoreOrder(
@@ -1459,25 +1452,64 @@ export async function deleteStoreOrder(
   order?: Partial<OrderRecord> | null
 ): Promise<{ deletedReturnRequestIds: string[] }> {
   const deletedReturnRequestIds: string[] = [];
+  const escapePostgrestVal = (v: string) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const escapedOrderId = escapePostgrestVal(String(orderId).trim());
 
-  const retRes = await supabase
-    .from('return_requests')
-    .select('*')
-    .eq('store_id', storeId);
+  const candidateCodes = Array.from(
+    new Set(
+      [order?.order_code, order?.order_number]
+        .map((c) => String(c || '').trim())
+        .filter(Boolean)
+    )
+  );
+
+  // Match return_requests by order_id OR order_number OR order_code (case-insensitive when safe),
+  // gracefully omitting columns absent in older schemas.
+  const activeCodeCols = new Set<'order_number' | 'order_code'>(['order_number', 'order_code']);
+  let retRes: { data: unknown[] | null; error: { code?: string; message?: string; details?: string; hint?: string } | null } = {
+    data: null,
+    error: null,
+  };
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const clauses: string[] = [`order_id.eq."${escapedOrderId}"`];
+    for (const rawCode of candidateCodes) {
+      const escapedCode = escapePostgrestVal(rawCode);
+      const op = /[%_*]/.test(rawCode) ? 'eq' : 'ilike';
+      if (activeCodeCols.has('order_number')) {
+        clauses.push(`order_number.${op}."${escapedCode}"`);
+      }
+      if (activeCodeCols.has('order_code')) {
+        clauses.push(`order_code.${op}."${escapedCode}"`);
+      }
+    }
+
+    retRes =
+      clauses.length === 1
+        ? await supabase
+            .from('return_requests')
+            .select('*')
+            .eq('store_id', storeId)
+            .eq('order_id', orderId)
+        : await supabase
+            .from('return_requests')
+            .select('*')
+            .eq('store_id', storeId)
+            .or(clauses.join(','));
+
+    if (!retRes.error) break;
+    const missing = extractMissingColumn(retRes.error);
+    if ((missing === 'order_number' || missing === 'order_code') && activeCodeCols.has(missing)) {
+      activeCodeCols.delete(missing);
+      continue;
+    }
+    break;
+  }
 
   if (retRes.error) {
     if (!isMissingTableError(retRes.error)) throw retRes.error;
   } else {
-    const orderCodeClean = String(order?.order_code || order?.order_number || '')
-      .trim()
-      .toLowerCase();
-    const matchedRows = ((retRes.data as Record<string, unknown>[]) ?? []).filter((row) => {
-      if (row.order_id && String(row.order_id) === orderId) return true;
-      const reqOrderNum = String(row.order_number || row.order_code || '')
-        .trim()
-        .toLowerCase();
-      return Boolean(orderCodeClean && reqOrderNum && reqOrderNum === orderCodeClean);
-    });
+    const matchedRows = (retRes.data as Record<string, unknown>[]) ?? [];
 
     if (matchedRows.length > 0) {
       const proofUrls: string[] = [];
@@ -1585,11 +1617,14 @@ export async function createStoreReview(
     store_id: storeId,
     product_id: input.product_id ?? null,
     product_title: input.product_title ?? null,
+    product_name: input.product_title ?? null,
     customer_name: input.customer_name.trim(),
     rating: input.rating,
     comment: input.comment.trim(),
     seller_reply: input.seller_reply ? input.seller_reply.trim() : null,
-    ...(input.seller_reply_date ? { seller_reply_date: input.seller_reply_date } : {}),
+    ...(input.seller_reply_date
+      ? { seller_reply_date: input.seller_reply_date, replied_at: input.seller_reply_date }
+      : {}),
     ...(input.created_at ? { created_at: input.created_at } : {}),
   };
 
@@ -1670,6 +1705,7 @@ export async function insertCustomerStoreNotification(input: {
     type: input.type || 'order',
     ...(input.source ? { source: input.source } : {}),
     is_read: false,
+    read: false,
   };
 
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -1698,6 +1734,16 @@ export async function deleteStoreReview(storeId: string, reviewId: string): Prom
   const { error } = await supabase
     .from('reviews')
     .update({ hidden_from_seller: true })
+    .eq('id', reviewId)
+    .eq('store_id', storeId);
+
+  if (error) throw error;
+}
+
+export async function hardDeleteDemoReview(storeId: string, reviewId: string): Promise<void> {
+  const { error } = await supabase
+    .from('reviews')
+    .delete()
     .eq('id', reviewId)
     .eq('store_id', storeId);
 
@@ -1806,74 +1852,79 @@ export async function markNotificationRead(
   storeId: string,
   notificationId: string
 ): Promise<void> {
-  const { error } = await supabase
-    .from('notifications')
-    .update({ is_read: true })
-    .eq('id', notificationId)
-    .eq('store_id', storeId);
+  for (const table of ['notifications', 'store_notifications'] as const) {
+    let payload: Record<string, unknown> = { is_read: true, read: true };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { error } = await supabase
+        .from(table)
+        .update(payload)
+        .eq('id', notificationId)
+        .eq('store_id', storeId);
 
-  if (error && extractMissingColumn(error) === 'is_read') {
-    await supabase
-      .from('notifications')
-      .update({ read: true })
-      .eq('id', notificationId)
-      .eq('store_id', storeId);
-  }
-
-  const { error: storeNotifErr } = await supabase
-    .from('store_notifications')
-    .update({ is_read: true })
-    .eq('id', notificationId)
-    .eq('store_id', storeId);
-
-  if (storeNotifErr && extractMissingColumn(storeNotifErr) === 'is_read') {
-    await supabase
-      .from('store_notifications')
-      .update({ read: true })
-      .eq('id', notificationId)
-      .eq('store_id', storeId);
+      if (!error) break;
+      const missing = extractMissingColumn(error);
+      if (missing && missing in payload) {
+        const next = { ...payload };
+        delete next[missing];
+        payload = next;
+        if (Object.keys(payload).length === 0) break;
+        continue;
+      }
+      break;
+    }
   }
 }
 
 export async function markAllStoreNotificationsRead(storeId: string): Promise<void> {
-  const { error: notifErr } = await supabase
-    .from('notifications')
-    .update({ is_read: true })
-    .eq('store_id', storeId)
-    .eq('is_read', false);
-
-  if (notifErr && extractMissingColumn(notifErr) === 'is_read') {
-    await supabase
+  let notifPayload: Record<string, unknown> = { is_read: true, read: true };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const filterCol = 'is_read' in notifPayload ? 'is_read' : 'read';
+    const { error } = await supabase
       .from('notifications')
-      .update({ read: true })
+      .update(notifPayload)
       .eq('store_id', storeId)
-      .eq('read', false);
+      .eq(filterCol, false);
+
+    if (!error) break;
+    const missing = extractMissingColumn(error);
+    if (missing && missing in notifPayload) {
+      const next = { ...notifPayload };
+      delete next[missing];
+      notifPayload = next;
+      if (Object.keys(notifPayload).length === 0) break;
+      continue;
+    }
+    break;
   }
 
   // Also clear store-wide announcements in store_notifications without wiping customer-specific order alerts
-  const { error: storeNotifErr } = await supabase
-    .from('store_notifications')
-    .update({ is_read: true })
-    .eq('store_id', storeId)
-    .is('customer_phone', null)
-    .eq('is_read', false);
-
-  if (storeNotifErr) {
-    const missing = extractMissingColumn(storeNotifErr);
-    if (missing === 'is_read') {
-      await supabase
-        .from('store_notifications')
-        .update({ read: true })
-        .eq('store_id', storeId)
-        .is('customer_phone', null)
-        .eq('read', false);
-    } else if (missing === 'customer_phone') {
-      await supabase
-        .from('store_notifications')
-        .update({ is_read: true })
-        .eq('store_id', storeId)
-        .eq('is_read', false);
+  let storeNotifPayload: Record<string, unknown> = { is_read: true, read: true };
+  let filterByNullPhone = true;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const filterCol = 'is_read' in storeNotifPayload ? 'is_read' : 'read';
+    let q = supabase
+      .from('store_notifications')
+      .update(storeNotifPayload)
+      .eq('store_id', storeId)
+      .eq(filterCol, false);
+    if (filterByNullPhone) {
+      q = q.is('customer_phone', null);
     }
+    const { error } = await q;
+    if (!error) break;
+    const missing = extractMissingColumn(error);
+    if (missing === 'customer_phone' && filterByNullPhone) {
+      filterByNullPhone = false;
+      continue;
+    }
+    if (missing && missing in storeNotifPayload) {
+      const next = { ...storeNotifPayload };
+      delete next[missing];
+      storeNotifPayload = next;
+      if (Object.keys(storeNotifPayload).length === 0) break;
+      continue;
+    }
+    break;
   }
 }
 
@@ -3567,9 +3618,12 @@ export async function upsertStorePromoCode(
     discount_type: input.discount_type,
     discount_value: cleanVal,
     min_order: cleanMin,
+    min_order_amount: cleanMin,
     is_active: Boolean(input.active),
+    active: Boolean(input.active),
     expires_at: cleanExpires,
     usage_count: cleanUsage,
+    used_count: cleanUsage,
   };
 
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -3599,30 +3653,6 @@ export async function upsertStorePromoCode(
     if (!missing) throw error;
 
     const next = { ...payload };
-    if (missing === 'is_active' && !('active' in next)) {
-      delete next.is_active;
-      next.active = Boolean(input.active);
-      payload = next;
-      continue;
-    }
-    if (missing === 'min_order' && !('min_order_amount' in next)) {
-      delete next.min_order;
-      next.min_order_amount = cleanMin;
-      payload = next;
-      continue;
-    }
-    if (missing === 'expires_at' && !('expiry_date' in next)) {
-      delete next.expires_at;
-      next.expiry_date = cleanExpires;
-      payload = next;
-      continue;
-    }
-    if (missing === 'usage_count' && !('used_count' in next)) {
-      delete next.usage_count;
-      next.used_count = cleanUsage;
-      payload = next;
-      continue;
-    }
     if (missing in next) {
       delete next[missing];
       payload = next;
@@ -3639,7 +3669,7 @@ export async function toggleStorePromoCodeActive(
   promoId: string,
   isActive: boolean
 ): Promise<{ promo: PromoCoupon | null; tableMissing: boolean }> {
-  let payload: Record<string, unknown> = { is_active: isActive };
+  let payload: Record<string, unknown> = { is_active: isActive, active: isActive };
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data, error } = await supabase
@@ -3662,8 +3692,11 @@ export async function toggleStorePromoCodeActive(
     }
 
     const missing = extractMissingColumn(error);
-    if (missing === 'is_active' && !('active' in payload)) {
-      payload = { active: isActive };
+    if (missing && missing in payload) {
+      const next = { ...payload };
+      delete next[missing];
+      payload = next;
+      if (Object.keys(payload).length === 0) break;
       continue;
     }
     throw error;
@@ -3708,13 +3741,13 @@ export async function runDailyStorageAndDbCleanup(storeId: string): Promise<void
     if (Number.isFinite(prevTs) && prevTs > 0 && now - prevTs < twentyFourHoursMs) {
       return;
     }
-    window.localStorage.setItem(cacheKey, String(now));
   } catch {
     return;
   }
 
   const cutoff30Iso = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
   const cutoff60Iso = new Date(now - 60 * 24 * 60 * 60 * 1000).toISOString();
+  let hadError = false;
 
   // 1. Delete read notifications > 30 days and very old notifications > 60 days
   for (const table of ['notifications', 'store_notifications'] as const) {
@@ -3727,66 +3760,91 @@ export async function runDailyStorageAndDbCleanup(storeId: string): Promise<void
         .lt('created_at', cutoff30Iso);
 
       if (readRes.error && extractMissingColumn(readRes.error) === 'is_read') {
-        await supabase
+        const readFallback = await supabase
           .from(table)
           .delete()
           .eq('store_id', storeId)
           .eq('read', true)
           .lt('created_at', cutoff30Iso);
+        if (readFallback.error && !isMissingTableError(readFallback.error)) {
+          hadError = true;
+        }
+      } else if (readRes.error && !isMissingTableError(readRes.error)) {
+        hadError = true;
       }
 
-      await supabase
+      const oldRes = await supabase
         .from(table)
         .delete()
         .eq('store_id', storeId)
         .lt('created_at', cutoff60Iso);
+      if (oldRes.error && !isMissingTableError(oldRes.error)) {
+        hadError = true;
+      }
     } catch {
-      // Non-blocking daily cleanup
+      hadError = true;
     }
   }
 
   // 2. Purge proof images from old completed/rejected return_requests (> 30 days)
   try {
-    const { data: oldReturns } = await supabase
+    const { data: oldReturns, error: oldReturnsErr } = await supabase
       .from('return_requests')
       .select('*')
       .eq('store_id', storeId)
       .in('status', ['refunded', 'rejected', 'not_eligible'])
       .lt('created_at', cutoff30Iso);
 
-    const rows = (oldReturns as Record<string, unknown>[]) ?? [];
-    for (const row of rows) {
-      const rowId = String(row.id || '');
-      if (!rowId) continue;
+    if (oldReturnsErr) {
+      if (!isMissingTableError(oldReturnsErr)) hadError = true;
+    } else {
+      const rows = (oldReturns as Record<string, unknown>[]) ?? [];
+      for (const row of rows) {
+        const rowId = String(row.id || '');
+        if (!rowId) continue;
 
-      const urls = [
-        ...parsePhotoArray(row.photos),
-        ...parsePhotoArray(row.proof_images),
-        ...parsePhotoArray(row.images),
-        ...parsePhotoArray(row.photo_urls),
-        ...parsePhotoArray(row.evidence_photos),
-      ];
-      if (urls.length === 0) continue;
+        const urls = [
+          ...parsePhotoArray(row.photos),
+          ...parsePhotoArray(row.proof_images),
+          ...parsePhotoArray(row.images),
+          ...parsePhotoArray(row.photo_urls),
+          ...parsePhotoArray(row.evidence_photos),
+        ];
+        if (urls.length === 0) continue;
 
-      await deleteStorageFilesByUrls(urls).catch(() => {});
+        await deleteStorageFilesByUrls(urls).catch(() => {
+          hadError = true;
+        });
 
-      const clearPatch: Record<string, unknown> = {};
-      if ('photos' in row) clearPatch.photos = [];
-      if ('proof_images' in row) clearPatch.proof_images = [];
-      if ('images' in row) clearPatch.images = [];
-      if ('photo_urls' in row) clearPatch.photo_urls = [];
-      if ('evidence_photos' in row) clearPatch.evidence_photos = [];
+        const clearPatch: Record<string, unknown> = {};
+        if ('photos' in row) clearPatch.photos = [];
+        if ('proof_images' in row) clearPatch.proof_images = [];
+        if ('images' in row) clearPatch.images = [];
+        if ('photo_urls' in row) clearPatch.photo_urls = [];
+        if ('evidence_photos' in row) clearPatch.evidence_photos = [];
 
-      if (Object.keys(clearPatch).length > 0) {
-        await supabase
-          .from('return_requests')
-          .update(clearPatch)
-          .eq('id', rowId)
-          .eq('store_id', storeId);
+        if (Object.keys(clearPatch).length > 0) {
+          const { error: clearErr } = await supabase
+            .from('return_requests')
+            .update(clearPatch)
+            .eq('id', rowId)
+            .eq('store_id', storeId);
+          if (clearErr && !isMissingTableError(clearErr)) {
+            hadError = true;
+          }
+        }
       }
     }
   } catch {
-    // Non-blocking daily cleanup
+    hadError = true;
+  }
+
+  if (!hadError) {
+    try {
+      window.localStorage.setItem(cacheKey, String(Date.now()));
+    } catch {
+      // Ignore storage quota errors
+    }
   }
 }
 

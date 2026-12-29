@@ -13,7 +13,7 @@ export function ResilientProductImage({
   src,
   alt,
   className = 'w-full h-full object-cover',
-  fallbackClassName = 'w-full h-full flex items-center justify-center bg-slate-100 text-slate-400',
+  fallbackClassName = 'w-full h-full flex items-center justify-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500',
   iconClassName = 'w-4 h-4 text-slate-400',
 }: ResilientProductImageProps) {
   const cleanSrc = typeof src === 'string' ? src.trim() : '';

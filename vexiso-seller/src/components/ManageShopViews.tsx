@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -372,7 +372,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5 dark:text-slate-100">
-            <span className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 flex items-center justify-center">
               <Tag className="w-5 h-5" />
             </span>
             <span>{lang === 'bn' ? 'প্রোমো কোড ও কুপন' : 'Promo Codes & Coupons'}</span>
@@ -458,9 +458,9 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
               <button
                 type="button"
                 onClick={() => setDiscountType('fixed')}
-                className={`min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer${
+                className={`min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   discountType === 'fixed'
-                    ? 'bg-white text-indigo-700 shadow-2xs dark:bg-slate-900'
+                    ? 'bg-white text-indigo-700 shadow-2xs dark:bg-slate-900 dark:text-indigo-300'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
@@ -469,9 +469,9 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
               <button
                 type="button"
                 onClick={() => setDiscountType('percentage')}
-                className={`min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer${
+                className={`min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   discountType === 'percentage'
-                    ? 'bg-white text-indigo-700 shadow-2xs dark:bg-slate-900'
+                    ? 'bg-white text-indigo-700 shadow-2xs dark:bg-slate-900 dark:text-indigo-300'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
@@ -660,8 +660,8 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                         ·
                       </span>
                       <span
-                        className={`text-xs font-semibold${
-                          coupon.active ? 'text-emerald-700' : 'text-slate-500 dark:text-slate-400'
+                        className={`text-xs font-semibold ${
+                          coupon.active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         {coupon.active
@@ -745,7 +745,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                       onClick={() => startEdit(coupon)}
                       aria-label={`Edit ${coupon.code}`}
                       title={lang === 'bn' ? 'এডিট করুন' : 'Edit'}
-                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50 dark:text-slate-400"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50 dark:text-slate-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/30"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -755,7 +755,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                       onClick={() => void handleDeleteCoupon(coupon)}
                       aria-label={`Delete ${coupon.code}`}
                       title={lang === 'bn' ? 'মুছে ফেলুন' : 'Delete'}
-                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50 dark:text-slate-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/30"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -836,6 +836,11 @@ export function CustomersView({
   const [alsoDeleteMsgs, setAlsoDeleteMsgs] = useState(false);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
 
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+
   useBackLayer(Boolean(selectedCustomerId), () => setSelectedCustomerId(null));
   useBackLayer(Boolean(deleteTarget), () => setDeleteTarget(null));
 
@@ -849,13 +854,13 @@ export function CustomersView({
         setRawCustomers(res.customers);
         setTableMissing(res.tableMissing);
       } catch (err) {
-        setErrorMsg(formatSupabaseError(err, lang));
+        setErrorMsg(formatSupabaseError(err, langRef.current));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [store.id, lang]
+    [store.id]
   );
 
   useEffect(() => {
@@ -999,7 +1004,7 @@ export function CustomersView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5 dark:text-slate-100">
-            <span className="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 flex items-center justify-center">
               <Users className="w-5 h-5" />
             </span>
             <span>{lang === 'bn' ? 'কাস্টমার তালিকা' : 'Customers'}</span>
@@ -1050,7 +1055,7 @@ export function CustomersView({
             {repeatCount}
           </p>
         </div>
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 sm:p-4 dark:border-emerald-900/70">
+        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 sm:p-4 dark:bg-emerald-950/40 dark:border-emerald-900/70">
           <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
             {lang === 'bn' ? 'মোট খরচ' : 'Total Spent'}
           </p>
@@ -1139,49 +1144,43 @@ export function CustomersView({
                 return (
                   <div
                     key={customer.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedCustomerId(customer.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedCustomerId(customer.id);
-                      }
-                    }}
-                    className="w-full text-left px-4 py-3.5 hover:bg-slate-50/90 active:bg-slate-100/70 transition-colors cursor-pointer"
+                    className="w-full text-left px-4 py-3.5 hover:bg-slate-50/90 active:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors"
                   >
                     {/* Desktop Line */}
                     <div className="hidden md:grid grid-cols-12 gap-3 items-center">
-                      <div className="col-span-4 min-w-0 flex items-center gap-2">
-                        <span className="font-semibold text-sm text-slate-900 truncate dark:text-slate-100">
-                          {customer.full_name}
-                        </span>
-                        {isBlocked && (
-                          <span className="text-[11px] font-semibold text-rose-600 shrink-0">
-                            · {lang === 'bn' ? 'ব্লকড' : 'Blocked'}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCustomerId(customer.id)}
+                        className="col-span-10 grid grid-cols-10 gap-3 items-center text-left cursor-pointer min-w-0"
+                      >
+                        <div className="col-span-4 min-w-0 flex items-center gap-2">
+                          <span className="font-semibold text-sm text-slate-900 truncate dark:text-slate-100">
+                            {customer.full_name}
                           </span>
-                        )}
-                      </div>
-                      <div className="col-span-3 font-mono text-xs text-slate-700 tabular-nums truncate dark:text-slate-300">
-                        {customer.phone || '—'}
-                      </div>
-                      <div className="col-span-1 text-right font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                        {totalOrders}
-                      </div>
-                      <div className="col-span-2 text-right font-mono text-sm font-bold text-emerald-700 tabular-nums">
-                        {formatTaka(totalSpent, lang)}
-                      </div>
+                          {isBlocked && (
+                            <span className="text-[11px] font-semibold text-rose-600 shrink-0">
+                              · {lang === 'bn' ? 'ব্লকড' : 'Blocked'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="col-span-3 font-mono text-xs text-slate-700 tabular-nums truncate dark:text-slate-300">
+                          {customer.phone || '—'}
+                        </div>
+                        <div className="col-span-1 text-right font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                          {totalOrders}
+                        </div>
+                        <div className="col-span-2 text-right font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          {formatTaka(totalSpent, lang)}
+                        </div>
+                      </button>
                       <div className="col-span-2 text-right flex items-center justify-end gap-1.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
                         <span className="truncate">{formatDateTime(customer.created_at, lang)}</span>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDeleteCustomerDialog(customer);
-                          }}
+                          onClick={() => openDeleteCustomerDialog(customer)}
                           title={lang === 'bn' ? 'কাস্টমার মুছুন' : 'Delete Customer'}
                           aria-label={lang === 'bn' ? 'কাস্টমার মুছুন' : 'Delete Customer'}
-                          className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                          className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-300 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1190,7 +1189,11 @@ export function CustomersView({
 
                     {/* Mobile Line */}
                     <div className="md:hidden flex items-center justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCustomerId(customer.id)}
+                        className="min-w-0 flex-1 text-left space-y-1 cursor-pointer"
+                      >
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-sm text-slate-900 truncate dark:text-slate-100">
                             {customer.full_name}
@@ -1213,21 +1216,18 @@ export function CustomersView({
                             {formatDateTime(customer.created_at, lang)}
                           </span>
                         </div>
-                      </div>
+                      </button>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono font-bold text-sm text-emerald-700 tabular-nums">
+                        <span className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {formatTaka(totalSpent, lang)}
                         </span>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDeleteCustomerDialog(customer);
-                          }}
+                          onClick={() => openDeleteCustomerDialog(customer)}
                           title={lang === 'bn' ? 'কাস্টমার মুছুন' : 'Delete Customer'}
                           aria-label={lang === 'bn' ? 'কাস্টমার মুছুন' : 'Delete Customer'}
-                          className="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-300 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1310,7 +1310,7 @@ export function CustomersView({
                       type="button"
                       disabled={blockingPhone === digits}
                       onClick={() => handleQuickBlock(customer)}
-                      className="min-h-[36px] px-3 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 dark:bg-rose-950/40 dark:border-rose-900/70"
+                      className="min-h-[36px] px-3 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 dark:border-rose-900/70"
                     >
                       <Ban className="w-3.5 h-3.5" />
                       <span>{lang === 'bn' ? 'নম্বর ব্লক' : 'Block Phone'}</span>
@@ -1321,7 +1321,7 @@ export function CustomersView({
                     onClick={() => openDeleteCustomerDialog(customer)}
                     title={lang === 'bn' ? 'কাস্টমার মুছুন' : 'Delete Customer'}
                     aria-label={lang === 'bn' ? 'কাস্টমার মুছুন' : 'Delete Customer'}
-                    className="min-h-[36px] px-2.5 text-xs font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer dark:bg-slate-900 dark:border-slate-700"
+                    className="min-h-[36px] px-2.5 text-xs font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-rose-300 dark:hover:bg-rose-950/40 dark:hover:border-rose-800/70 dark:hover:text-rose-200"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">{lang === 'bn' ? 'মুছুন' : 'Delete'}</span>
@@ -1330,7 +1330,7 @@ export function CustomersView({
                     type="button"
                     onClick={() => setSelectedCustomerId(null)}
                     aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close details'}
-                    className="w-9 h-9 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center cursor-pointer dark:text-slate-400"
+                    className="w-9 h-9 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1349,7 +1349,7 @@ export function CustomersView({
                       {totalOrders}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 dark:border-emerald-900/70">
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/70">
                     <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
                       {lang === 'bn' ? 'মোট খরচ (৳)' : 'Total Spent'}
                     </p>
@@ -1543,7 +1543,7 @@ export function CustomersView({
                               {rev.comment}
                             </p>
                             {rev.seller_reply && (
-                              <p className="text-xs text-teal-800 bg-teal-50/70 rounded-lg p-2 dark:text-teal-300">
+                              <p className="text-xs text-teal-800 bg-teal-50/70 rounded-lg p-2 dark:bg-teal-950/40 dark:text-teal-300">
                                 <span className="font-semibold">
                                   {lang === 'bn' ? 'আপনার উত্তর: ' : 'Your reply: '}
                                 </span>
@@ -1723,7 +1723,7 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
     <div className="max-w-3xl space-y-5">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5 dark:text-slate-100">
-          <span className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+          <span className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 flex items-center justify-center">
             <ShieldAlert className="w-5 h-5" />
           </span>
           <span>{lang === 'bn' ? 'ফেক অর্ডার ব্লক লিস্ট' : 'Fake Order Block List'}</span>
@@ -1804,7 +1804,7 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
         </div>
         {blockedPhones.length === 0 ? (
           <div className="p-10 text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto dark:bg-emerald-950/40">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto dark:bg-emerald-950/40 dark:text-emerald-300">
               <Check className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
@@ -2190,7 +2190,7 @@ export function MarketingPoliciesView({
     <form onSubmit={handleSave} className="max-w-3xl space-y-5">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5 dark:text-slate-100">
-          <span className="w-9 h-9 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+          <span className="w-9 h-9 rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 flex items-center justify-center">
             <Megaphone className="w-5 h-5" />
           </span>
           <span>{lang === 'bn' ? 'মার্কেটিং ও স্টোর পলিসি' : 'Marketing & Store Policies'}</span>
@@ -2330,7 +2330,7 @@ export function MarketingPoliciesView({
                 : 'Enable Return & Refund Policy'
             }
             onClick={() => void handleToggleReturnPolicy()}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60${
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
               returnPolicyEnabled ? 'bg-violet-600' : 'bg-slate-200 dark:bg-slate-700'
             }`}
           >

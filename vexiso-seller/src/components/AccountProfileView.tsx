@@ -97,7 +97,7 @@ export function AccountProfileView({
     setOwnerDivision(store.owner_division || '');
     setOwnerDistrict(store.owner_district || '');
     setOwnerAddress(store.owner_address || '');
-  }, [store.id]);
+  }, [store.id, authUser?.email, authUser?.phone]);
 
   // Verification status derived strictly from active Supabase Auth user
   const isEmailVerified = useMemo(() => {
@@ -614,8 +614,8 @@ export function AccountProfileView({
                 <span
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
                     isEmailVerified
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70'
                   }`}
                 >
                   {isEmailVerified ? (
@@ -659,8 +659,8 @@ export function AccountProfileView({
                 <span
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
                     isPhoneVerified
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70'
                   }`}
                 >
                   {isPhoneVerified ? (

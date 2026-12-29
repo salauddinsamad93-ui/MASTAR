@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckSquare, Globe, LogOut, ShieldCheck, Store } from 'lucide-react';
+import { AlertCircle, CheckSquare, Globe, LogOut, Moon, ShieldCheck, Store, Sun } from 'lucide-react';
 import { COPY, serializeStoreCategories } from '../lib/i18n';
 import { STOREFRONT_BASE_URL, sanitizeStoreSlug } from '../lib/storeUrl';
 import { createSellerStore, formatSupabaseError } from '../lib/supabase';
@@ -7,11 +7,20 @@ import { Language, StoreRecord } from '../types/vexiso';
 import { CategoryMultiSelect } from './CategoryMultiSelect';
 import { VexisoTermsModal } from './VexisoTermsModal';
 
+type OnboardingError =
+  | 'storeNameRequired'
+  | 'subdomainTooShort'
+  | 'categoryRequired'
+  | 'termsRequired'
+  | { raw: string };
+
 interface OnboardingWizardProps {
   userId: string;
   userEmail?: string;
   lang: Language;
   onToggleLang: () => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
   onSignOut: () => void;
   onStoreCreated: (store: StoreRecord) => void;
 }
@@ -21,6 +30,8 @@ export function OnboardingWizard({
   userEmail,
   lang,
   onToggleLang,
+  isDark = false,
+  onToggleTheme,
   onSignOut,
   onStoreCreated,
 }: OnboardingWizardProps) {
@@ -34,7 +45,26 @@ export function OnboardingWizard({
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<OnboardingError | null>(null);
+
+  const errorMsg = (() => {
+    if (!errorKey) return null;
+    if (errorKey === 'storeNameRequired') {
+      return lang === 'bn' ? 'দোকানের নাম লিখুন।' : 'Please enter your store name.';
+    }
+    if (errorKey === 'subdomainTooShort') {
+      return lang === 'bn'
+        ? 'সাবডোমেইন কমপক্ষে ৩ অক্ষরের হতে হবে।'
+        : 'Subdomain must be at least 3 characters (letters, numbers, or hyphens).';
+    }
+    if (errorKey === 'categoryRequired') {
+      return lang === 'bn'
+        ? 'কমপক্ষে ১টি ব্যবসার ক্যাটাগরি নির্বাচন করুন।'
+        : 'Please select at least 1 business category.';
+    }
+    if (errorKey === 'termsRequired') return t.onboarding.termsRequired;
+    return errorKey.raw;
+  })();
 
   const sanitizeSubdomain = (val: string) => sanitizeStoreSlug(val).slice(0, 32);
 
@@ -54,31 +84,23 @@ export function OnboardingWizard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
+    setErrorKey(null);
 
     const cleanSub = sanitizeSubdomain(subdomainSlug);
     if (!storeName.trim()) {
-      setErrorMsg(lang === 'bn' ? 'দোকানের নাম লিখুন।' : 'Please enter your store name.');
+      setErrorKey('storeNameRequired');
       return;
     }
     if (cleanSub.length < 3) {
-      setErrorMsg(
-        lang === 'bn'
-          ? 'সাবডোমেইন কমপক্ষে ৩ অক্ষরের হতে হবে।'
-          : 'Subdomain must be at least 3 characters (letters, numbers, or hyphens).'
-      );
+      setErrorKey('subdomainTooShort');
       return;
     }
     if (selectedCategories.length === 0) {
-      setErrorMsg(
-        lang === 'bn'
-          ? 'কমপক্ষে ১টি ব্যবসার ক্যাটাগরি নির্বাচন করুন।'
-          : 'Please select at least 1 business category.'
-      );
+      setErrorKey('categoryRequired');
       return;
     }
     if (!termsAccepted) {
-      setErrorMsg(t.onboarding.termsRequired);
+      setErrorKey('termsRequired');
       return;
     }
 
@@ -95,7 +117,7 @@ export function OnboardingWizard({
       });
       onStoreCreated(created);
     } catch (err) {
-      setErrorMsg(formatSupabaseError(err, lang));
+      setErrorKey({ raw: formatSupabaseError(err, lang) });
     } finally {
       setSubmitting(false);
     }
@@ -111,10 +133,37 @@ export function OnboardingWizard({
           <span className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">Vexiso</span>
         </div>
         <div className="flex items-center gap-2">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                lang === 'bn'
+                  ? isDark
+                    ? 'লাইট মোড চালু করুন'
+                    : 'ডার্ক মোড চালু করুন'
+                  : isDark
+                    ? 'Switch to light mode'
+                    : 'Switch to dark mode'
+              }
+              title={
+                lang === 'bn'
+                  ? isDark
+                    ? 'লাইট মোড'
+                    : 'ডার্ক মোড'
+                  : isDark
+                    ? 'Light mode'
+                    : 'Dark mode'
+              }
+              className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors shrink-0 cursor-pointer dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleLang}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
           >
             <Globe className="w-3.5 h-3.5" />
             <span>{lang === 'en' ? 'বাংলা' : 'English'}</span>
@@ -122,7 +171,7 @@ export function OnboardingWizard({
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-700"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>{t.nav.signOut}</span>

@@ -134,7 +134,9 @@ export function ReviewsView({
       onReviewsChange(reviews.filter((r) => r.id !== deleteTarget.id));
       setDeleteTarget(null);
       const toastMsg =
-        'Review removed from your panel (genuine customer reviews remain visible on the product page)';
+        lang === 'bn'
+          ? 'রিভিউটি আপনার প্যানেল থেকে সরানো হয়েছে (ক্রেতার আসল রিভিউ প্রোডাক্ট পেজে দৃশ্যমান থাকবে)'
+          : 'Review removed from your panel (genuine customer reviews remain visible on the product page)';
       if (onReviewHidden) {
         onReviewHidden(toastMsg);
       } else {
@@ -285,7 +287,7 @@ export function ReviewsView({
                 {/* Review Comment with Facebook-style Read More / আরও পড়ুন toggle */}
                 <div className="space-y-1">
                   <p
-                    className={`text-sm text-slate-700 leading-relaxed whitespace-pre-line dark:text-slate-300${
+                    className={`text-sm text-slate-700 leading-relaxed whitespace-pre-line dark:text-slate-300 ${
                       isLongComment && !isCommentExpanded ? 'line-clamp-2' : ''
                     }`}
                   >

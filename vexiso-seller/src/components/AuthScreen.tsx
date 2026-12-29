@@ -1,49 +1,64 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Globe, Lock, Mail, Store } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Globe, Lock, Mail, Moon, Store, Sun } from 'lucide-react';
 import { COPY } from '../lib/i18n';
 import { formatSupabaseError, supabase } from '../lib/supabase';
 import { Language } from '../types/vexiso';
 import { VexisoTermsModal } from './VexisoTermsModal';
 
+type AuthError = 'passwordMismatch' | 'passwordTooShort' | 'termsRequired' | { raw: string };
+
 interface AuthScreenProps {
   lang: Language;
   onToggleLang: () => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
 }
 
-export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
+export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }: AuthScreenProps) {
   const t = COPY[lang];
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<AuthError | null>(null);
+  const [successKey, setSuccessKey] = useState<'signupSuccess' | null>(null);
+
+  const errorMsg = (() => {
+    if (!errorKey) return null;
+    if (errorKey === 'passwordTooShort') return t.auth.passwordTooShort;
+    if (errorKey === 'passwordMismatch') return t.auth.passwordMismatch;
+    if (errorKey === 'termsRequired') {
+      return lang === 'bn'
+        ? 'অ্যাকাউন্ট তৈরি করতে অবশ্যই Vexiso সেলার শর্তাবলী ও নীতিমালায় সম্মত হতে হবে।'
+        : 'Please agree to the Vexiso Seller Terms & Conditions, Prohibited Items Policy & Privacy Policy to create an account.';
+    }
+    return errorKey.raw;
+  })();
+
+  const successMsg = successKey === 'signupSuccess' ? t.auth.signupSuccess : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
+    setErrorKey(null);
+    setSuccessKey(null);
 
     if (password.length < 6) {
-      setErrorMsg(t.auth.passwordTooShort);
+      setErrorKey('passwordTooShort');
       return;
     }
 
     if (mode === 'signup' && password !== confirmPassword) {
-      setErrorMsg(t.auth.passwordMismatch);
+      setErrorKey('passwordMismatch');
       return;
     }
 
     if (mode === 'signup' && !agreedToTerms) {
-      setErrorMsg(
-        lang === 'bn'
-          ? 'অ্যাকাউন্ট তৈরি করতে অবশ্যই Vexiso সেলার শর্তাবলী ও নীতিমালায় সম্মত হতে হবে।'
-          : 'Please agree to the Vexiso Seller Terms & Conditions, Prohibited Items Policy & Privacy Policy to create an account.'
-      );
+      setErrorKey('termsRequired');
       return;
     }
 
@@ -62,11 +77,11 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
         });
         if (error) throw error;
         if (!data.session) {
-          setSuccessMsg(t.auth.signupSuccess);
+          setSuccessKey('signupSuccess');
         }
       }
     } catch (err) {
-      setErrorMsg(formatSupabaseError(err, lang));
+      setErrorKey({ raw: formatSupabaseError(err, lang) });
     } finally {
       setSubmitting(false);
     }
@@ -111,7 +126,11 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
       </div>
 
       {/* Right: Clean Seller Authentication Form */}
-      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-white dark:bg-slate-900">
+      <div
+        className={`lg:col-span-6 flex flex-col justify-between bg-white dark:bg-slate-900 ${
+          mode === 'signup' ? 'p-5 sm:p-8 lg:px-14 lg:py-8' : 'p-6 sm:p-10 lg:p-14'
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 lg:hidden">
             <div className="w-8 h-8 rounded-lg bg-teal-700 flex items-center justify-center">
@@ -123,17 +142,50 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
             {t.sellerPanel}
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleLang}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span>{lang === 'en' ? 'বাংলা' : 'English'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={
+                  lang === 'bn'
+                    ? isDark
+                      ? 'লাইট মোড চালু করুন'
+                      : 'ডার্ক মোড চালু করুন'
+                    : isDark
+                      ? 'Switch to light mode'
+                      : 'Switch to dark mode'
+                }
+                title={
+                  lang === 'bn'
+                    ? isDark
+                      ? 'লাইট মোড'
+                      : 'ডার্ক মোড'
+                    : isDark
+                      ? 'Light mode'
+                      : 'Dark mode'
+                }
+                className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors shrink-0 cursor-pointer dark:border-slate-700 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 stroke-[2.2]" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleLang}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer dark:border-slate-700 dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>{lang === 'en' ? 'বাংলা' : 'English'}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="w-full max-w-md mx-auto my-8 space-y-6">
+        <div
+          className={`w-full max-w-md mx-auto ${
+            mode === 'signup' ? 'my-4 sm:my-5 space-y-4' : 'my-8 space-y-6'
+          }`}
+        >
           <div className="space-y-1.5">
             <h2 className="font-display text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">
               {mode === 'login' ? t.auth.loginTab : t.auth.signupTab}
@@ -151,10 +203,10 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
               type="button"
               onClick={() => {
                 setMode('login');
-                setErrorMsg(null);
-                setSuccessMsg(null);
+                setErrorKey(null);
+                setSuccessKey(null);
               }}
-              className={`min-h-[40px] text-sm font-medium rounded-md transition-colors whitespace-nowrap${
+              className={`min-h-[40px] text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 mode === 'login'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -166,10 +218,10 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
               type="button"
               onClick={() => {
                 setMode('signup');
-                setErrorMsg(null);
-                setSuccessMsg(null);
+                setErrorKey(null);
+                setSuccessKey(null);
               }}
-              className={`min-h-[40px] text-sm font-medium rounded-md transition-colors whitespace-nowrap${
+              className={`min-h-[40px] text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 mode === 'signup'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -194,7 +246,7 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className={mode === 'signup' ? 'space-y-3' : 'space-y-4'}>
             <div className="space-y-1.5">
               <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                 {t.auth.email}
@@ -234,8 +286,16 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                  aria-label={
+                    lang === 'bn'
+                      ? showPassword
+                        ? 'পাসওয়ার্ড লুকান'
+                        : 'পাসওয়ার্ড দেখুন'
+                      : showPassword
+                        ? 'Hide password'
+                        : 'Show password'
+                  }
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -254,48 +314,61 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="auth-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
+                    type={showConfirmPassword ? 'text' : 'password'}
                     required
                     minLength={6}
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                    className="w-full min-h-[44px] pl-10 pr-11 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-label={
+                      lang === 'bn'
+                        ? showConfirmPassword
+                          ? 'নিশ্চিত পাসওয়ার্ড লুকান'
+                          : 'নিশ্চিত পাসওয়ার্ড দেখুন'
+                        : showConfirmPassword
+                          ? 'Hide confirm password'
+                          : 'Show confirm password'
+                    }
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
             )}
 
             {mode === 'signup' && (
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950">
-                <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={agreedToTerms}
-                    onChange={(e) => {
-                      setAgreedToTerms(e.target.checked);
-                      if (e.target.checked && errorMsg) setErrorMsg(null);
-                    }}
-                    className="mt-0.5 w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600 shrink-0 cursor-pointer dark:border-slate-600 dark:text-teal-400"
-                  />
-                  <span className="text-xs text-slate-700 leading-relaxed dark:text-slate-300">
-                    {lang === 'bn' ? 'আমি ' : 'I agree to '}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setTermsOpen(true);
-                      }}
-                      className="font-semibold text-teal-700 hover:text-teal-900 underline cursor-pointer text-left dark:text-teal-400"
-                    >
-                      {lang === 'bn'
-                        ? 'Vexiso সেলার শর্তাবলী, নিষিদ্ধ পণ্য নীতি এবং প্রাইভেসি পলিসি'
-                        : 'Vexiso Seller Terms & Conditions, Prohibited Items Policy & Privacy Policy'}
-                    </button>
-                    {lang === 'bn' ? '-তে সম্মত হচ্ছি।' : '.'}
-                  </span>
-                </label>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950 flex items-start gap-2.5">
+                <input
+                  id="auth-agree-terms"
+                  type="checkbox"
+                  checked={agreedToTerms}
+                  onChange={(e) => {
+                    setAgreedToTerms(e.target.checked);
+                    if (e.target.checked && errorKey === 'termsRequired') setErrorKey(null);
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600 shrink-0 cursor-pointer dark:border-slate-600 dark:text-teal-400"
+                />
+                <div className="text-xs text-slate-700 leading-relaxed dark:text-slate-300">
+                  <label htmlFor="auth-agree-terms" className="cursor-pointer select-none">
+                    {lang === 'bn'
+                      ? 'আমি Vexiso সেলার শর্তাবলী ও নীতিমালায় সম্মত হচ্ছি।'
+                      : 'I agree to the Vexiso Seller Terms, Prohibited Items & Privacy Policy.'}
+                  </label>{' '}
+                  <button
+                    type="button"
+                    onClick={() => setTermsOpen(true)}
+                    className="font-semibold text-teal-700 hover:text-teal-900 underline cursor-pointer dark:text-teal-400 dark:hover:text-teal-300"
+                  >
+                    {lang === 'bn' ? 'শর্তাবলী পড়ুন' : 'Read terms'}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -315,13 +388,13 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
           </form>
         </div>
 
-        <div className="text-center text-xs text-slate-400 flex items-center justify-center gap-2 flex-wrap">
+        <div className="text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
           <span>© {new Date().getFullYear()} Vexiso Commerce Bangladesh</span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="hidden sm:inline">·</span>
           <button
             type="button"
             onClick={() => setTermsOpen(true)}
-            className="text-slate-500 hover:text-teal-700 underline cursor-pointer dark:text-slate-400"
+            className="text-slate-500 hover:text-teal-700 underline cursor-pointer dark:text-slate-400 dark:hover:text-teal-300"
           >
             {lang === 'bn' ? 'Vexiso সেলার শর্তাবলী ও নীতিমালা' : 'Vexiso Platform Terms'}
           </button>
@@ -336,7 +409,7 @@ export function AuthScreen({ lang, onToggleLang }: AuthScreenProps) {
           mode === 'signup'
             ? () => {
                 setAgreedToTerms(true);
-                setErrorMsg(null);
+                if (errorKey === 'termsRequired') setErrorKey(null);
                 setTermsOpen(false);
               }
             : undefined

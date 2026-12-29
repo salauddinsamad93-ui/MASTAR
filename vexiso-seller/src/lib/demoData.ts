@@ -9,7 +9,7 @@ import {
   createStoreReview,
   deleteStoreOrder,
   deleteStoreProduct,
-  deleteStoreReview,
+  hardDeleteDemoReview,
   upsertStoreProduct,
 } from './supabase';
 import { OrderRecord, OrderStatus, ProductRecord, ReviewRecord } from '../types/vexiso';
@@ -627,7 +627,7 @@ export async function clearStoreDemoData(
 
   for (const r of demoReviews) {
     try {
-      await deleteStoreReview(storeId, r.id);
+      await hardDeleteDemoReview(storeId, r.id);
       deletedReviewIds.add(r.id);
     } catch {
       // continue wiping remaining demo items

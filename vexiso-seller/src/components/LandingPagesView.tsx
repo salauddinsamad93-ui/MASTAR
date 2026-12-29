@@ -1163,7 +1163,7 @@ export function LandingPagesView({
                 <label htmlFor="lp-slug" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   {isBn ? 'পেজের লিংক নাম' : 'Page Link Name'}
                 </label>
-                <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden focus-within:border-teal-600 bg-slate-50/50 dark:border-slate-700">
+                <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden focus-within:border-teal-600 bg-slate-50/50 dark:bg-slate-900 dark:border-slate-700">
                   <span className="px-2.5 text-xs font-mono text-slate-500 bg-slate-100 border-r border-slate-200 min-h-[42px] flex items-center shrink-0 dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700">
                     &lp=
                   </span>
@@ -1294,7 +1294,7 @@ export function LandingPagesView({
                       <button
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, hero_image: '' }))}
-                        className="min-h-[38px] px-3 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer dark:bg-rose-950/40"
+                        className="min-h-[38px] px-3 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
                       >
                         {isBn ? 'ছবি সরান' : 'Remove Photo'}
                       </button>
@@ -1361,7 +1361,7 @@ export function LandingPagesView({
                   />
                 )}
                 {videoPreview.kind === 'external' && (
-                  <div className="px-3 py-2 rounded-xl border border-teal-200 bg-teal-50/70 flex items-center justify-between gap-2 text-xs dark:border-teal-800/70">
+                  <div className="px-3 py-2 rounded-xl border border-teal-200 bg-teal-50/70 flex items-center justify-between gap-2 text-xs dark:bg-teal-950/40 dark:border-teal-800/70">
                     <span className="text-teal-800 font-medium truncate dark:text-teal-300">
                       {isBn ? 'ভিডিও লিংক যুক্ত হয়েছে' : 'Video link attached'}
                     </span>
@@ -1452,7 +1452,7 @@ export function LandingPagesView({
                   role="switch"
                   aria-checked={form.show_countdown}
                   onClick={() => setForm((f) => ({ ...f, show_countdown: !f.show_countdown }))}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200${
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
                     form.show_countdown ? 'bg-teal-600' : 'bg-slate-200 dark:bg-slate-700'
                   }`}
                 >
@@ -1477,10 +1477,10 @@ export function LandingPagesView({
                           countdown_end_at: f.countdown_end_at || defaultEndDateTimeLocal(),
                         }))
                       }
-                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer${
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         form.countdown_mode === 'date'
                           ? 'bg-white border-teal-600 text-teal-800 shadow-2xs ring-1 ring-teal-600 dark:bg-slate-900 dark:text-teal-300'
-                          : 'bg-white/70 border-slate-200 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+                          : 'bg-white/70 border-slate-200 text-slate-600 hover:bg-white dark:bg-slate-900/60 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
                       }`}
                     >
                       <CalendarClock className="w-4 h-4 shrink-0" />
@@ -1497,10 +1497,10 @@ export function LandingPagesView({
                           countdown_mode: 'duration',
                         }))
                       }
-                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer${
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         form.countdown_mode === 'duration'
                           ? 'bg-white border-teal-600 text-teal-800 shadow-2xs ring-1 ring-teal-600 dark:bg-slate-900 dark:text-teal-300'
-                          : 'bg-white/70 border-slate-200 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+                          : 'bg-white/70 border-slate-200 text-slate-600 hover:bg-white dark:bg-slate-900/60 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
                       }`}
                     >
                       <Timer className="w-4 h-4 shrink-0" />
@@ -1689,7 +1689,7 @@ export function LandingPagesView({
             <div className="space-y-2">
               {form.benefits.map((benefit, idx) => (
                 <div key={`benefit-${idx}`} className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 text-xs font-bold dark:bg-emerald-950/40">
+                  <span className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 text-xs font-bold dark:bg-emerald-950/40 dark:text-emerald-300">
                     {idx + 1}
                   </span>
                   <input
@@ -2103,7 +2103,7 @@ export function LandingPagesView({
                                       ? `ফাঁকা = ডিফল্ট (৳${storeDeliveryDefaults.inside})`
                                       : `Blank = default (৳${storeDeliveryDefaults.inside})`
                                   }
-                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700"
+                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                 />
                               </div>
 
@@ -2142,7 +2142,7 @@ export function LandingPagesView({
                                       ? `ফাঁকা = ডিফল্ট (৳${storeDeliveryDefaults.outside})`
                                       : `Blank = default (৳${storeDeliveryDefaults.outside})`
                                   }
-                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700"
+                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                 />
                               </div>
                             </div>
@@ -2225,7 +2225,7 @@ export function LandingPagesView({
                                             ? 'যেমন: হাসানপুর, ফুলগাজী ফেনী'
                                             : 'e.g., Hasanpur, Fulgazi Feni'
                                         }
-                                        className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700"
+                                        className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                       />
                                       <div className="relative w-24 shrink-0">
                                         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
@@ -2260,7 +2260,7 @@ export function LandingPagesView({
                                               ),
                                             }));
                                           }}
-                                          className="w-full min-h-[36px] pl-6 pr-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700"
+                                          className="w-full min-h-[36px] pl-6 pr-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                         />
                                       </div>
                                       <button
@@ -2514,6 +2514,9 @@ export function LandingPagesView({
         {/* Clean White Address-Style Product Picker Modal / Bottom Sheet */}
         {productPickerOpen && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isBn ? 'প্রোডাক্ট বাছাই করুন' : 'Select Product'}
             className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
             onClick={() => setProductPickerOpen(false)}
           >
@@ -2569,7 +2572,7 @@ export function LandingPagesView({
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
                     placeholder={isBn ? 'আপনার প্রোডাক্ট খুঁজুন...' : 'Search your products...'}
-                    className="w-full min-h-[42px] pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:border-slate-700"
+                    className="w-full min-h-[42px] pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                   />
                   {productSearch && (
                     <button
@@ -2636,7 +2639,7 @@ export function LandingPagesView({
                               }
                             : undefined
                         }
-                        className={`bg-white border rounded-xl p-3 flex items-center gap-3 shadow-2xs transition-all dark:bg-slate-900${
+                        className={`bg-white border rounded-xl p-3 flex items-center gap-3 shadow-2xs transition-all dark:bg-slate-900 ${
                           isSelected ? 'bg-white dark:bg-slate-900' : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
                         }`}
                       >
@@ -2715,6 +2718,9 @@ export function LandingPagesView({
         {/* Offline Fallback Product Preview Sheet */}
         {offlinePreviewProduct && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={offlinePreviewProduct.title}
             className="fixed inset-0 z-60 bg-slate-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
             onClick={() => setOfflinePreviewProduct(null)}
           >
@@ -2815,7 +2821,7 @@ export function LandingPagesView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5 dark:text-slate-100">
-            <span className="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center dark:text-teal-300">
+            <span className="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center dark:bg-teal-950/50 dark:text-teal-300">
               <LayoutTemplate className="w-5 h-5" />
             </span>
             <span>{isBn ? 'প্রোডাক্ট ল্যান্ডিং পেজ' : 'Product Landing Pages'}</span>
@@ -2941,9 +2947,9 @@ export function LandingPagesView({
                         {page.title}
                       </h2>
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded-full border${
+                        className={`inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded-full border ${
                           page.is_active
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/70'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/70'
                             : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
                         }`}
                       >
@@ -2993,7 +2999,7 @@ export function LandingPagesView({
                           : 'Set Active'
                     }
                     onClick={() => handleToggleActive(page)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
                       page.is_active ? 'bg-emerald-600' : 'bg-slate-200 dark:bg-slate-700'
                     }`}
                   >

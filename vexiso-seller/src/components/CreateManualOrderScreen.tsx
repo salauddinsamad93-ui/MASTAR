@@ -1036,17 +1036,17 @@ export function CreateManualOrderScreen({
     fully_paid: {
       labelEn: 'Fully Paid',
       labelBn: 'সম্পূর্ণ পরিশোধিত',
-      pillClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      pillClass: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70',
     },
     partially_paid: {
       labelEn: 'Partially Paid',
       labelBn: 'আংশিক পরিশোধিত',
-      pillClass: 'bg-amber-100 text-amber-800 border-amber-200',
+      pillClass: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70',
     },
     unpaid: {
       labelEn: 'Unpaid',
       labelBn: 'বাকি (Unpaid)',
-      pillClass: 'bg-rose-100 text-rose-800 border-rose-200',
+      pillClass: 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/70',
     },
   };
 
@@ -1373,7 +1373,7 @@ export function CreateManualOrderScreen({
                         inputMode="decimal"
                         value={discountPctInput}
                         onChange={(e) => handleDiscountPctChange(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-amber-50/40 border border-amber-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-amber-400"
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-amber-50/40 border border-amber-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-amber-400 dark:bg-amber-950/30 dark:border-amber-800/70 dark:text-slate-100 dark:focus:bg-slate-900"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1388,7 +1388,7 @@ export function CreateManualOrderScreen({
                         inputMode="decimal"
                         value={discountAmtInput}
                         onChange={(e) => handleDiscountAmtChange(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-amber-50/40 border border-amber-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-amber-400"
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-amber-50/40 border border-amber-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-amber-400 dark:bg-amber-950/30 dark:border-amber-800/70 dark:text-slate-100 dark:focus:bg-slate-900"
                       />
                     </div>
                   </div>
@@ -1447,7 +1447,7 @@ export function CreateManualOrderScreen({
                         inputMode="decimal"
                         value={taxPctInput}
                         onChange={(e) => handleTaxPctChange(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-sky-50/40 border border-sky-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-sky-400"
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-sky-50/40 border border-sky-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-sky-400 dark:bg-sky-950/30 dark:border-sky-800/70 dark:text-slate-100 dark:focus:bg-slate-900"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1462,7 +1462,7 @@ export function CreateManualOrderScreen({
                         inputMode="decimal"
                         value={taxAmtInput}
                         onChange={(e) => handleTaxAmtChange(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-sky-50/40 border border-sky-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-sky-400"
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-sky-50/40 border border-sky-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-sky-400 dark:bg-sky-950/30 dark:border-sky-800/70 dark:text-slate-100 dark:focus:bg-slate-900"
                       />
                     </div>
                   </div>
@@ -1524,7 +1524,7 @@ export function CreateManualOrderScreen({
                           label: opt.label,
                         }))}
                         onChange={handleDeliveryZoneChange}
-                        buttonClassName="min-h-[42px] bg-teal-50/30 border-teal-200/80"
+                        buttonClassName="min-h-[42px] bg-teal-50/30 border-teal-200/80 dark:bg-slate-800/50 dark:border-slate-700"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1539,7 +1539,7 @@ export function CreateManualOrderScreen({
                         inputMode="decimal"
                         value={deliveryChargeInput}
                         onChange={(e) => setDeliveryChargeInput(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-teal-50/30 border border-teal-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-teal-500"
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-teal-50/30 border border-teal-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-teal-500 dark:bg-slate-800/50 dark:border-slate-700 dark:focus:bg-slate-900"
                       />
                     </div>
                   </div>
@@ -1808,7 +1808,7 @@ export function CreateManualOrderScreen({
                 className="bg-white border rounded-2xl p-4 space-y-2.5 dark:bg-slate-900"
               >
                 <div className="flex items-center gap-2.5 pb-1">
-                  <span className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0 dark:bg-violet-950/40 dark:text-violet-300">
                     <Calculator className="w-4.5 h-4.5" />
                   </span>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -1892,7 +1892,7 @@ export function CreateManualOrderScreen({
                 className="bg-white border rounded-2xl p-4 space-y-3 dark:bg-slate-900"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300 flex items-center justify-center shrink-0">
                     <User className="w-4.5 h-4.5" />
                   </span>
                   <div>
@@ -2046,7 +2046,7 @@ export function CreateManualOrderScreen({
                           ? 'অর্ডার সংক্রান্ত কোনো বিশেষ নোট থাকলে লিখুন...'
                           : 'Add delivery instructions or internal notes...'
                       }
-                      className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 resize-none dark:bg-slate-950 dark:border-slate-700"
+                      className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 resize-none dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                     />
                     <p className="text-right font-mono text-[11px] text-slate-400 tabular-nums">
                       {notes.length}/512
@@ -2191,7 +2191,7 @@ export function CreateManualOrderScreen({
                         ? 'প্রোডাক্টের নাম বা SKU দিয়ে খুঁজুন...'
                         : 'Search products by name or SKU...'
                     }
-                    className="w-full min-h-[42px] pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 dark:bg-slate-950 dark:border-slate-700"
+                    className="w-full min-h-[42px] pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                   />
                 </div>
               </div>

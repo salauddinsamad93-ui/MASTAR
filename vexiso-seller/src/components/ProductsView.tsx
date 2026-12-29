@@ -21,7 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useBackLayer, useBackNav } from '../lib/backNavigation';
-import { hexToRgba } from '../lib/colorUtils';
+import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import {
   COPY,
   formatDateTime,
@@ -615,10 +615,10 @@ export function ProductsView({
           onClick={openAddModal}
           style={{
             backgroundColor: themeColor,
-            color: '#FFFFFF',
+            color: getContrastTextColor(themeColor),
             boxShadow: `0 2px 10px ${hexToRgba(themeColor, 0.28)}`,
           }}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95 rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-semibold hover:brightness-95 rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>{t.products.addProduct}</span>
@@ -666,10 +666,10 @@ export function ProductsView({
               onClick={openAddModal}
               style={{
                 backgroundColor: themeColor,
-                color: '#FFFFFF',
+                color: getContrastTextColor(themeColor),
                 boxShadow: `0 2px 10px ${hexToRgba(themeColor, 0.25)}`,
               }}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-white hover:brightness-95 rounded-lg transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold hover:brightness-95 rounded-lg transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.products.addProduct}</span>
@@ -706,7 +706,7 @@ export function ProductsView({
                           {product.title}
                         </p>
                         {product.status === 'draft' && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded bg-amber-100 text-amber-800 border border-amber-200 dark:text-amber-300 dark:border-amber-900/70">
+                          <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/70">
                             {lang === 'bn' ? 'ড্রাফট' : 'Draft'}
                           </span>
                         )}
@@ -781,7 +781,7 @@ export function ProductsView({
                         onClick={() => handleCloneProduct(product)}
                         title={lang === 'bn' ? 'ক্লোন (ডুপ্লিকেট) করুন' : 'Clone Product'}
                         aria-label={`Clone ${product.title}`}
-                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer disabled:opacity-50 dark:text-slate-400"
+                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer disabled:opacity-50 dark:text-slate-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/30"
                       >
                         {cloningId === product.id ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -794,7 +794,7 @@ export function ProductsView({
                         onClick={() => openEditModal(product)}
                         title={lang === 'bn' ? 'এডিট করুন' : 'Edit Product'}
                         aria-label={`Edit ${product.title}`}
-                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-600 hover:text-teal-700 hover:bg-teal-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer dark:text-slate-400"
+                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-600 hover:text-teal-700 hover:bg-teal-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer dark:text-slate-400 dark:hover:text-teal-300 dark:hover:bg-teal-950/30"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -803,7 +803,7 @@ export function ProductsView({
                         onClick={() => setDeleteTarget(product)}
                         title={lang === 'bn' ? 'মুছে ফেলুন' : 'Delete Product'}
                         aria-label={`Delete ${product.title}`}
-                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer dark:text-slate-400"
+                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer dark:text-slate-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/30"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -819,6 +819,9 @@ export function ProductsView({
       {/* Simplified Beginner-Friendly Add / Edit Product Modal */}
       {modalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingId ? t.products.editProduct : t.products.addProduct}
           className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
           onClick={() => setModalOpen(false)}
         >
@@ -893,7 +896,7 @@ export function ProductsView({
                   {form.images.map((url, idx) => (
                     <div
                       key={`${idx}-${url.slice(-16)}`}
-                      className={`relative aspect-square rounded-xl border overflow-hidden group bg-slate-50 dark:bg-slate-950${
+                      className={`relative aspect-square rounded-xl border overflow-hidden group bg-slate-50 dark:bg-slate-950 ${
                         idx === 0 ? 'border-teal-600 ring-1 ring-teal-600' : 'border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -932,7 +935,7 @@ export function ProductsView({
                       type="button"
                       disabled={compressing}
                       onClick={() => fileInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-teal-500 hover:bg-teal-50/40 text-slate-500 hover:text-teal-700 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50 dark:border-slate-600 dark:text-slate-400"
+                      className="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-teal-500 hover:bg-teal-50/40 text-slate-500 hover:text-teal-700 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50 dark:border-slate-600 dark:text-slate-400 dark:hover:border-teal-500 dark:hover:bg-teal-950/30 dark:hover:text-teal-300"
                     >
                       <ImagePlus className="w-5 h-5" />
                       <span className="text-[11px] font-medium text-center px-1">
@@ -947,7 +950,7 @@ export function ProductsView({
                 </div>
 
                 {compressionSummary && (
-                  <p className="text-xs font-mono text-emerald-700">
+                  <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400">
                     {t.products.compressedStats}: {compressionSummary}
                   </p>
                 )}
@@ -974,7 +977,7 @@ export function ProductsView({
               </div>
 
               {/* 3. Pricing Row: Buying/Cost Price (*) + Selling Price (*) + Regular/Old Price (Optional) */}
-              <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/90">
+              <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/90 dark:bg-slate-800/50 dark:border-slate-700">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="space-y-1.5">
                     <label
@@ -1044,10 +1047,10 @@ export function ProductsView({
                 {/* Instant Live Unit Profit & Margin Badge */}
                 {estimatedProfit ? (
                   <div
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold font-mono tabular-nums border${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold font-mono tabular-nums border ${
                       estimatedProfit.diff >= 0
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900/70'
-                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/70'
+                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/70'
                     }`}
                   >
                     <span>
@@ -1123,7 +1126,7 @@ export function ProductsView({
                   <button
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, status: 'active' }))}
-                    className={`min-h-[32px] px-3 text-xs font-semibold rounded-md active:scale-[0.96] transition-all duration-150 cursor-pointer${
+                    className={`min-h-[32px] px-3 text-xs font-semibold rounded-md active:scale-[0.96] transition-all duration-150 cursor-pointer ${
                       form.status === 'active'
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1134,7 +1137,7 @@ export function ProductsView({
                   <button
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, status: 'draft' }))}
-                    className={`min-h-[32px] px-3 text-xs font-semibold rounded-md active:scale-[0.96] transition-all duration-150 cursor-pointer${
+                    className={`min-h-[32px] px-3 text-xs font-semibold rounded-md active:scale-[0.96] transition-all duration-150 cursor-pointer ${
                       form.status === 'draft'
                         ? 'bg-amber-500 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -1188,7 +1191,7 @@ export function ProductsView({
                     </div>
                   </div>
                   <ChevronDown
-                    className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 dark:text-slate-400${
+                    className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 dark:text-slate-400 ${
                       moreOptionsOpen ? 'rotate-180 text-teal-700 dark:text-teal-400' : ''
                     }`}
                   />

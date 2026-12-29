@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -23,7 +23,7 @@ interface VexisoTermsModalProps {
 const TERMS_SECTIONS = [
   {
     icon: CheckCircle2,
-    iconTint: 'bg-emerald-50 text-emerald-700',
+    iconTint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
     enTitle: '1. Authenticity & Product Quality Guarantee',
     bnTitle: '১. পণ্যের আসল মান ও সঠিক তথ্যের নিশ্চয়তা',
     enBody:
@@ -33,7 +33,7 @@ const TERMS_SECTIONS = [
   },
   {
     icon: Ban,
-    iconTint: 'bg-rose-50 text-rose-700',
+    iconTint: 'bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
     enTitle: '2. Strictly Prohibited & Illegal Items Policy',
     bnTitle: '২. নিষিদ্ধ, নকল ও অবৈধ পণ্য নীতিমালা',
     enBody:
@@ -43,7 +43,7 @@ const TERMS_SECTIONS = [
   },
   {
     icon: Truck,
-    iconTint: 'bg-amber-50 text-amber-700',
+    iconTint: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
     enTitle: '3. Honest Pricing, Delivery & Order Fulfillment',
     bnTitle: '৩. স্বচ্ছ মূল্য, ডেলিভারি ও অর্ডার পালন',
     enBody:
@@ -53,7 +53,7 @@ const TERMS_SECTIONS = [
   },
   {
     icon: Lock,
-    iconTint: 'bg-indigo-50 text-indigo-700',
+    iconTint: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
     enTitle: '4. Customer Data Privacy & Anti-Spam Protection',
     bnTitle: '৪. ক্রেতার ব্যক্তিগত তথ্যের গোপনীয়তা (Privacy Policy)',
     enBody:
@@ -63,7 +63,7 @@ const TERMS_SECTIONS = [
   },
   {
     icon: Scale,
-    iconTint: 'bg-slate-100 text-slate-700',
+    iconTint: 'bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
     enTitle: '5. Seller Legal & Financial Liability',
     bnTitle: '৫. সেলারের আইনি ও আর্থিক দায়বদ্ধতা',
     enBody:
@@ -81,6 +81,15 @@ export function VexisoTermsModal({
 }: VexisoTermsModalProps) {
   const { stepBack } = useBackNav();
   useBackLayer(open, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -132,8 +141,8 @@ export function VexisoTermsModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close terms modal"
-            className="w-9 h-9 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer dark:text-slate-400"
+            aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close terms modal'}
+            className="w-9 h-9 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
           </button>
@@ -141,8 +150,8 @@ export function VexisoTermsModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed dark:border-amber-900/70 dark:text-amber-200">
-            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
             <span>
               {lang === 'bn'
                 ? 'Vexiso প্ল্যাটফর্মে অনলাইন দোকান পরিচালনা করতে সকল সেলারকে নিচের নীতিমালা ও আইনি দায়বদ্ধতা মেনে চলতে হবে।'

@@ -225,7 +225,7 @@ export function SubscriptionModal({
         key: 'bKash',
         label: 'bKash',
         number: platformSettings.bkash_number,
-        accent: 'border-pink-200 bg-pink-50/70 text-pink-900',
+        accent: 'border-pink-200 bg-pink-50/70 text-pink-900 dark:border-pink-800/70 dark:bg-pink-950/35 dark:text-pink-200',
       });
     }
     if (platformSettings?.nagad_number) {
@@ -233,7 +233,7 @@ export function SubscriptionModal({
         key: 'Nagad',
         label: 'Nagad',
         number: platformSettings.nagad_number,
-        accent: 'border-orange-200 bg-orange-50/70 text-orange-900',
+        accent: 'border-orange-200 bg-orange-50/70 text-orange-900 dark:border-orange-800/70 dark:bg-orange-950/35 dark:text-orange-200',
       });
     }
     if (platformSettings?.rocket_number) {
@@ -241,7 +241,7 @@ export function SubscriptionModal({
         key: 'Rocket',
         label: 'Rocket',
         number: platformSettings.rocket_number,
-        accent: 'border-purple-200 bg-purple-50/70 text-purple-900',
+        accent: 'border-purple-200 bg-purple-50/70 text-purple-900 dark:border-purple-800/70 dark:bg-purple-950/35 dark:text-purple-200',
       });
     }
     return accounts;
@@ -393,7 +393,7 @@ export function SubscriptionModal({
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Crown className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -434,12 +434,12 @@ export function SubscriptionModal({
                   </div>
                   {summary.daysLeft !== null && (
                     <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shrink-0${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 ${
                         summary.isExpired
-                          ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/70'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/70'
                           : summary.isExpiringSoon
                             ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/70'
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/70'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/70'
                       }`}
                     >
                       <CalendarClock className="w-3.5 h-3.5" />
@@ -494,7 +494,7 @@ export function SubscriptionModal({
                             }
                           : undefined
                       }
-                      className={`rounded-2xl border bg-white p-5 shadow-sm space-y-4 transition-all dark:bg-slate-900${
+                      className={`rounded-2xl border bg-white p-5 shadow-sm space-y-4 transition-all dark:bg-slate-900 ${
                         hasBadge ? 'ring-1 ring-inset ring-teal-500/10' : 'border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -517,7 +517,7 @@ export function SubscriptionModal({
                               </span>
                             )}
                             {isCurrent && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap dark:bg-emerald-950/40 dark:border-emerald-900/70">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/70">
                                 {lang === 'bn' ? 'বর্তমান প্ল্যান' : 'Active'}
                               </span>
                             )}
@@ -605,9 +605,9 @@ export function SubscriptionModal({
 
               {/* Selected Plan Summary Pill */}
               {selectedPlan && (
-                <div className="rounded-xl bg-teal-50/75 border border-teal-200/80 px-3.5 py-3 flex items-center justify-between gap-3 flex-wrap">
+                <div className="rounded-xl bg-teal-50/75 border border-teal-200/80 px-3.5 py-3 flex items-center justify-between gap-3 flex-wrap dark:bg-teal-950/40 dark:border-teal-800/70">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-sm font-bold text-teal-950 truncate">
+                    <span className="text-sm font-bold text-teal-950 truncate dark:text-teal-100">
                       {selectedPlan.name}
                     </span>
                     {selectedPlan.badge && (
@@ -616,7 +616,7 @@ export function SubscriptionModal({
                       </span>
                     )}
                   </div>
-                  <div className="font-mono text-sm font-extrabold text-teal-900 tabular-nums shrink-0">
+                  <div className="font-mono text-sm font-extrabold text-teal-900 tabular-nums shrink-0 dark:text-teal-200">
                     {formatTaka(selectedPlan.price, lang)}{' '}
                     <span className="text-xs font-medium text-teal-700 dark:text-teal-400">
                       / {selectedPlan.duration_days} {lang === 'bn' ? 'দিন' : 'days'}
@@ -671,7 +671,7 @@ export function SubscriptionModal({
                           <button
                             type="button"
                             onClick={() => handleCopyNumber(acc.key, acc.number)}
-                            className="inline-flex items-center gap-1 min-h-[34px] px-3 rounded-lg bg-white border border-slate-200/80 text-xs font-semibold text-slate-800 hover:bg-slate-50 active:scale-[0.96] transition-all cursor-pointer shrink-0 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                            className="inline-flex items-center gap-1 min-h-[34px] px-3 rounded-lg bg-white border border-slate-200/80 text-xs font-semibold text-slate-800 hover:bg-slate-50 active:scale-[0.96] transition-all cursor-pointer shrink-0 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
                             {isCopied ? (
                               <>
@@ -801,10 +801,10 @@ export function SubscriptionModal({
                   const st = req.status.toLowerCase();
                   const statusTone =
                     st === 'approved' || st === 'active'
-                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800/70'
                       : st === 'rejected'
-                        ? 'text-rose-700 bg-rose-50 border-rose-200'
-                        : 'text-amber-800 bg-amber-50 border-amber-200';
+                        ? 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-800/70'
+                        : 'text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/70';
                   return (
                     <div
                       key={req.id}
@@ -819,7 +819,7 @@ export function SubscriptionModal({
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0${statusTone}`}
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0 ${statusTone}`}
                       >
                         {req.status}
                       </span>

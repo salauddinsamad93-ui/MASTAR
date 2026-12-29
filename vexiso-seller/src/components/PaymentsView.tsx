@@ -1028,34 +1028,27 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
               return (
                 <div
                   key={cp.id}
-                  onClick={() => setExpandedCourier(cp.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setExpandedCourier(cp.id);
-                    }
-                  }}
-                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer space-y-2 ${
+                  className={`p-3.5 rounded-xl border text-left transition-all space-y-2 ${
                     isSelected
                       ? 'border-teal-600 ring-1 ring-teal-600 bg-teal-50/20 dark:bg-teal-950/25'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/40 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-2 py-0.5 text-xs font-bold rounded-md border ${cp.accentBg} ${cp.accentText}`}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedCourier(cp.id)}
+                      aria-pressed={isSelected}
+                      className={`px-2 py-0.5 text-xs font-bold rounded-md border cursor-pointer ${cp.accentBg} ${cp.accentText}`}
                     >
                       {cp.name}
-                    </span>
+                    </button>
                     <button
                       type="button"
                       role="switch"
                       aria-checked={entry.enabled}
                       aria-label={`Toggle ${cp.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      onClick={() => {
                         setExpandedCourier(cp.id);
                         handleUpdateCourier(cp.id, { enabled: !entry.enabled });
                       }}
@@ -1071,26 +1064,32 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                     </button>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
-                    {lang === 'bn' ? cp.taglineBn : cp.taglineEn}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedCourier(cp.id)}
+                    className="w-full text-left space-y-2 cursor-pointer"
+                  >
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                      {lang === 'bn' ? cp.taglineBn : cp.taglineEn}
+                    </p>
 
-                  <p className="text-[11px] font-medium">
-                    {isActive ? (
-                      <span className="text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        {lang === 'bn' ? 'সক্রিয় ও প্রস্তুত' : 'Active & ready'}
-                      </span>
-                    ) : entry.enabled ? (
-                      <span className="text-amber-700 dark:text-amber-400">
-                        {lang === 'bn' ? 'API Key দিন' : 'Paste API credentials below'}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400 dark:text-slate-500">
-                        {lang === 'bn' ? 'সংযুক্ত করতে ক্লিক করুন' : 'Click to configure'}
-                      </span>
-                    )}
-                  </p>
+                    <p className="text-[11px] font-medium">
+                      {isActive ? (
+                        <span className="text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {lang === 'bn' ? 'সক্রিয় ও প্রস্তুত' : 'Active & ready'}
+                        </span>
+                      ) : entry.enabled ? (
+                        <span className="text-amber-700 dark:text-amber-400">
+                          {lang === 'bn' ? 'API Key দিন' : 'Paste API credentials below'}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 dark:text-slate-500">
+                          {lang === 'bn' ? 'সংযুক্ত করতে ক্লিক করুন' : 'Click to configure'}
+                        </span>
+                      )}
+                    </p>
+                  </button>
                 </div>
               );
             })}
