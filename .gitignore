@@ -7,6 +7,3 @@ coverage/
 !.env.example
 .DS_Store
 *.log
-
-# Older snapshot excluded from monorepo
-Vexiso_seller_admin_panel/
