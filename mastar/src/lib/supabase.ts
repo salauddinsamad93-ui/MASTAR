@@ -2340,12 +2340,12 @@ export async function fetchStorefrontDataFromSupabase(
     // Fall through to direct browser Supabase query only if server route is unreachable
   }
 
-  // 2. Fallback to direct browser Supabase client (scoped by store_id when resolved)
+  // 2. Fallback to direct browser Supabase client via public views (no merchant/cost/secret columns)
   if (supabase) {
     try {
       const [storesRes, productsRes] = await Promise.all([
-        supabase.from("stores").select("*"),
-        supabase.from("products").select("*"),
+        supabase.from("public_stores").select("*"),
+        supabase.from("public_products").select("*"),
       ]);
 
       const storeRows =
@@ -5043,10 +5043,40 @@ export async function fetchLandingPageFromSupabase(params: {
     return { landingPage: null, errorMessage: null };
   }
 
+  // 1. Prefer sanitized server endpoint (strips packages[].buying_cost before reaching browser)
+  try {
+    const query = new URLSearchParams({
+      store_id: storeId,
+      slug,
+      _t: String(Date.now()),
+    });
+    const res = await fetch(`/api/landing-page?${query.toString()}`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        landingPage?: Record<string, unknown> | null;
+        errorMessage?: string | null;
+      };
+      return {
+        landingPage: payload.landingPage
+          ? normalizeSupabaseLandingPage(
+              payload.landingPage,
+              params.fallbackAccentColor
+            )
+          : null,
+        errorMessage: payload.errorMessage || null,
+      };
+    }
+  } catch {
+    // Fall through to direct browser public view only if server route is unreachable
+  }
+
+  // 2. Fallback to direct browser Supabase client via public view (excludes raw packages)
   if (supabase) {
     try {
       const { data, error } = await supabase
-        .from("landing_pages")
+        .from("public_landing_pages")
         .select("*")
         .eq("store_id", storeId)
         .eq("slug", slug)
@@ -5072,7 +5102,7 @@ export async function fetchLandingPageFromSupabase(params: {
 
       // Case-insensitive fallback if slug casing differs slightly in URL
       const fallbackRes = await supabase
-        .from("landing_pages")
+        .from("public_landing_pages")
         .select("*")
         .eq("store_id", storeId)
         .eq("is_active", true);
@@ -5103,41 +5133,10 @@ export async function fetchLandingPageFromSupabase(params: {
     }
   }
 
-  try {
-    const query = new URLSearchParams({
-      store_id: storeId,
-      slug,
-      _t: String(Date.now()),
-    });
-    const res = await fetch(`/api/landing-page?${query.toString()}`, {
-      cache: "no-store",
-    });
-    const payload = (await res.json()) as {
-      landingPage?: Record<string, unknown> | null;
-      errorMessage?: string | null;
-    };
-    if (!res.ok) {
-      return {
-        landingPage: null,
-        errorMessage: payload.errorMessage || "Failed to load landing page.",
-      };
-    }
-    return {
-      landingPage: payload.landingPage
-        ? normalizeSupabaseLandingPage(
-            payload.landingPage,
-            params.fallbackAccentColor
-          )
-        : null,
-      errorMessage: payload.errorMessage || null,
-    };
-  } catch (err) {
-    return {
-      landingPage: null,
-      errorMessage:
-        err instanceof Error ? err.message : "Failed to load landing page.",
-    };
-  }
+  return {
+    landingPage: null,
+    errorMessage: "Failed to load landing page.",
+  };
 }
 
 export async function incrementLandingPageViewsInSupabase(

@@ -29,8 +29,9 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      # Set DATA_DIR to a persistent disk mount path when upgrading off plan: free
-      # (Render free plan has an ephemeral filesystem, so .data/ files reset on restart)
+      # Customer accounts & guest chat threads now use Postgres tables (migration 0006)
+      # when SUPABASE_SERVICE_ROLE_KEY is set. DATA_DIR is only a local fallback when
+      # running without SUPABASE_SERVICE_ROLE_KEY.
       - key: DATA_DIR
         sync: false
       - key: MASTAR_AI_GATEWAY_URL

@@ -1388,10 +1388,72 @@ export async function decrementStoreProductsStock(
 ): Promise<ProductRecord[]> {
   const qtyById = new Map<string, number>();
   for (const item of orderedItems) {
-    if (!item.productId || item.quantity <= 0) continue;
-    qtyById.set(item.productId, (qtyById.get(item.productId) || 0) + item.quantity);
+    const rawQty = Number(item.quantity);
+    if (!item.productId || !Number.isFinite(rawQty)) continue;
+    const qty = Math.round(rawQty);
+    if (qty < 1 || qty > 1000000) continue;
+    const nextQty = (qtyById.get(item.productId) || 0) + qty;
+    if (!Number.isFinite(nextQty) || nextQty > 1000000) continue;
+    qtyById.set(item.productId, nextQty);
   }
   if (qtyById.size === 0) return currentProducts;
+
+  // Prefer atomic Postgres RPC (migration 0006) so concurrent checkouts can't race
+  try {
+    const rpcItems = Array.from(qtyById.entries()).map(([product_id, quantity]) => ({
+      product_id,
+      quantity,
+    }));
+    const { data, error } = await supabase.rpc('apply_order_stock_deltas_atomic', {
+      p_store_id: storeId,
+      p_items: rpcItems,
+      p_direction: 'decrement',
+    });
+
+    if (!error && data && typeof data === 'object') {
+      const res = data as {
+        ok?: boolean;
+        updated?: Array<{ product_id?: string; stock?: number; sold_count?: number }>;
+      };
+      if (res.ok === true && Array.isArray(res.updated)) {
+        const byId = new Map<string, { stock?: number; sold_count?: number }>();
+        for (const u of res.updated) {
+          if (u?.product_id) byId.set(String(u.product_id), u);
+        }
+        return currentProducts.map((p) => {
+          const hit = byId.get(p.id);
+          if (!hit) return p;
+          return {
+            ...p,
+            ...(typeof hit.stock === 'number' ? { stock: hit.stock } : {}),
+            ...(typeof hit.sold_count === 'number' ? { sold_count: hit.sold_count } : {}),
+          };
+        });
+      }
+      // RPC rejected decrement (e.g. insufficient_stock) — keep local stock truthful
+      if (res.ok === false) {
+        console.warn('[MASTAR seller] Atomic stock decrement rejected:', data);
+        return currentProducts;
+      }
+    }
+
+    const isMissingRpc =
+      error &&
+      (error.code === 'PGRST202' ||
+        error.code === '42883' ||
+        /could not find the function.*apply_order_stock_deltas_atomic/i.test(String(error.message || '')) ||
+        /function .*apply_order_stock_deltas_atomic.* does not exist/i.test(String(error.message || '')));
+    if (error && !isMissingRpc) {
+      console.warn('[MASTAR seller] Atomic stock decrement error:', error.message);
+      return currentProducts;
+    }
+  } catch (err) {
+    console.warn(
+      '[MASTAR seller] Atomic stock decrement failed:',
+      err instanceof Error ? err.message : String(err)
+    );
+    return currentProducts;
+  }
 
   const updatedMap = new Map<string, ProductRecord>();
 

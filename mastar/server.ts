@@ -6,8 +6,10 @@ import { fileURLToPath } from "url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
+  AuthStoreError,
   clearGuestChatCookie,
   clearSessionCookie,
+  configureServerAuthSupabase,
   createCustomerAuth,
   deleteCustomerAuthByPhone,
   findCustomerAuthById,
@@ -107,6 +109,10 @@ function getServerSupabase(): SupabaseClient | null {
   cachedSupabaseKeySig = sig;
   return cachedSupabaseClient;
 }
+
+configureServerAuthSupabase(getServerSupabase, () =>
+  isConfiguredEnv((process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim())
+);
 
 const DEFAULT_SUBDOMAIN = "deshbajar.vexiso.com";
 const TENANT_ROOT_SUFFIX = ".vexiso.com";
@@ -574,19 +580,201 @@ function getAllowedDeliveryCharges(
   return allowed;
 }
 
+let warnedMissingStockRpc = false;
+
+function isMissingRpcError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return (
+    err.code === "PGRST202" ||
+    err.code === "42883" ||
+    /could not find the function.*apply_order_stock_deltas_atomic/i.test(String(err.message || "")) ||
+    /function .*apply_order_stock_deltas_atomic.* does not exist/i.test(String(err.message || ""))
+  );
+}
+
+const DECIMAL_QTY_RE = /^-?[0-9]+(\.[0-9]+)?$/;
+
+function parseStrictStockQuantity(rawQty: unknown): number | null {
+  if (rawQty === undefined) return 1;
+  let num: number;
+  if (typeof rawQty === "number") {
+    num = rawQty;
+  } else if (typeof rawQty === "string") {
+    const trimmed = rawQty.trim();
+    if (!DECIMAL_QTY_RE.test(trimmed)) return null;
+    num = Number(trimmed);
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(num)) return null;
+  const rounded = Math.round(num);
+  if (rounded < 1 || rounded > 1000000) return null;
+  return rounded;
+}
+
+function buildStockRpcItems(items: unknown[]): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const rawItem of items) {
+    const item = parseJsonObjectSafe(rawItem);
+    if (!item) continue;
+    const prodId = String(item.product_id ?? item.id ?? "").trim();
+    if (!prodId) continue;
+    const rawQty = item.quantity;
+    const qtyValue =
+      typeof rawQty === "number" && !Number.isFinite(rawQty)
+        ? String(rawQty)
+        : rawQty;
+    const rawVPath = Array.isArray(item.variant_path)
+      ? (item.variant_path as unknown[]).filter(
+          (s): s is string => typeof s === "string" && s.trim().length > 0
+        )
+      : [];
+    const vPath =
+      rawVPath.length > 0
+        ? rawVPath
+        : typeof item.variant_id === "string" && item.variant_id.trim()
+        ? item.variant_id
+            .trim()
+            .split("__")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+    out.push({
+      product_id: prodId,
+      ...(qtyValue !== undefined ? { quantity: qtyValue } : {}),
+      title: typeof item.title === "string" ? item.title : typeof item.name === "string" ? item.name : undefined,
+      ...(vPath.length > 0 ? { variant_path: vPath } : {}),
+    });
+  }
+  return out;
+}
+
+async function reserveOrderStockAtomic(
+  supabase: SupabaseClient,
+  storeId: string,
+  items: unknown[]
+): Promise<{ ok: true; usedRpc: boolean } | { ok: false; status: number; error: string }> {
+  const rpcItems = buildStockRpcItems(items);
+  if (rpcItems.length === 0) {
+    return { ok: true, usedRpc: false };
+  }
+  const { data, error } = await supabase.rpc("apply_order_stock_deltas_atomic", {
+    p_store_id: storeId,
+    p_items: rpcItems,
+    p_direction: "decrement",
+  });
+  if (error) {
+    if (isMissingRpcError(error)) {
+      if (!warnedMissingStockRpc) {
+        warnedMissingStockRpc = true;
+        console.warn(
+          "[MASTAR server] apply_order_stock_deltas_atomic RPC not found; falling back to non-atomic stock updates. Apply supabase/migrations/0006_postgres_auth_atomic_stock_public_views.sql to prevent concurrent overselling."
+        );
+      }
+      return { ok: true, usedRpc: false };
+    }
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to verify inventory right now. Please try again.",
+    };
+  }
+  const res = parseJsonObjectSafe(data);
+  if (!res || typeof res.ok !== "boolean") {
+    return {
+      ok: false,
+      status: 500,
+      error: "Unable to verify inventory right now. Please try again.",
+    };
+  }
+  if (res.ok === true) {
+    return { ok: true, usedRpc: true };
+  }
+  const code = String(res.code ?? "");
+  const title = String(res.title ?? "Product");
+  if (code === "insufficient_stock") {
+    const avail = Number(res.available ?? 0);
+    return {
+      ok: false,
+      status: 409,
+      error:
+        avail <= 0
+          ? `Product "${title}" is out of stock.`
+          : `Only ${avail} unit(s) available for "${title}".`,
+    };
+  }
+  if (code === "inactive") {
+    return {
+      ok: false,
+      status: 409,
+      error: `Product "${title}" is no longer available.`,
+    };
+  }
+  if (code === "not_found") {
+    return {
+      ok: false,
+      status: 400,
+      error: `Product "${title}" was not found in this store.`,
+    };
+  }
+  return {
+    ok: false,
+    status: 400,
+    error: String(res.error ?? "Invalid order item."),
+  };
+}
+
 async function applyProductStockDeltas(
   supabase: SupabaseClient,
   storeId: string,
   items: unknown[],
   direction: "decrement" | "restore"
 ): Promise<void> {
+  const rpcItems = buildStockRpcItems(items);
+  if (rpcItems.length > 0) {
+    try {
+      const { data, error } = await supabase.rpc("apply_order_stock_deltas_atomic", {
+        p_store_id: storeId,
+        p_items: rpcItems,
+        p_direction: direction,
+      });
+      if (!error) {
+        const res = parseJsonObjectSafe(data);
+        if (!res || res.ok !== true) {
+          console.error(
+            `[MASTAR server] Atomic stock ${direction} rejected:`,
+            res || data
+          );
+        }
+        return;
+      }
+      if (!isMissingRpcError(error)) {
+        console.error(`[MASTAR server] Atomic stock ${direction} failed:`, error.message);
+        return;
+      }
+      if (!warnedMissingStockRpc) {
+        warnedMissingStockRpc = true;
+        console.warn(
+          "[MASTAR server] apply_order_stock_deltas_atomic RPC not found; falling back to non-atomic stock updates. Apply supabase/migrations/0006_postgres_auth_atomic_stock_public_views.sql."
+        );
+      }
+    } catch (err) {
+      console.error(
+        `[MASTAR server] Atomic stock ${direction} threw:`,
+        err instanceof Error ? err.message : String(err)
+      );
+      return;
+    }
+  }
+
   const sign = direction === "decrement" ? -1 : 1;
   for (const rawItem of items) {
     const item = parseJsonObjectSafe(rawItem);
     if (!item) continue;
     const prodId = String(item.product_id ?? item.id ?? "").trim();
-    const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
     if (!prodId) continue;
+    const qty = parseStrictStockQuantity(item.quantity);
+    if (qty === null) continue;
     try {
       const { data: prodRow } = await supabase
         .from("products")
@@ -1373,7 +1561,7 @@ async function startServer() {
   // =========================================================================
   // Customer Authentication (Express HTTP-only sessions + scrypt hashing)
   // =========================================================================
-  app.get("/api/auth/session", (req, res) => {
+  app.get("/api/auth/session", async (req, res) => {
     setNoCacheHeaders(res);
     const session = getRequestSession(req);
     const requestedStoreId =
@@ -1387,13 +1575,17 @@ async function startServer() {
       res.json({ authenticated: false, user: null, storeMismatch: true });
       return;
     }
-    const rec = findCustomerAuthById(session.store_id, session.sub);
-    if (!rec) {
-      clearSessionCookie(req, res);
-      res.json({ authenticated: false, user: null });
-      return;
+    try {
+      const rec = await findCustomerAuthById(session.store_id, session.sub);
+      if (!rec) {
+        clearSessionCookie(req, res);
+        res.json({ authenticated: false, user: null });
+        return;
+      }
+      res.json({ authenticated: true, user: toPublicUser(rec) });
+    } catch {
+      res.status(500).json({ authenticated: false, user: null, error: "Failed to verify session." });
     }
-    res.json({ authenticated: true, user: toPublicUser(rec) });
   });
 
   app.post("/api/auth/register", async (req, res) => {
@@ -1444,22 +1636,34 @@ async function startServer() {
       return;
     }
 
-    if (hasDuplicateCustomerAuth(storeId, mobile, email)) {
-      res.status(409).json({
-        ok: false,
-        error: "An account with this mobile number or email already exists. Please Sign In.",
+    let user;
+    try {
+      if (await hasDuplicateCustomerAuth(storeId, mobile, email)) {
+        res.status(409).json({
+          ok: false,
+          error: "An account with this mobile number or email already exists. Please Sign In.",
+        });
+        return;
+      }
+
+      user = await createCustomerAuth({
+        store_id: storeId,
+        fullName,
+        mobile,
+        email,
+        password,
+        address: { division, district, upazila, exactAddress },
       });
+    } catch (err) {
+      if (err instanceof AuthStoreError) {
+        const status =
+          err.code === "DUPLICATE_ACCOUNT" ? 409 : err.code === "INVALID_INPUT" ? 400 : 500;
+        res.status(status).json({ ok: false, error: err.message });
+        return;
+      }
+      res.status(500).json({ ok: false, error: "Failed to create customer account." });
       return;
     }
-
-    const user = createCustomerAuth({
-      store_id: storeId,
-      fullName,
-      mobile,
-      email,
-      password,
-      address: { division, district, upazila, exactAddress },
-    });
 
     const supabase = getServerSupabase();
     if (supabase) {
@@ -1481,7 +1685,7 @@ async function startServer() {
     res.status(201).json({ ok: true, user: toPublicUser(user) });
   });
 
-  app.post("/api/auth/login", (req, res) => {
+  app.post("/api/auth/login", async (req, res) => {
     setNoCacheHeaders(res);
     const body = (req.body || {}) as Record<string, unknown>;
     const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
@@ -1496,17 +1700,21 @@ async function startServer() {
       return;
     }
 
-    const rec = findCustomerAuthByIdentifier(storeId, identifier);
-    if (!rec || !verifyPassword(password, rec.passwordSalt, rec.passwordDigest)) {
-      res.status(401).json({
-        ok: false,
-        error: "Account not found or incorrect password. New customer? Switch to Register.",
-      });
-      return;
-    }
+    try {
+      const rec = await findCustomerAuthByIdentifier(storeId, identifier);
+      if (!rec || !verifyPassword(password, rec.passwordSalt, rec.passwordDigest)) {
+        res.status(401).json({
+          ok: false,
+          error: "Account not found or incorrect password. New customer? Switch to Register.",
+        });
+        return;
+      }
 
-    setSessionCookie(req, res, rec);
-    res.json({ ok: true, user: toPublicUser(rec) });
+      setSessionCookie(req, res, rec);
+      res.json({ ok: true, user: toPublicUser(rec) });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to sign in. Please try again." });
+    }
   });
 
   app.post("/api/auth/logout", (req, res) => {
@@ -1516,7 +1724,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post("/api/auth/change-password", (req, res) => {
+  app.post("/api/auth/change-password", async (req, res) => {
     setNoCacheHeaders(res);
     const session = requireCustomerSession(req, res);
     if (!session) return;
@@ -1533,17 +1741,21 @@ async function startServer() {
       res.status(400).json({ ok: false, error: "New password must be at least 6 characters long." });
       return;
     }
-    const result = updateCustomerPassword(
-      session.store_id,
-      session.sub,
-      currentPassword,
-      newPassword
-    );
-    if (!result.ok) {
-      res.status(400).json({ ok: false, error: result.error || "Unable to change password." });
-      return;
+    try {
+      const result = await updateCustomerPassword(
+        session.store_id,
+        session.sub,
+        currentPassword,
+        newPassword
+      );
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error || "Unable to change password." });
+        return;
+      }
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ ok: false, error: "Unable to change password." });
     }
-    res.json({ ok: true });
   });
 
   app.patch("/api/auth/profile", async (req, res) => {
@@ -1593,23 +1805,35 @@ async function startServer() {
       patch.avatarUrl = body.avatarUrl.trim();
     }
 
-    if (patch.mobile !== undefined || patch.email !== undefined) {
-      const hasDup = hasDuplicateCustomerAuth(
-        session.store_id,
-        patch.mobile || "",
-        patch.email || "",
-        session.sub
-      );
-      if (hasDup) {
-        res.status(409).json({
-          ok: false,
-          error: "Another account already uses this mobile number or email address.",
-        });
+    let updated;
+    try {
+      if (patch.mobile !== undefined || patch.email !== undefined) {
+        const hasDup = await hasDuplicateCustomerAuth(
+          session.store_id,
+          patch.mobile || "",
+          patch.email || "",
+          session.sub
+        );
+        if (hasDup) {
+          res.status(409).json({
+            ok: false,
+            error: "Another account already uses this mobile number or email address.",
+          });
+          return;
+        }
+      }
+
+      updated = await updateCustomerAuth(session.store_id, session.sub, patch);
+    } catch (err) {
+      if (err instanceof AuthStoreError) {
+        const status =
+          err.code === "DUPLICATE_ACCOUNT" ? 409 : err.code === "INVALID_INPUT" ? 400 : 500;
+        res.status(status).json({ ok: false, error: err.message });
         return;
       }
+      res.status(500).json({ ok: false, error: "Failed to update customer profile." });
+      return;
     }
-
-    const updated = updateCustomerAuth(session.store_id, session.sub, patch);
     if (!updated) {
       res.status(404).json({ ok: false, error: "Customer account not found." });
       return;
@@ -1981,7 +2205,17 @@ async function startServer() {
       for (const rawItem of rawItems) {
         if (!rawItem || typeof rawItem !== "object") continue;
         const item = rawItem as Record<string, unknown>;
-        const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
+        const qty = parseStrictStockQuantity(item.quantity);
+        if (qty === null) {
+          const itemDisplayHint = String(
+            item.title || item.name || item.product_id || item.id || "Product"
+          );
+          res.status(400).json({
+            ok: false,
+            error: `Invalid quantity for product "${itemDisplayHint}".`,
+          });
+          return;
+        }
         const prodId =
           typeof item.product_id === "string" && item.product_id.trim()
             ? item.product_id.trim()
@@ -2366,29 +2600,56 @@ async function startServer() {
         "sender_account_last4",
       ];
 
-      let { data, error } = await supabase
-        .from("orders")
-        .insert([payloadToInsert])
-        .select("*");
+      // Atomically reserve product/variant stock & increment sold_count BEFORE inserting order
+      // so concurrent checkouts for the last unit serialize on Postgres FOR UPDATE locks.
+      const stockReservation = await reserveOrderStockAtomic(supabase, storeId, verifiedItems);
+      if (!stockReservation.ok) {
+        res.status(stockReservation.status).json({
+          ok: false,
+          connected: true,
+          error: stockReservation.error,
+        });
+        return;
+      }
 
-      let retryCount = 0;
-      while (error && retryCount < optionalCols.length) {
-        const msg = String(error.message || "");
-        const missingCol = optionalCols.find(
-          (col) => col in payloadToInsert && new RegExp(`\\b${col}\\b`, "i").test(msg)
-        );
-        if (!missingCol) break;
-        delete payloadToInsert[missingCol];
-        const retry = await supabase
+      let data: unknown[] | null = null;
+      let error: { message?: string } | null = null;
+      try {
+        const firstTry = await supabase
           .from("orders")
           .insert([payloadToInsert])
           .select("*");
-        data = retry.data;
-        error = retry.error;
-        retryCount += 1;
+        data = firstTry.data;
+        error = firstTry.error;
+
+        let retryCount = 0;
+        while (error && retryCount < optionalCols.length) {
+          const msg = String(error.message || "");
+          const missingCol = optionalCols.find(
+            (col) => col in payloadToInsert && new RegExp(`\\b${col}\\b`, "i").test(msg)
+          );
+          if (!missingCol) break;
+          delete payloadToInsert[missingCol];
+          const retry = await supabase
+            .from("orders")
+            .insert([payloadToInsert])
+            .select("*");
+          data = retry.data;
+          error = retry.error;
+          retryCount += 1;
+        }
+      } catch (insertErr) {
+        if (stockReservation.usedRpc) {
+          await applyProductStockDeltas(supabase, storeId, verifiedItems, "restore");
+        }
+        throw insertErr;
       }
 
       if (error) {
+        // Compensate reserved stock if order insert failed
+        if (stockReservation.usedRpc) {
+          await applyProductStockDeltas(supabase, storeId, verifiedItems, "restore");
+        }
         res.status(400).json({
           ok: false,
           connected: true,
@@ -2397,8 +2658,10 @@ async function startServer() {
         return;
       }
 
-      // Decrement product/variant stock & increment sold_count (best-effort)
-      await applyProductStockDeltas(supabase, storeId, verifiedItems, "decrement");
+      // Legacy fallback only when migration 0006 RPC is not yet deployed
+      if (!stockReservation.usedRpc) {
+        await applyProductStockDeltas(supabase, storeId, verifiedItems, "decrement");
+      }
 
       // Server-side promo usage increment (best-effort atomic RPC, then read-increment fallback)
       if (appliedPromoRow && appliedPromoRow.id) {
@@ -3467,7 +3730,7 @@ async function startServer() {
   // =========================================================================
   // Live Supabase Store Messages Endpoints (NEVER leak blank-phone rows)
   // =========================================================================
-  app.post("/api/messages/guest", (req, res) => {
+  app.post("/api/messages/guest", async (req, res) => {
     setNoCacheHeaders(res);
     const body = (req.body || {}) as Record<string, unknown>;
     const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
@@ -3476,16 +3739,24 @@ async function startServer() {
       res.status(400).json({ ok: false, error: "Valid store_id and 11-digit mobile number are required." });
       return;
     }
-    // Bind guest chat strictly to an opaque random thread token (never grant access to existing phone history)
-    const existingGuest = getGuestChatSession(req);
-    const reuseToken =
-      existingGuest &&
-      existingGuest.store_id === storeId &&
-      phonesMatchServer(existingGuest.phone, phone)
-        ? existingGuest.token
-        : undefined;
-    setGuestChatCookie(req, res, storeId, phone, reuseToken);
-    res.json({ ok: true, phone });
+    try {
+      // Bind guest chat strictly to an opaque random thread token (never grant access to existing phone history)
+      const existingGuest = await getGuestChatSession(req);
+      const reuseToken =
+        existingGuest &&
+        existingGuest.store_id === storeId &&
+        phonesMatchServer(existingGuest.phone, phone)
+          ? existingGuest.token
+          : undefined;
+      await setGuestChatCookie(req, res, storeId, phone, reuseToken);
+      res.json({ ok: true, phone });
+    } catch (err) {
+      if (err instanceof AuthStoreError && err.code === "INVALID_INPUT") {
+        res.status(400).json({ ok: false, error: err.message });
+        return;
+      }
+      res.status(500).json({ ok: false, error: "Failed to initialize guest chat session." });
+    }
   });
 
   app.get("/api/messages", async (req, res) => {
@@ -3498,7 +3769,7 @@ async function startServer() {
         ? normalizeBDPhoneServer(req.query.customer_phone)
         : "";
     const session = getRequestSession(req);
-    const guestSession = getGuestChatSession(req);
+    const guestSession = await getGuestChatSession(req);
 
     if (!supabase || !storeId) {
       res.json({ messages: [], connected: Boolean(supabase), errorMessage: null });
@@ -3549,7 +3820,7 @@ async function startServer() {
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
       const guestAllowedIds =
         !session && guestSession && guestSession.store_id === storeId
-          ? getGuestThreadMessageIds(guestSession.token, storeId)
+          ? await getGuestThreadMessageIds(guestSession.token, storeId)
           : null;
       const matched = rows.filter((row) => {
         const rawPhone =
@@ -3602,7 +3873,7 @@ async function startServer() {
       return;
     }
 
-    let activeGuestSession = !session ? getGuestChatSession(req) : null;
+    let activeGuestSession = !session ? await getGuestChatSession(req) : null;
     // Only allow sender_role: "seller" for verified sellers (never allow customer spoofing)
     const requestedRole =
       typeof body.sender_role === "string" ? body.sender_role.trim().toLowerCase() : "customer";
@@ -3620,7 +3891,12 @@ async function startServer() {
           ? activeGuestSession.token
           : undefined;
       if (!reuseToken) {
-        activeGuestSession = setGuestChatCookie(req, res, storeId, customerPhone);
+        try {
+          activeGuestSession = await setGuestChatCookie(req, res, storeId, customerPhone);
+        } catch {
+          res.status(500).json({ ok: false, error: "Failed to initialize guest chat session." });
+          return;
+        }
       }
     }
 
@@ -3656,7 +3932,7 @@ async function startServer() {
           ? String((created as Record<string, unknown>).id).trim()
           : "";
       if (!session && activeGuestSession && createdId) {
-        recordGuestThreadMessageId(activeGuestSession.token, storeId, createdId);
+        await recordGuestThreadMessageId(activeGuestSession.token, storeId, createdId);
       }
       res.json({
         ok: true,
@@ -3675,7 +3951,7 @@ async function startServer() {
       ? req.body.ids.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
       : [];
     const session = getRequestSession(req);
-    const guestSession = getGuestChatSession(req);
+    const guestSession = await getGuestChatSession(req);
 
     if (!supabase || !storeId || ids.length === 0) {
       res.status(400).json({ ok: false });
@@ -3704,7 +3980,7 @@ async function startServer() {
         .in("id", ids);
       const guestAllowedIds =
         !session && guestSession && guestSession.store_id === storeId
-          ? getGuestThreadMessageIds(guestSession.token, storeId)
+          ? await getGuestThreadMessageIds(guestSession.token, storeId)
           : null;
       const allowedIds = (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [])
         .filter((r) => {
@@ -4418,7 +4694,7 @@ async function startServer() {
         .map((r) => (typeof r.id === "string" ? r.id : ""))
         .filter(Boolean);
       const avatarUrls = new Set<string>();
-      const authRecord = findCustomerAuthById(session.store_id, session.sub);
+      const authRecord = await findCustomerAuthById(session.store_id, session.sub);
       if (authRecord?.avatarUrl?.trim()) {
         avatarUrls.add(authRecord.avatarUrl.trim());
       }
@@ -4499,7 +4775,7 @@ async function startServer() {
         }
       }
 
-      deleteCustomerAuthByPhone(session.store_id, session.phone);
+      await deleteCustomerAuthByPhone(session.store_id, session.phone);
       clearSessionCookie(req, res);
       res.json({ ok: true });
     } catch {
