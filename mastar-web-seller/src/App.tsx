@@ -1773,7 +1773,6 @@ export default function App() {
         onToggleBell={handleToggleBell}
         onCloseBell={() => setBellOpen(false)}
         onMarkNotificationRead={handleMarkNotificationRead}
-        onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
         onDeleteNotifications={handleDeleteNotifications}
         onClearReadNotifications={handleClearReadNotifications}
         onClearAllNotifications={handleClearAllNotifications}

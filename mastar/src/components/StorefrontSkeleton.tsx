@@ -1,5 +1,3 @@
-import React from "react";
-
 /**
  * Strictly neutral white/zinc loading skeleton displayed ONLY when no cached
  * store theme exists in localStorage yet—prevents any default cyan color flash

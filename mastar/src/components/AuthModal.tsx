@@ -16,7 +16,6 @@ interface AuthModalProps {
   initialTab: "login" | "register";
   language?: AppLanguage;
   checkoutRequiredNotice?: boolean;
-  existingUsers?: CustomerUser[];
   onClose: () => void;
   onLoginSuccess: (user: CustomerUser) => void;
   onRegisterSuccess: (newUser: CustomerUser) => void;
@@ -239,10 +238,7 @@ export default function AuthModal({
         setError(data.error || t.errNetwork);
         return;
       }
-      onLoginSuccess({
-        ...data.user,
-        passwordHash: "",
-      });
+      onLoginSuccess(data.user);
     } catch {
       setError(t.errNetwork);
     } finally {
@@ -314,10 +310,7 @@ export default function AuthModal({
         setError(data.error || t.errNetwork);
         return;
       }
-      onRegisterSuccess({
-        ...data.user,
-        passwordHash: "",
-      });
+      onRegisterSuccess(data.user);
     } catch {
       setError(t.errNetwork);
     } finally {

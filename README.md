@@ -48,6 +48,6 @@ This repository includes [render.yaml](render.yaml) to deploy both apps together
 
 Steps:
 1. Go to **Render Dashboard → New → Blueprint** and connect `https://github.com/watchknight/MASTAR`.
-2. Fill in the prompted environment variables (Supabase URL/anon key, optional `SUPABASE_SERVICE_ROLE_KEY`, optional `GEMINI_API_KEY`, and `APP_URL` / `VITE_STOREFRONT_URL` set to your deployed `mastar-storefront` URL).
+2. Fill in the prompted environment variables (Supabase URL/anon key, optional `SUPABASE_SERVICE_ROLE_KEY`, optional `GEMINI_API_KEY`, and `VITE_STOREFRONT_URL` set to your deployed `mastar-storefront` URL).
 3. If Render gives `mastar-storefront` a different hostname (e.g. `mastar-storefront-xxxx.onrender.com`), update the `/api/*` rewrite destination in `render.yaml` (or under **Redirects/Rewrites** in Render).
 4. **Persistence note:** On Render's free plan, local disk is ephemeral, so `.data/customer_auth.json` and `.data/guest_chat_threads.json` reset on redeploy/restart (`SESSION_SECRET` is auto-generated and persists via env var). For persistent customer auth files on a paid plan, attach a Render Disk and set `DATA_DIR` to the mount path (e.g. `/var/data`).

@@ -27,8 +27,6 @@ export interface WhiteSelectSheetProps {
   className?: string;
   buttonClassName?: string;
   lang?: Language;
-  align?: 'left' | 'right';
-  direction?: 'down' | 'up';
 }
 
 export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({

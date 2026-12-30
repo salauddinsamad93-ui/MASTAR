@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, Loader2, Tag, X } from "lucide-react";
 import { PromoCodeRecord } from "../types/store";
 import { validatePromoCodeInSupabase } from "../lib/supabase";

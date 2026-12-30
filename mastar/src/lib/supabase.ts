@@ -950,9 +950,6 @@ export function normalizeSupabaseStore(
     return undefined;
   };
 
-  const rawCodFlag = parseOptionalBool(
-    rawPaymentConfig?.cod_enabled ?? rawPaymentConfig?.codEnabled
-  );
   const rawBkashFlag = parseOptionalBool(
     rawPaymentConfig?.bkash_enabled ?? rawPaymentConfig?.bkashEnabled
   );
@@ -1121,8 +1118,6 @@ export function normalizeSupabaseStore(
           (rawBkashFlag === true || rawNagadFlag === true || bkashMerchant || nagadMerchant) &&
             advanceDiscountAmount > 0
         );
-
-  const advancePaymentDiscount = advancePaymentEnabled ? advanceDiscountAmount : 0;
 
   const rawFreeCancelEnabled = parseOptionalBool(
     row.free_cancel_enabled ??
@@ -1297,7 +1292,6 @@ export function normalizeSupabaseStore(
       rawNagadFlag !== undefined ? rawNagadFlag : Boolean(nagadMerchant),
     bkashNumber: bkashMerchant,
     nagadNumber: nagadMerchant,
-    advanceDiscount: advancePaymentDiscount,
   };
 
   const primaryColor =
@@ -1638,7 +1632,6 @@ export function normalizeSupabaseStore(
         deliveryOutsideDhaka ?? DEFAULT_STORE_SETTINGS.deliveryFees.outsideDhaka,
     },
     advancePaymentEnabled,
-    advancePaymentDiscount,
     advanceDiscountAmount,
     advanceDiscountType,
     freeCancelEnabled,
@@ -1656,8 +1649,6 @@ export function normalizeSupabaseStore(
     ga4MeasurementId,
     gtmContainerId,
     customPixelCode,
-    createdAt: typeof row.created_at === "string" ? row.created_at : undefined,
-    updatedAt: typeof row.updated_at === "string" ? row.updated_at : undefined,
   };
 }
 
@@ -2856,44 +2847,6 @@ export function normalizeSupabaseOrder(row: Record<string, unknown>): Order {
     pending_until: pendingUntil,
     cancelled_at: pickString(row.cancelled_at) || undefined,
   };
-}
-
-function rowMatchesCustomer(
-  row: Record<string, unknown>,
-  customerPhone?: string,
-  customerId?: string
-): boolean {
-  const targetPhone = normalizePhoneForMatch(customerPhone);
-  const rawAddress = parseJsonIfString<Record<string, unknown>>(
-    row.delivery_address,
-    {}
-  );
-
-  if (customerId) {
-    const rowCustomerId = pickString(row.customer_id, rawAddress.customer_id);
-    if (rowCustomerId && rowCustomerId === customerId) {
-      return true;
-    }
-  }
-
-  if (targetPhone) {
-    const rowPhones = [
-      normalizePhoneForMatch(row.sender_phone),
-      normalizePhoneForMatch(row.customer_mobile),
-      normalizePhoneForMatch(row.advance_sender_phone),
-      normalizePhoneForMatch(rawAddress.phone),
-    ].filter(Boolean);
-
-    if (
-      rowPhones.some(
-        (p) => p === targetPhone || p.slice(-10) === targetPhone.slice(-10)
-      )
-    ) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 function formatSupabaseErrorMessage(error: {
@@ -4433,16 +4386,6 @@ function normalizeReturnRequestRow(
   };
 }
 
-function isMissingColumnSchemaError(message?: string): boolean {
-  if (!message) return false;
-  const lower = message.toLowerCase();
-  return (
-    lower.includes("could not find") ||
-    lower.includes("schema cache") ||
-    (lower.includes("column") && lower.includes("does not exist"))
-  );
-}
-
 export async function createReturnRequestInSupabase(
   input: ReturnRequestRecord
 ): Promise<{ ok: boolean; request?: ReturnRequestRecord; errorMessage?: string }> {
@@ -4572,12 +4515,6 @@ export async function updateReturnRequestInSupabase(
     request_type: requestType,
     refund_method: refundMethod || null,
     refund_account: refundAccount || null,
-    reason,
-    proof_images: proofImages,
-    status: "Pending",
-  };
-
-  const baseUpdates: Record<string, unknown> = {
     reason,
     proof_images: proofImages,
     status: "Pending",
@@ -5344,16 +5281,6 @@ export async function validatePromoCodeInSupabase(
         err instanceof Error ? err.message : "Failed to validate promo code.",
     };
   }
-}
-
-export async function incrementPromoCodeUsageInSupabase(
-  storeId: string,
-  promoCode: string
-): Promise<void> {
-  // Promo usage is now incremented server-side inside POST /api/orders.
-  // Keep this function as a safe no-op for legacy call sites so clients cannot forge counts.
-  void storeId;
-  void promoCode;
 }
 
 const PLATFORM_AI_LOGO_CACHE_KEY = "mastar_platform_ai_logo_url";

@@ -7,7 +7,6 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  ChevronRight,
   Clock,
   FileText,
   Globe,

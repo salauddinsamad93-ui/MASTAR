@@ -344,10 +344,3 @@ export const BD_LOCATIONS: BdDivision[] = [
     ],
   },
 ];
-
-export function isInsideDhaka(division: string, district: string): boolean {
-  return (
-    division.trim().toLowerCase() === 'dhaka' &&
-    district.trim().toLowerCase() === 'dhaka'
-  );
-}

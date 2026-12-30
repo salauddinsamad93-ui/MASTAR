@@ -29,8 +29,6 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: APP_URL
-        sync: false
       - key: DATA_DIR
         sync: false
 
@@ -47,10 +45,6 @@ services:
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
       - key: VITE_STOREFRONT_URL
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: APP_URL
         sync: false
     routes:
       # Update destination host if Render assigns a different service URL

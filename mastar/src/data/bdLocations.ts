@@ -696,16 +696,3 @@ export const BD_LOCATIONS: Record<string, Record<string, string[]>> = {
 };
 
 export const BD_DIVISIONS = Object.keys(BD_LOCATIONS);
-
-export const ALL_DISTRICTS = Object.values(BD_LOCATIONS)
-  .flatMap((districts) => Object.keys(districts))
-  .sort((a, b) => a.localeCompare(b));
-
-export function getDivisionForDistrict(district: string): string {
-  for (const [division, districts] of Object.entries(BD_LOCATIONS)) {
-    if (Object.prototype.hasOwnProperty.call(districts, district)) {
-      return division;
-    }
-  }
-  return BD_DIVISIONS[0];
-}

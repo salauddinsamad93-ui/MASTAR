@@ -54,15 +54,6 @@ export interface SupportLinksConfig {
   telegram: string;
 }
 
-export const DEFAULT_SUPPORT_LINKS: SupportLinksConfig = {
-  support_phone: '',
-  whatsapp: '',
-  facebook: '',
-  messenger: '',
-  support_email: '',
-  telegram: '',
-};
-
 export type AnnouncementDirection = 'rtl' | 'ltr' | 'static';
 
 export type HeroBannerLinkType = 'none' | 'section' | 'product' | 'url';

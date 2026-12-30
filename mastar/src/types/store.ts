@@ -178,7 +178,6 @@ export interface CustomerUser {
   fullName: string;
   mobile: string;
   email: string;
-  passwordHash: string;
   avatar?: string;
   address: CustomerAddress;
   created_at: string;
@@ -386,7 +385,6 @@ export interface StorePaymentConfig {
   nagadEnabled: boolean;
   bkashNumber: string;
   nagadNumber: string;
-  advanceDiscount: number;
 }
 
 export interface LandingPageCustomZone {
@@ -522,7 +520,6 @@ export interface StoreInfo {
     outsideDhaka: number;
   };
   advancePaymentEnabled?: boolean;
-  advancePaymentDiscount: number;
   advanceDiscountAmount?: number;
   advanceDiscountType?: "fixed" | "percent";
   freeCancelEnabled?: boolean;
@@ -540,6 +537,4 @@ export interface StoreInfo {
   ga4MeasurementId?: string;
   gtmContainerId?: string;
   customPixelCode?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }

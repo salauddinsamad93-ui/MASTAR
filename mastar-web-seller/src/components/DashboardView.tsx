@@ -72,7 +72,6 @@ interface DashboardViewProps {
   platformSettings?: PlatformSettingsRecord | null;
   onOpenSubscription?: () => void;
   onNavigate: (section: AdminSection) => void;
-  onOpenStorePreview?: () => void;
   onDeleteOrder: (orderId: string) => Promise<void>;
   onDeleteProduct: (productId: string) => Promise<void>;
 }

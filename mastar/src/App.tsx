@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, {
+import {
   useState,
   useEffect,
   useLayoutEffect,
@@ -475,10 +475,10 @@ function StorefrontApp() {
   const [cartDistrict, setCartDistrict] = useState("Dhaka");
 
   const [users, setUsers] = useState<CustomerUser[]>(() =>
-    readStorage<CustomerUser[]>(
+    readStorage<Array<CustomerUser & { passwordHash?: string }>>(
       getTenantStorageKey(STORAGE_KEYS.users, tenantSlugKey),
       []
-    ).map((u) => ({ ...u, passwordHash: "" }))
+    ).map(({ passwordHash: _legacyHash, ...u }) => u)
   );
   const [activeUserId, setActiveUserId] = useState<string | null>(() =>
     readStorage<string | null>(
@@ -1437,10 +1437,9 @@ function StorefrontApp() {
 
   useEffect(() => {
     try {
-      const sanitizedUsers = users.map((u) => ({ ...u, passwordHash: "" }));
       localStorage.setItem(
         getTenantStorageKey(STORAGE_KEYS.users, tenantSlugKey),
-        JSON.stringify(sanitizedUsers)
+        JSON.stringify(users)
       );
     } catch {
       // ignore
@@ -1533,10 +1532,7 @@ function StorefrontApp() {
         ) => {
           if (cancelled || !payload) return;
           if (payload.authenticated && payload.user) {
-            const safeUser: CustomerUser = {
-              ...payload.user,
-              passwordHash: "",
-            };
+            const safeUser = payload.user;
             setUsers((prev) => [
               safeUser,
               ...prev.filter((u) => u.id !== safeUser.id),
@@ -2389,17 +2385,16 @@ function StorefrontApp() {
   };
 
   const handleLoginSuccess = (user: CustomerUser) => {
-    const safeUser: CustomerUser = { ...user, passwordHash: "" };
     setUsers((prev) => [
-      safeUser,
-      ...prev.filter((u) => u.id !== safeUser.id),
+      user,
+      ...prev.filter((u) => u.id !== user.id),
     ]);
-    setActiveUserId(safeUser.id);
+    setActiveUserId(user.id);
     setCheckoutAuthNotice(false);
     showToast(
       language === "bn"
-        ? `স্বাগতম, ${safeUser.fullName.split(" ")[0]}`
-        : `Welcome back, ${safeUser.fullName.split(" ")[0]}`
+        ? `স্বাগতম, ${user.fullName.split(" ")[0]}`
+        : `Welcome back, ${user.fullName.split(" ")[0]}`
     );
     if (pendingCheckoutIntent) {
       setPendingCheckoutIntent(false);
@@ -2415,10 +2410,9 @@ function StorefrontApp() {
   };
 
   const handleRegisterSuccess = (newUser: CustomerUser) => {
-    const safeNewUser: CustomerUser = { ...newUser, passwordHash: "" };
     const userWithAvatar: CustomerUser = guestAvatar
-      ? { ...safeNewUser, avatar: guestAvatar }
-      : safeNewUser;
+      ? { ...newUser, avatar: guestAvatar }
+      : newUser;
     setUsers((prev) => [
       userWithAvatar,
       ...prev.filter((u) => u.id !== userWithAvatar.id),
@@ -2524,7 +2518,7 @@ function StorefrontApp() {
           return;
         }
         if (data.user) {
-          const safeUser: CustomerUser = { ...data.user, passwordHash: "" };
+          const safeUser = data.user;
           setUsers((prev) =>
             prev.map((u) => (u.id === activeUserId ? safeUser : u))
           );
@@ -3424,7 +3418,6 @@ function StorefrontApp() {
     () => visibleStoreNotifications.filter((n) => !n.read).length,
     [visibleStoreNotifications]
   );
-  const unreadBellCount = unreadAlertsCount;
   const unreadMessagesCount = unreadChatCount + unreadAlertsCount;
 
   const activeBottomTab: BottomNavTab = cartOpen
@@ -3476,7 +3469,6 @@ function StorefrontApp() {
           fullName: customer.name || "Customer",
           mobile: normalizedPhone,
           email: "",
-          passwordHash: "",
           address: savedOrder.delivery_address,
           created_at: new Date().toISOString(),
         };
@@ -4602,7 +4594,6 @@ function StorefrontApp() {
         isOpen={authModalOpen}
         initialTab={authInitialTab}
         checkoutRequiredNotice={checkoutAuthNotice}
-        existingUsers={users}
         onClose={() => {
           setPendingCheckoutIntent(false);
           setCheckoutAuthNotice(false);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ExternalLink, Maximize2, Minimize2, Play } from "lucide-react";
 import { AppLanguage, getTranslations } from "../utils/i18n";
 import ProductVisual from "./ProductVisual";
@@ -12,10 +12,6 @@ interface ProductVideoPlayerProps {
   durationLabel?: string;
   autoPlay?: boolean;
   language?: AppLanguage;
-  /** Kept optional for backwards-compatible callers */
-  alternateImages?: string[];
-  highlights?: string[];
-  compact?: boolean;
 }
 
 type ResolvedVideo =

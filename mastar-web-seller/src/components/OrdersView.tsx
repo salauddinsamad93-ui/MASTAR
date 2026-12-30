@@ -65,7 +65,6 @@ import {
   OrderStatus,
   ProductRecord,
   ReturnRequestRecord,
-  ReturnRequestStatus,
   ReviewRecord,
   StoreRecord,
 } from '../types/mastar';
@@ -259,7 +258,6 @@ export function OrdersView({
     (store?.name || formatStoreSubdomain(store?.subdomain, '') || 'Store').trim();
   const returnPolicyEnabled = Boolean(store?.return_policy_enabled);
   const brandColor = store?.primary_color || '#0F766E';
-  const brandText = getContrastTextColor(brandColor);
   const brandBorderStyle = { borderColor: hexToRgba(brandColor, 0.38) };
   const brandTintBg = hexToRgba(brandColor, 0.08);
 

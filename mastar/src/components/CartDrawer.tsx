@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { X, Minus, Plus, Trash2, ShoppingCart, ArrowRight } from "lucide-react";
 import { CartItem, StoreInfo } from "../types/store";
 import { formatTaka } from "../utils/formatters";

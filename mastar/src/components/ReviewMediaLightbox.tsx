@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   X,
   ChevronLeft,
@@ -155,11 +155,6 @@ export default function ReviewMediaLightbox({
                 poster={activeItem.src}
                 fbVideoUrl={activeItem.fbVideoUrl}
                 durationLabel={activeItem.duration || "0:12"}
-                highlights={
-                  activeItem.caption
-                    ? [activeItem.caption]
-                    : [activeItem.comment]
-                }
                 autoPlay={true}
               />
             </div>

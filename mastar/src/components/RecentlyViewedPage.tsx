@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import {
   ArrowLeft,
   Calendar,
@@ -74,7 +74,6 @@ function RecentlyViewedGridCard({
   product,
   selectMode,
   selected,
-  language,
   outOfStockText,
   soldText,
   onTap,
@@ -83,7 +82,6 @@ function RecentlyViewedGridCard({
   product: Product;
   selectMode: boolean;
   selected: boolean;
-  language: AppLanguage;
   outOfStockText: string;
   soldText: string;
   onTap: () => void;
@@ -642,7 +640,6 @@ export default function RecentlyViewedPage({
                     product={product}
                     selectMode={selectMode}
                     selected={selectedIds.has(product.id)}
-                    language={language}
                     outOfStockText={t.outOfStock}
                     soldText={t.soldCount(product.sold_count)}
                     onTap={() => {

@@ -11,19 +11,12 @@ export interface TranslationDictionary {
   uploadPhotoTitle: string;
   uploadPhotoDesc: string;
   choosePhoto: string;
-  trySamplePhoto: string;
   analyzingImage: string;
   newPhoto: string;
-  detectedItem: string;
-  exactMatchesFound: string;
-  noExactMatchFound: string;
-  visuallySimilarProducts: string;
   relatedProducts: string;
-  noRelatedProducts: string;
   browseAllProducts: string;
   searchSuggestions: string;
   findSimilar: string;
-  similarProducts: string;
   matchBadge: (pct: number) => string;
   rankedByVisualMatch: string;
   searchHistoryTitle: string;
@@ -55,13 +48,6 @@ export interface TranslationDictionary {
   selectStarRatingPrompt: string;
   editedLabel: string;
   sellerReplyLabel: string;
-  tapForDetails: string;
-
-  // Bottom Nav
-  navHome: string;
-  navMessages: string;
-  navCart: string;
-  navAccount: string;
 
   // Homepage
   flashSale: string;
@@ -69,11 +55,9 @@ export interface TranslationDictionary {
   topRanking: string;
   viewAll: string;
   justForYou: string;
-  showingItems: (shown: number, total: number) => string;
   loadMoreProducts: string;
   loadingMore: string;
   allProductsViewed: string;
-  onlyLeft: (n: number) => string;
   soldCount: (n: number) => string;
 
   // Product Card & Detail
@@ -87,12 +71,6 @@ export interface TranslationDictionary {
   quantity: string;
   deliveryAndPayment: string;
   nationwideDelivery: string;
-  insideDhakaFee: string;
-  outsideDhakaFee: string;
-  advanceDiscountTitle: string;
-  advanceDiscountDesc: string;
-  freeCancelTitle: string;
-  freeCancelDesc: string;
   detailsAndSpecs: string;
   description: string;
   keySpecs: string;
@@ -125,9 +103,6 @@ export interface TranslationDictionary {
   shoppingCart: string;
   emptyCartTitle: string;
   emptyCartDesc: string;
-  deliveryLocation: string;
-  advancePaymentLabel: string;
-  advancePaymentSub: string;
   subtotal: string;
   deliveryCharge: string;
   advanceDiscount: string;
@@ -218,8 +193,6 @@ export interface TranslationDictionary {
   languageTitle: string;
   accountSecurity: string;
   accountSecuritySub: string;
-  policiesHelp: string;
-  policiesHelpSub: string;
   logOut: string;
   saveChanges: string;
   saveAddress: string;
@@ -286,7 +259,6 @@ export interface TranslationDictionary {
 
   // Footer & Legal Policies & Customer Support
   categoriesHeading: string;
-  moreDepartments: string;
   customerCare: string;
   customerSupportHeading: string;
   customerCareBtn: string;
@@ -302,7 +274,6 @@ export interface TranslationDictionary {
   shippingDeliveryPolicy: string;
   returnPolicy: string;
   refundPolicy: string;
-  returnRefundPolicy: string;
   close: string;
   allRightsReserved: string;
 
@@ -351,7 +322,6 @@ export interface TranslationDictionary {
   trackOrderReturnedTitle: string;
   trackOrderItemsHeading: string;
   trackOrderDeliveryHeading: string;
-  trackOrderAnotherBtn: string;
 
   // Hard Delete & Account Removal
   deleteReview: string;
@@ -390,19 +360,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     uploadPhotoTitle: "Upload or Take a Product Photo",
     uploadPhotoDesc: "Select any JPG, PNG, or WebP photo from your phone or computer",
     choosePhoto: "Choose Photo",
-    trySamplePhoto: "Or try a quick sample photo",
     analyzingImage: "Analyzing image against store catalog...",
     newPhoto: "New Photo",
-    detectedItem: "Detected in image",
-    exactMatchesFound: "Exact Matching Products",
-    noExactMatchFound: "No exact match found",
-    visuallySimilarProducts: "Visually Similar & Related Products",
     relatedProducts: "Related Products",
-    noRelatedProducts: "No related products found in our current catalog.",
     browseAllProducts: "Browse All Store Products",
     searchSuggestions: "Search suggestions",
     findSimilar: "Find Similar",
-    similarProducts: "Similar Products",
     matchBadge: (pct) => `${pct}% Match`,
     rankedByVisualMatch: "Ranked by Visual Match (Highest to Lowest)",
     searchHistoryTitle: "Search History",
@@ -432,23 +395,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     selectStarRatingPrompt: "Select a star rating (1–5)",
     editedLabel: "Edited",
     sellerReplyLabel: "Seller Reply",
-    tapForDetails: "Details",
-
-    navHome: "Home",
-    navMessages: "Messages",
-    navCart: "Cart",
-    navAccount: "Account",
 
     flashSale: "Flash Sale",
     shopMore: "Shop More",
     topRanking: "Top Selling · Top Ranking",
     viewAll: "View All",
     justForYou: "Just For You",
-    showingItems: (shown, total) => `Showing ${shown} of ${total} items`,
     loadMoreProducts: "Load More Products",
     loadingMore: "Loading more products...",
     allProductsViewed: "You have viewed all available products",
-    onlyLeft: (n) => `Only ${n} left`,
     soldCount: (n) => `${n} sold`,
 
     addToCart: "Add to Cart",
@@ -461,14 +416,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     quantity: "Quantity",
     deliveryAndPayment: "Delivery & Payment",
     nationwideDelivery: "Nationwide Delivery",
-    insideDhakaFee: "Inside Dhaka: ৳60 (1–2 days)",
-    outsideDhakaFee: "Outside Dhaka: ৳120 (2–4 days)",
-    advanceDiscountTitle: "৳30 Instant Advance Discount",
-    advanceDiscountDesc:
-      "Save ৳30 automatically on grand total via bKash or Nagad advance payment.",
-    freeCancelTitle: "12-Hour Free Cancellation",
-    freeCancelDesc:
-      "Self-cancel anytime within 12 hours before order confirmation.",
     detailsAndSpecs: "Product Details & Specifications",
     description: "Description",
     keySpecs: "Key Specifications",
@@ -499,9 +446,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     shoppingCart: "Shopping Cart",
     emptyCartTitle: "Your cart is empty",
     emptyCartDesc: "Browse our categories and add products to see delivery totals.",
-    deliveryLocation: "Delivery Location",
-    advancePaymentLabel: "Advance Payment via bKash / Nagad",
-    advancePaymentSub: "Get instant ৳30 discount on your grand total",
     subtotal: "Subtotal",
     deliveryCharge: "Delivery Charge",
     advanceDiscount: "Advance Payment Discount",
@@ -594,8 +538,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     languageTitle: "Language",
     accountSecurity: "Account Security",
     accountSecuritySub: "Change Password",
-    policiesHelp: "Policies & Help Center",
-    policiesHelpSub: "Delivery, 12h cancellation & support hotline",
     logOut: "Log Out",
     saveChanges: "Save Changes",
     saveAddress: "Save Delivery Address",
@@ -663,7 +605,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     liveChatStartChat: "Save",
 
     categoriesHeading: "Categories",
-    moreDepartments: "More Departments",
     customerCare: "Customer Care",
     customerSupportHeading: "Customer Support",
     customerCareBtn: "Customer Care",
@@ -679,7 +620,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     shippingDeliveryPolicy: "Shipping & Delivery Policy",
     returnPolicy: "Return Policy",
     refundPolicy: "Refund Policy",
-    returnRefundPolicy: "Return & Refund Policy",
     close: "Close",
     allRightsReserved: "All rights reserved.",
 
@@ -731,7 +671,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     trackOrderReturnedTitle: "This order has been returned",
     trackOrderItemsHeading: "Ordered Items",
     trackOrderDeliveryHeading: "Delivery & Payment Details",
-    trackOrderAnotherBtn: "Track Another Order",
 
     deleteReview: "Delete",
     deleteReviewConfirmTitle: "Delete This Review?",
@@ -775,19 +714,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     uploadPhotoTitle: "পণ্যের ছবি আপলোড বা তুলুন",
     uploadPhotoDesc: "আপনার ফোন বা কম্পিউটার থেকে JPG, PNG বা WebP ছবি বাছুন",
     choosePhoto: "ছবি বাছুন",
-    trySamplePhoto: "অথবা একটি নমুনা ছবি দিয়ে চেষ্টা করুন",
     analyzingImage: "স্টোরের পণ্যের সাথে ছবি মিলিয়ে দেখা হচ্ছে...",
     newPhoto: "নতুন ছবি",
-    detectedItem: "ছবিতে শনাক্তকৃত পণ্য",
-    exactMatchesFound: "হুবহু মিলে যাওয়া পণ্য",
-    noExactMatchFound: "হুবহু কোনো মিল পাওয়া যায়নি",
-    visuallySimilarProducts: "দৃশ্যত অনুরূপ ও সম্পর্কিত পণ্য",
     relatedProducts: "সম্পর্কিত পণ্য",
-    noRelatedProducts: "বর্তমান স্টোরে সম্পর্কিত কোনো পণ্য পাওয়া যায়নি।",
     browseAllProducts: "সব পণ্য দেখুন",
     searchSuggestions: "সার্চ সাজেশন",
     findSimilar: "অনুরূপ পণ্য",
-    similarProducts: "অনুরূপ পণ্যসমূহ",
     matchBadge: (pct) => `${pct}% মিল`,
     rankedByVisualMatch: "ছবির মিল অনুযায়ী সাজানো (সর্বোচ্চ থেকে সর্বনিম্ন)",
     searchHistoryTitle: "অনুসন্ধানের ইতিহাস",
@@ -817,23 +749,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     selectStarRatingPrompt: "অনুগ্রহ করে স্টার রেটিং দিন (১–৫)",
     editedLabel: "সম্পাদিত",
     sellerReplyLabel: "বিক্রেতার উত্তর",
-    tapForDetails: "বিস্তারিত",
-
-    navHome: "হোম",
-    navMessages: "মেসেজ",
-    navCart: "কার্ট",
-    navAccount: "অ্যাকাউন্ট",
 
     flashSale: "ফ্ল্যাশ সেল",
     shopMore: "আরও দেখুন",
     topRanking: "টপ সেলিং · টপ র‍্যাঙ্কিং",
     viewAll: "সব দেখুন",
     justForYou: "শুধু আপনার জন্য",
-    showingItems: (shown, total) => `${total}টি পণ্যের মধ্যে ${shown}টি দেখানো হচ্ছে`,
     loadMoreProducts: "আরও পণ্য দেখুন",
     loadingMore: "আরও পণ্য লোড হচ্ছে...",
     allProductsViewed: "সব পণ্য দেখা হয়ে গেছে",
-    onlyLeft: (n) => `মাত্র ${n}টি বাকি`,
     soldCount: (n) => `${n} বিক্রি`,
 
     addToCart: "কার্টে যোগ করুন",
@@ -846,14 +770,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     quantity: "পরিমাণ",
     deliveryAndPayment: "ডেলিভারি ও পেমেন্ট",
     nationwideDelivery: "সারাদেশে ডেলিভারি",
-    insideDhakaFee: "ঢাকার ভেতরে: ৳৬০ (১–২ দিন)",
-    outsideDhakaFee: "ঢাকার বাইরে: ৳১২০ (২–৪ দিন)",
-    advanceDiscountTitle: "৳৩০ তাৎক্ষণিক অগ্রিম পেমেন্ট ছাড়",
-    advanceDiscountDesc:
-      "বিকাশ বা নগদ অগ্রিম পেমেন্টে মোট বিলে স্বয়ংক্রিয়ভাবে ৳৩০ ছাড় পান।",
-    freeCancelTitle: "১২ ঘণ্টা ফ্রি অর্ডার বাতিল",
-    freeCancelDesc:
-      "অর্ডার কনফার্ম হওয়ার আগে ১২ ঘণ্টার মধ্যে যেকোনো সময় নিজেই বাতিল করুন।",
     detailsAndSpecs: "পণ্যের বিবরণ ও স্পেসিফিকেশন",
     description: "বিবরণ",
     keySpecs: "মূল বৈশিষ্ট্য",
@@ -884,9 +800,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     shoppingCart: "শপিং কার্ট",
     emptyCartTitle: "আপনার কার্ট খালি",
     emptyCartDesc: "পণ্য যোগ করলে এখানে ডেলিভারি চার্জসহ মোট হিসাব দেখতে পাবেন।",
-    deliveryLocation: "ডেলিভারি এলাকা",
-    advancePaymentLabel: "বিকাশ / নগদ অগ্রিম পেমেন্ট",
-    advancePaymentSub: "মোট বিলে তাৎক্ষণিক ৳৩০ ছাড় পান",
     subtotal: "সাবটোটাল",
     deliveryCharge: "ডেলিভারি চার্জ",
     advanceDiscount: "অগ্রিম পেমেন্ট ছাড়",
@@ -979,8 +892,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     languageTitle: "ভাষা (Language)",
     accountSecurity: "অ্যাকাউন্ট নিরাপত্তা",
     accountSecuritySub: "পাসওয়ার্ড পরিবর্তন করুন",
-    policiesHelp: "পলিসি ও হেল্প সেন্টার",
-    policiesHelpSub: "ডেলিভারি, ১২ ঘণ্টা বাতিল ও কাস্টমার কেয়ার",
     logOut: "লগ আউট",
     saveChanges: "পরিবর্তন সংরক্ষণ করুন",
     saveAddress: "ঠিকানা সংরক্ষণ করুন",
@@ -1048,7 +959,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     liveChatStartChat: "সেভ করুন",
 
     categoriesHeading: "ক্যাটাগরি",
-    moreDepartments: "আরও বিভাগ",
     customerCare: "কাস্টমার কেয়ার",
     customerSupportHeading: "কাস্টমার সাপোর্ট",
     customerCareBtn: "কাস্টমার কেয়ার",
@@ -1064,7 +974,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     shippingDeliveryPolicy: "শিপিং ও ডেলিভারি নীতি",
     returnPolicy: "রিটার্ন নীতি",
     refundPolicy: "রিফান্ড নীতি",
-    returnRefundPolicy: "রিটার্ন ও রিফান্ড নীতি",
     close: "বন্ধ করুন",
     allRightsReserved: "সর্বস্বত্ব সংরক্ষিত।",
 
@@ -1116,7 +1025,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     trackOrderReturnedTitle: "এই অর্ডারটি রিটার্ন করা হয়েছে",
     trackOrderItemsHeading: "অর্ডারকৃত পণ্যসমূহ",
     trackOrderDeliveryHeading: "ডেলিভারি ও পেমেন্টের তথ্য",
-    trackOrderAnotherBtn: "অন্য অর্ডার ট্র্যাক করুন",
 
     deleteReview: "মুছুন",
     deleteReviewConfirmTitle: "রিভিউটি ডিলিট করবেন?",

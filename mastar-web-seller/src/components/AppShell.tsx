@@ -78,7 +78,6 @@ interface AppShellProps {
   onToggleBell: () => void;
   onCloseBell: () => void;
   onMarkNotificationRead: (id: string) => void;
-  onMarkAllNotificationsRead: () => void;
   onDeleteNotifications: (ids: string[]) => Promise<void>;
   onClearReadNotifications: () => Promise<void>;
   onClearAllNotifications: () => Promise<void>;
@@ -90,7 +89,6 @@ interface AppShellProps {
   onOpenSubscription?: () => void;
   onOpenPlatformTerms?: () => void;
   onToggleLang: () => void;
-  onOpenStorePreview?: () => void;
   onSignOut: () => void;
   children: React.ReactNode;
 }

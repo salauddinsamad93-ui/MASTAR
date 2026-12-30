@@ -1,4 +1,3 @@
-import React from "react";
 import { Star, Heart } from "lucide-react";
 import { Product } from "../types/store";
 import { formatTaka, getFlashSaleStockProgress } from "../utils/formatters";

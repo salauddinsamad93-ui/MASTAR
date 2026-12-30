@@ -116,13 +116,6 @@ import {
   estimateOrderSales,
 } from '../lib/analyticsMath';
 
-export {
-  estimateOrderCost,
-  estimateOrderDiscount,
-  estimateOrderProfit,
-  estimateOrderSales,
-};
-
 function toInputDateString(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
