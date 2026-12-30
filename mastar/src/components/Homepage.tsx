@@ -395,16 +395,17 @@ export default function Homepage({
     }
 
     if (type === "section" || (!type && slide.sectionKey)) {
-      const rawSec = (slide.sectionKey || val)
-        .trim()
-        .toLowerCase()
-        .replace(/[\s-]+/g, "_");
+      const rawInput = (slide.sectionKey || val).trim();
+      const lowerInput = rawInput.toLowerCase();
+      const rawSec = lowerInput.replace(/[\s-]+/g, "_");
       const sectionIdMap: Record<string, string> = {
         flash: "section-flash-sale",
         flash_sale: "section-flash-sale",
         flash_sales: "section-flash-sale",
+        todays_best_deals: "section-flash-sale",
         top_selling: "section-top-selling",
         top_ranking: "section-top-selling",
+        top_rated: "section-top-selling",
         best_sellers: "section-top-selling",
         just_for_you: "section-just-for-you",
         products: "section-just-for-you",
@@ -413,12 +414,14 @@ export default function Homepage({
       };
       const domId =
         sectionIdMap[rawSec] ||
-        (rawSec.startsWith("custom_")
+        (lowerInput.startsWith("custom:")
+          ? `custom-section-${rawInput.slice("custom:".length).trim()}`
+          : rawSec.startsWith("custom_")
           ? rawSec.replace(/^custom_/, "custom-section-")
-          : `custom-section-${slide.sectionKey || val}`);
+          : `custom-section-${rawInput}`);
       const el =
         document.getElementById(domId) ||
-        document.getElementById(slide.sectionKey || val);
+        document.getElementById(rawInput);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -1494,6 +1497,11 @@ export default function Homepage({
               : null;
           }
 
+          if (typeof sec.key === "string" && sec.key.startsWith("custom:")) {
+            const targetId = sec.key.slice("custom:".length).trim();
+            const cs = store?.customSections?.find((c) => c.id === targetId);
+            return cs ? renderCustomSection(cs) : null;
+          }
           if (sec.key === "flash_sale") {
             return renderFlashSaleSection();
           }
@@ -1501,22 +1509,18 @@ export default function Homepage({
             return renderTopSellingSection();
           }
           if (sec.key === "just_for_you") {
-            return (
-              <React.Fragment key="section-just-for-you-wrap">
-                {store?.customSections &&
-                  store.customSections.length > 0 &&
-                  store.customSections.map((cs) => renderCustomSection(cs))}
-                {renderJustForYouSection()}
-              </React.Fragment>
-            );
+            return renderJustForYouSection();
           }
           return null;
         })}
 
         {!showEmptyOrLoadingFallback &&
-          !mainSections.some((s) => s.key === "just_for_you") &&
           store?.customSections &&
-          store.customSections.map((cs) => renderCustomSection(cs))}
+          store.customSections
+            .filter(
+              (cs) => !mainSections.some((s) => s.key === `custom:${cs.id}`)
+            )
+            .map((cs) => renderCustomSection(cs))}
 
         {showEmptyOrLoadingFallback &&
           firstProductShelfIndex === -1 &&

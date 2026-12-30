@@ -132,6 +132,7 @@ const ALLOWED_SCRIPT_HOSTS = new Set([
   "static.ads-twitter.com",
   "www.clarity.ms",
   "clarity.ms",
+  "s.pinimg.com",
 ]);
 
 function isSafeScriptSrc(rawSrc: string): string | null {

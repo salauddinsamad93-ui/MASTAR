@@ -705,6 +705,21 @@ export function normalizeOrderRow(raw: Record<string, unknown>): OrderRecord {
       parsedItems = null;
     }
   }
+  if (parsedItems) {
+    parsedItems = parsedItems.map((it) => {
+      const rec = it as unknown as Record<string, unknown>;
+      const resolvedTitle = String(rec.title || rec.name || 'Product').trim() || 'Product';
+      const resolvedVariant =
+        rec.variant || rec.variant_label || rec.variants
+          ? String(rec.variant || rec.variant_label || rec.variants).trim()
+          : undefined;
+      return {
+        ...it,
+        title: resolvedTitle,
+        ...(resolvedVariant ? { variant: resolvedVariant } : {}),
+      };
+    });
+  }
 
   const rawPaid = row.paid_amount ?? addrObj?.paid_amount;
   const rawDue = row.due_amount ?? addrObj?.due_amount;
@@ -755,11 +770,13 @@ export function normalizeOrderRow(raw: Record<string, unknown>): OrderRecord {
       null,
     delivery_zone_label:
       row.delivery_zone_label ||
-      (addrObj?.delivery_zone_label ? String(addrObj.delivery_zone_label) : null),
+      (addrObj?.delivery_zone_label || addrObj?.delivery_area
+        ? String(addrObj.delivery_zone_label || addrObj.delivery_area)
+        : null),
     address_detail:
       row.address_detail ||
-      (addrObj?.address_detail || addrObj?.address
-        ? String(addrObj.address_detail || addrObj.address)
+      (addrObj?.address_detail || addrObj?.exactAddress || addrObj?.address
+        ? String(addrObj.address_detail || addrObj.exactAddress || addrObj.address)
         : addrText),
     subtotal,
     delivery_charge: deliveryCharge,
@@ -782,6 +799,23 @@ export function normalizeOrderRow(raw: Record<string, unknown>): OrderRecord {
     payment_provider:
       row.payment_provider ||
       (addrObj?.payment_provider ? String(addrObj.payment_provider) : null),
+    trx_id:
+      row.trx_id ||
+      (addrObj?.trx_id ? String(addrObj.trx_id) : null),
+    sender_phone:
+      row.sender_phone ||
+      (addrObj?.sender_phone ? String(addrObj.sender_phone) : null),
+    sender_bank:
+      row.sender_bank ||
+      (addrObj?.sender_bank ? String(addrObj.sender_bank) : null),
+    sender_account_last4:
+      row.sender_account_last4 ||
+      (addrObj?.sender_account_last4 ? String(addrObj.sender_account_last4) : null),
+    promo_code: row.promo_code ? String(row.promo_code) : null,
+    promo_discount:
+      row.promo_discount != null && Number.isFinite(Number(row.promo_discount))
+        ? Number(row.promo_discount)
+        : null,
     notes:
       row.notes ||
       row.seller_notes ||
@@ -809,6 +843,11 @@ export function normalizeOrderRow(raw: Record<string, unknown>): OrderRecord {
       row.landing_package_name ||
       row.package_name ||
       (addrObj?.landing_package_name ? String(addrObj.landing_package_name) : null),
+    landing_package_price:
+      row.landing_package_price != null &&
+      Number.isFinite(Number(row.landing_package_price))
+        ? Number(row.landing_package_price)
+        : null,
     package_name:
       row.package_name ||
       row.landing_package_name ||
@@ -1557,11 +1596,28 @@ export function normalizeReviewRow(raw: Record<string, unknown>): ReviewRecord {
       ? String(row.replied_at || row.seller_reply_date)
       : null;
 
+  const rawMedia = Array.isArray(raw.media_urls)
+    ? raw.media_urls
+    : typeof raw.media_urls === 'string' && raw.media_urls.trim().startsWith('[')
+      ? (() => {
+          try {
+            const p = JSON.parse(raw.media_urls);
+            return Array.isArray(p) ? p : [];
+          } catch {
+            return [];
+          }
+        })()
+      : [];
+  const mediaUrls = rawMedia.filter(
+    (u): u is string => typeof u === 'string' && u.trim().length > 0
+  );
+
   return {
     ...row,
     product_title: productTitle,
     product_name: productTitle,
     product_image: row.product_image ? String(row.product_image) : null,
+    media_urls: mediaUrls,
     seller_reply_date: replyDate,
     replied_at: replyDate,
     hidden_from_seller: Boolean(row.hidden_from_seller),
@@ -3031,6 +3087,7 @@ export function normalizeLandingPageRow(raw: Record<string, unknown>): LandingPa
     ga4_measurement_id: cleanGa4 || null,
     gtm_container_id: cleanGtm || null,
     custom_pixel_code: cleanCustomScript || null,
+    views_count: Math.max(0, Math.round(Number(raw.views_count ?? raw.view_count ?? raw.views ?? 0) || 0)),
     is_active: raw.is_active !== false,
     created_at: String(raw.created_at || new Date().toISOString()),
     updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
@@ -3485,7 +3542,12 @@ function normalizePromoCodeRow(raw: Record<string, unknown>): PromoCoupon {
   const discountType: 'fixed' | 'percentage' =
     rawType === 'percentage' || rawType === 'percent' ? 'percentage' : 'fixed';
   const rawMin = raw.min_order ?? raw.min_order_amount ?? raw.minimum_order ?? 0;
-  const rawUsage = raw.usage_count ?? raw.used_count ?? raw.uses_count ?? 0;
+  // Take the highest non-zero value so a stale default `usage_count: 0` cannot mask `used_count`.
+  const rawUsage = Math.max(
+    Number(raw.usage_count ?? 0) || 0,
+    Number(raw.used_count ?? 0) || 0,
+    Number(raw.uses_count ?? 0) || 0
+  );
   const rawActive =
     raw.is_active !== undefined ? raw.is_active !== false : raw.active !== false;
   const rawExpires = raw.expires_at ?? raw.expiry_date ?? null;
@@ -3558,9 +3620,12 @@ export async function upsertStorePromoCode(
     is_active: Boolean(input.active),
     active: Boolean(input.active),
     expires_at: cleanExpires,
-    usage_count: cleanUsage,
-    used_count: cleanUsage,
   };
+  // Only write usage counters on create, or when caller explicitly provides a count.
+  if (!editingId || input.usage_count !== undefined) {
+    payload.usage_count = cleanUsage;
+    payload.used_count = cleanUsage;
+  }
 
   for (let attempt = 0; attempt < 12; attempt++) {
     const query = editingId

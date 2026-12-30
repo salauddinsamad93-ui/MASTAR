@@ -8,6 +8,7 @@ import { AppLanguage, getTranslations } from "../utils/i18n";
 interface PromoCodeBoxProps {
   storeId: string;
   subtotal: number;
+  deliveryCharge?: number;
   appliedPromo: PromoCodeRecord | null;
   promoDiscount: number;
   language: AppLanguage;
@@ -17,6 +18,7 @@ interface PromoCodeBoxProps {
 export default function PromoCodeBox({
   storeId,
   subtotal,
+  deliveryCharge = 0,
   appliedPromo,
   promoDiscount,
   language,
@@ -50,7 +52,8 @@ export default function PromoCodeBox({
       const result = await validatePromoCodeInSupabase(
         storeId,
         trimmed,
-        subtotal
+        subtotal,
+        deliveryCharge
       );
 
       if (!result.ok) {

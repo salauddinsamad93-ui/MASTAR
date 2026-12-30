@@ -1753,26 +1753,8 @@ function StorefrontApp() {
               )
             );
 
-            if (resolvedStoreId) {
-              await Promise.all([
-                createStoreNotificationInSupabase({
-                  store_id: resolvedStoreId,
-                  customer_phone: customerPhone,
-                  title: "অর্ডার কনফার্ম হয়েছে!",
-                  message: `আপনার অর্ডার #${orderCode} ১২ ঘণ্টা পূর্ণ হওয়ায় স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে।`,
-                  type: "order",
-                  order_id: orderCode,
-                }),
-                createStoreMessageInSupabase({
-                  store_id: resolvedStoreId,
-                  customer_name: customerName,
-                  customer_phone: customerPhone,
-                  sender_role: "seller",
-                  message: `আপনার অর্ডার #${orderCode} ১২ ঘণ্টা পেন্ডিং সময় শেষে স্বয়ংক্রিয়ভাবে কনফার্ম করা হয়েছে। শীঘ্রই ডেলিভারির জন্য পাঠানো হবে।`,
-                }),
-              ]);
-            }
-
+            // Server /api/orders/auto-confirm now persists seller notification, customer notification,
+            // and the automated seller confirmation message atomically to prevent spoofing/duplicates.
             dispatchNotification("orderUpdates", {
               category: "order",
               title:

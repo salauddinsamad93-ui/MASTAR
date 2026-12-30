@@ -164,7 +164,9 @@ export default function OrderTrackingPage({
   };
 
   const isCancelled = trackedOrder?.status === "Cancelled";
+  const isReturnRequested = trackedOrder?.status === "Return Requested";
   const isReturned = trackedOrder?.status === "Returned";
+  const isRefunded = trackedOrder?.status === "Refunded";
   const activeStepIndex = trackedOrder ? getStepIndex(trackedOrder.status) : 0;
 
   return (
@@ -289,9 +291,9 @@ export default function OrderTrackingPage({
               className={`px-3 py-1.5 rounded-full text-xs font-bold ${
                 isCancelled
                   ? "bg-rose-50 text-rose-700 border border-rose-200"
-                  : isReturned
+                  : isReturnRequested || isReturned
                   ? "bg-amber-50 text-amber-800 border border-amber-200"
-                  : trackedOrder.status === "Delivered"
+                  : isRefunded || trackedOrder.status === "Delivered"
                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                   : "bg-brand/10 text-brand border border-brand/25"
               }`}
@@ -316,6 +318,24 @@ export default function OrderTrackingPage({
                   </p>
                 )}
               </div>
+            </div>
+          ) : isReturnRequested ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex items-center gap-3">
+              <RotateCcw className="w-6 h-6 text-amber-700 shrink-0" />
+              <p className="text-sm font-bold text-amber-950">
+                {language === "bn"
+                  ? "আপনার রিটার্ন / রিফান্ড অনুরোধ পর্যালোচনাধীন রয়েছে।"
+                  : "Your return / refund request is currently under review."}
+              </p>
+            </div>
+          ) : isRefunded ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0" />
+              <p className="text-sm font-bold text-emerald-950">
+                {language === "bn"
+                  ? "এই অর্ডারের রিফান্ড সম্পন্ন হয়েছে।"
+                  : "This order has been refunded."}
+              </p>
             </div>
           ) : isReturned ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex items-center gap-3">

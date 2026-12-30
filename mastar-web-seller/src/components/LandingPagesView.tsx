@@ -2990,7 +2990,11 @@ export function LandingPagesView({
                     <p className="text-[11px] font-mono text-slate-400 truncate">{liveUrl}</p>
                     <p className="text-[11px] text-slate-400 tabular-nums">
                       {formatDateTime(page.created_at, lang)} · {page.packages.length}{' '}
-                      {isBn ? 'টি প্যাকেজ' : 'packages'}
+                      {isBn ? 'টি প্যাকেজ' : 'packages'} ·{' '}
+                      {Number(page.views_count || 0).toLocaleString(
+                        isBn ? 'bn-BD' : 'en-US'
+                      )}{' '}
+                      {isBn ? 'ভিউ' : 'views'}
                     </p>
                   </div>
                 </div>

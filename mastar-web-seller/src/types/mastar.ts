@@ -49,6 +49,8 @@ export interface SupportLinksConfig {
   support_phone: string;
   whatsapp: string;
   facebook: string;
+  instagram?: string;
+  youtube?: string;
   messenger: string;
   support_email: string;
   telegram: string;
@@ -518,11 +520,16 @@ export interface OrderRecord {
   payment_method: string;
   trx_id?: string | null;
   sender_phone?: string | null;
+  sender_bank?: string | null;
+  sender_account_last4?: string | null;
+  promo_code?: string | null;
+  promo_discount?: number | null;
   notes?: string | null;
   seller_notes?: string | null;
   landing_page_id?: string | null;
   landing_package_qty?: number | null;
   landing_package_name?: string | null;
+  landing_package_price?: number | null;
   landing_page_hero_image?: string | null;
   package_qty?: number | null;
   package_name?: string | null;
@@ -578,6 +585,7 @@ export interface ReviewRecord {
   customer_name: string;
   rating: number;
   comment: string;
+  media_urls?: string[] | null;
   seller_reply?: string | null;
   seller_reply_date?: string | null;
   replied_at?: string | null;
@@ -773,6 +781,7 @@ export interface LandingPageRecord {
   ga4_measurement_id?: string | null;
   gtm_container_id?: string | null;
   custom_pixel_code?: string | null;
+  views_count?: number | null;
   is_active: boolean;
   created_at: string;
   updated_at?: string;

@@ -36,6 +36,55 @@ function buildDynamicPolicySections(
   const insideTime = store.deliveryTimeInside?.trim();
   const outsideTime = store.deliveryTimeOutside?.trim();
   const customAreas = store.customDeliveryAreas || [];
+  const freeCancelEnabled = store.freeCancelEnabled !== false;
+  const freeCancelHours = Math.max(1, Math.round(store.freeCancelHours ?? 12));
+  const methodLabels: string[] = [];
+  if (store.codEnabled !== false) {
+    methodLabels.push(language === "bn" ? "ক্যাশ অন ডেলিভারি (COD)" : "Cash on Delivery (COD)");
+  }
+  const walletMap = new Map<string, string>();
+  const addWallet = (rawName: string) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+    let key = lower;
+    let label = trimmed;
+    if (lower.includes("bkash") || trimmed.includes("বিকাশ")) {
+      key = "bkash";
+      label = language === "bn" ? "বিকাশ" : "bKash";
+    } else if (lower.includes("nagad") || trimmed.includes("নগদ")) {
+      key = "nagad";
+      label = language === "bn" ? "নগদ" : "Nagad";
+    } else if (lower.includes("rocket") || trimmed.includes("রকেট")) {
+      key = "rocket";
+      label = language === "bn" ? "রকেট" : "Rocket";
+    } else if (lower.includes("upay") || trimmed.includes("উপায়") || trimmed.includes("উপায়")) {
+      key = "upay";
+      label = language === "bn" ? "উপায়" : "Upay";
+    }
+    if (!walletMap.has(key)) walletMap.set(key, label);
+  };
+  if (store.paymentConfig?.bkashEnabled || store.bkashMerchant) addWallet("bKash");
+  if (store.paymentConfig?.nagadEnabled || store.nagadMerchant) addWallet("Nagad");
+  if (store.mobileBankingEnabled !== false) {
+    for (const acc of store.mobileBankingAccounts || []) {
+      if (acc.provider?.trim()) addWallet(acc.provider);
+    }
+  }
+  if (store.bankPaymentEnabled && (store.bankAccounts?.length ?? 0) > 0) {
+    walletMap.set("bank", language === "bn" ? "ব্যাংক ট্রান্সফার" : "Bank Transfer");
+  }
+  if (walletMap.size > 0) {
+    methodLabels.push(Array.from(walletMap.values()).join(", "));
+  }
+  const paymentMethodsSummaryBn =
+    methodLabels.length > 0
+      ? methodLabels.join(" অথবা ")
+      : "ক্যাশ অন ডেলিভারি (COD)";
+  const paymentMethodsSummaryEn =
+    methodLabels.length > 0
+      ? methodLabels.join(" or ")
+      : "Cash on Delivery (COD)";
 
   const contactLines = [
     store.supportEmail ? `Email: ${store.supportEmail}` : null,
@@ -56,12 +105,16 @@ function buildDynamicPolicySections(
             body: `${storeName} থেকে অর্ডার করার মাধ্যমে আপনি ${storeName}-এর ক্রয়, মূল্য এবং ডেলিভারি সংক্রান্ত শর্তাবলীতে সম্মতি প্রদান করছেন। পণ্যের প্রাপ্যতা ও স্টক অনুযায়ী অর্ডার প্রক্রিয়াকরণ করা হয়।`,
           },
           {
-            heading: "২. অর্ডার কনফার্মেশন ও ১২ ঘণ্টা উইন্ডো",
-            body: `অর্ডার প্লেস করার পর ১২ ঘণ্টা পর্যন্ত অর্ডারটি পেন্ডিং অবস্থায় থাকে—এই সময়ের মধ্যে আপনি "আমার অর্ডার" থেকে নিজেই অর্ডার বাতিল করতে পারবেন। ১২ ঘণ্টা অতিক্রম হলে অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়ে প্যাকিংয়ের জন্য প্রেরিত হয়।`,
+            heading: freeCancelEnabled
+              ? `২. অর্ডার কনফার্মেশন ও ${freeCancelHours} ঘণ্টা উইন্ডো`
+              : "২. অর্ডার কনফার্মেশন",
+            body: freeCancelEnabled
+              ? `অর্ডার প্লেস করার পর ${freeCancelHours} ঘণ্টা পর্যন্ত অর্ডারটি পেন্ডিং অবস্থায় থাকে—এই সময়ের মধ্যে আপনি "আমার অর্ডার" থেকে নিজেই অর্ডার বাতিল করতে পারবেন। ${freeCancelHours} ঘণ্টা অতিক্রম হলে অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়ে প্যাকিংয়ের জন্য প্রেরিত হয়।`
+              : `অর্ডার প্লেস করার পর যাচাই সাপেক্ষে দ্রুত কনফার্ম করে প্যাকিংয়ের জন্য প্রেরিত হয়।`,
           },
           {
             heading: "৩. মূল্য ও পেমেন্ট",
-            body: `${storeName}-এ সকল পণ্যের মূল্য বাংলাদেশী টাকায় (৳) প্রদর্শিত হয়। আপনি ক্যাশ অন ডেলিভারি (COD) অথবা বিকাশ / নগদ অগ্রিম পেমেন্টের মাধ্যমে মূল্য পরিশোধ করতে পারবেন।`,
+            body: `${storeName}-এ সকল পণ্যের মূল্য বাংলাদেশী টাকায় (৳) প্রদর্শিত হয়। আপনি ${paymentMethodsSummaryBn}-এর মাধ্যমে মূল্য পরিশোধ করতে পারবেন।`,
           },
           {
             heading: "৪. এআই অ্যাসিস্ট্যান্ট ও ডেটা সুরক্ষা",
@@ -177,12 +230,16 @@ function buildDynamicPolicySections(
           body: `By browsing or placing an order with ${storeName}, you agree to ${storeName}'s Terms & Conditions governing product availability, pricing, order processing, and delivery.`,
         },
         {
-          heading: "2. 12-Hour Order Window & Auto-Confirmation",
-          body: `Every new order remains in a 12-hour Pending Window during which you may self-cancel free of charge from My Orders. After 12 hours, the order auto-confirms for packing and dispatch.`,
+          heading: freeCancelEnabled
+            ? `2. ${freeCancelHours}-Hour Order Window & Auto-Confirmation`
+            : "2. Order Confirmation",
+          body: freeCancelEnabled
+            ? `Every new order remains in a ${freeCancelHours}-hour Pending Window during which you may self-cancel free of charge from My Orders. After ${freeCancelHours} hours, the order auto-confirms for packing and dispatch.`
+            : `Orders are verified and confirmed for packing and dispatch promptly after placement.`,
         },
         {
           heading: "3. Pricing & Payments",
-          body: `All prices are listed in Bangladeshi Taka (৳). ${storeName} accepts Cash on Delivery (COD) as well as advance payment via bKash or Nagad where available.`,
+          body: `All prices are listed in Bangladeshi Taka (৳). ${storeName} accepts ${paymentMethodsSummaryEn}.`,
         },
         {
           heading: "4. AI Assistant & Data Isolation",

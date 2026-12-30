@@ -471,21 +471,23 @@ export default function App() {
     [store?.id]
   );
 
-  // 12-Hour Automatic Confirmation Engine:
-  // Confirms expired Pending (12h) orders atomically in Supabase, notifies customer & seller,
-  // and logs an automated seller chat message in store_messages.
+  // Automatic Confirmation Engine:
+  // Confirms expired Pending orders using store.free_cancel_enabled / store.free_cancel_hours
+  // atomically in Supabase, notifies customer & seller.
   const runAutoConfirmSweep = useCallback(async () => {
     if (!store?.id) return;
+    if (store.free_cancel_enabled === false) return;
     const storeId = store.id;
     const storeName = store.name;
+    const cancelHours = Math.max(1, Math.round(Number(store.free_cancel_hours ?? 12) || 12));
     const now = Date.now();
-    const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+    const CANCEL_WINDOW_MS = cancelHours * 60 * 60 * 1000;
 
     const dueOrders = ordersRef.current.filter((o) => {
       if (o.store_id !== storeId || o.status !== 'pending_12h') return false;
       if (autoConfirmInFlightRef.current.has(o.id)) return false;
       const createdMs = new Date(o.created_at).getTime();
-      return Number.isFinite(createdMs) && now >= createdMs + TWELVE_HOURS_MS;
+      return Number.isFinite(createdMs) && now >= createdMs + CANCEL_WINDOW_MS;
     });
 
     if (dueOrders.length === 0) return;
@@ -510,13 +512,13 @@ export default function App() {
           customer_name: updatedOrder.customer_name,
           order_id: updatedOrder.id,
           title: `অর্ডার কনফার্ম হয়েছে / Order Confirmed (#${orderCode})`,
-          message: `আপনার অর্ডার #${orderCode} ১২ ঘণ্টা পূর্ণ হওয়ায় স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে। Your order #${orderCode} has been auto-confirmed after 12 hours.`,
+          message: `আপনার অর্ডার #${orderCode} ${cancelHours} ঘণ্টা পূর্ণ হওয়ায় স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে। Your order #${orderCode} has been auto-confirmed after ${cancelHours} hours.`,
           type: 'order',
           source: 'auto_order',
         });
 
         const sellerNotifTitle = storeName;
-        const sellerNotifBody = `অর্ডার #${orderCode} ১২ ঘণ্টা পূর্ণ হওয়ায় অটো-কনফার্ম হয়েছে!`;
+        const sellerNotifBody = `অর্ডার #${orderCode} ${cancelHours} ঘণ্টা পূর্ণ হওয়ায় অটো-কনফার্ম হয়েছে!`;
         const persistedNotif = await insertSellerNotificationRecord({
           store_id: storeId,
           title: sellerNotifTitle,
@@ -546,7 +548,7 @@ export default function App() {
         autoConfirmInFlightRef.current.delete(pendingOrder.id);
       }
     }
-  }, [store?.id, store?.name, emitLiveAlert]);
+  }, [store?.id, store?.name, store?.free_cancel_enabled, store?.free_cancel_hours, emitLiveAlert]);
 
   useEffect(() => {
     return () => {
@@ -1052,11 +1054,48 @@ export default function App() {
             prev.some((n) => n.id === newNotif.id) ? prev : [newNotif, ...prev]
           );
           if (!emittedAlertIdsRef.current.has(newNotif.id)) {
-            emitLiveAlert('new_orders', newNotif.title, newNotif.message, {
+            const rawType = String(newNotif.type || '').trim().toLowerCase();
+            const allowedCategories = new Set([
+              'new_orders',
+              'cancellations_returns',
+              'low_stock',
+              'new_reviews',
+              'new_messages',
+              'daily_summary',
+            ]);
+            const resolvedCategory = (
+              allowedCategories.has(rawType)
+                ? rawType
+                : rawType.includes('return') || rawType.includes('cancel')
+                  ? 'cancellations_returns'
+                  : rawType.includes('review')
+                    ? 'new_reviews'
+                    : rawType.includes('message')
+                      ? 'new_messages'
+                      : rawType.includes('stock')
+                        ? 'low_stock'
+                        : 'new_orders'
+            ) as Parameters<typeof emitLiveAlert>[0];
+            emitLiveAlert(resolvedCategory, newNotif.title, newNotif.message, {
               id: newNotif.id,
               skipAddToList: true,
             });
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'notifications',
+          filter: `store_id=eq.${storeId}`,
+        },
+        (payload) => {
+          const updatedNotif = payload.new as NotificationRecord;
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === updatedNotif.id ? { ...n, ...updatedNotif } : n))
+          );
         }
       )
       .on(

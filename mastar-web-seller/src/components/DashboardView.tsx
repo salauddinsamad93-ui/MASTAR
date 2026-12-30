@@ -711,8 +711,13 @@ export function DashboardView({
                 const statusMeta =
                   ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending_12h;
                 const pendingInfo =
-                  order.status === 'pending_12h'
-                    ? getPending12hRemaining(order.created_at, lang, nowMs)
+                  order.status === 'pending_12h' && store.free_cancel_enabled !== false
+                    ? getPending12hRemaining(
+                        order.created_at,
+                        lang,
+                        nowMs,
+                        store.free_cancel_hours ?? 12
+                      )
                     : null;
                 return (
                   <div

@@ -518,8 +518,8 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
 
     const latestCfg = normalizePaymentConfig(store.payment_config);
     const mergedManualMfs = {
-      bkash_number: firstBkash?.number || config.manual_mfs.bkash_number,
-      nagad_number: firstNagad?.number || config.manual_mfs.nagad_number,
+      bkash_number: firstBkash?.number || '',
+      nagad_number: firstNagad?.number || '',
       account_type: firstAny ? mirroredAccountType : config.manual_mfs.account_type,
       instructions: firstAny?.instruction || config.manual_mfs.instructions,
     };

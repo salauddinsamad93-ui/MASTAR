@@ -236,7 +236,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
           min_order: Number.isFinite(numMin) ? numMin : 0,
           active: formActive,
           expires_at: expiresIso,
-          usage_count: existingEditing?.usage_count ?? 0,
+          ...(editingId ? {} : { usage_count: 0 }),
         },
         !tableMissing && editingId ? editingId : undefined
       );
@@ -2121,6 +2121,12 @@ export function MarketingPoliciesView({
         custom_return_policy: cleanCustomReturn,
         custom_refund_policy: cleanCustomRefund,
         store_policies: cleanedPolicies,
+        support_links: {
+          ...(store.support_links || {}),
+          facebook: form.facebook_url.trim(),
+          instagram: form.instagram_url.trim(),
+          youtube: form.youtube_url.trim(),
+        },
         payment_config: {
           ...paymentConfig,
           store_policies: cleanedPolicies,

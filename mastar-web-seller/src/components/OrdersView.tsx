@@ -1922,8 +1922,13 @@ export function OrdersView({
             const statusMeta =
               ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending_12h;
             const pending12h =
-              order.status === 'pending_12h'
-                ? getPending12hRemaining(order.created_at, lang, nowMs)
+              order.status === 'pending_12h' && store?.free_cancel_enabled !== false
+                ? getPending12hRemaining(
+                    order.created_at,
+                    lang,
+                    nowMs,
+                    store?.free_cancel_hours ?? 12
+                  )
                 : null;
             const isCod = (order.payment_method || 'cod').toLowerCase() === 'cod';
             const fullBdLocation = [order.upazila, order.district, order.division]
@@ -1983,7 +1988,7 @@ export function OrdersView({
                   (items.length === 1 ? order.landing_package_qty || order.package_qty : 0) ||
                   0
               );
-              const realQty = pkgQty > 0 ? pkgQty : rawQty;
+              const realQty = Math.max(rawQty, pkgQty > 0 ? pkgQty : 0);
               const billedTotal = Number(
                 it.package_price != null && Number(it.package_price) > 0
                   ? it.package_price

@@ -175,11 +175,7 @@ function formatRemainingCountdown(ms: number): string {
 }
 
 function isOrderDeletable(status: OrderStatus): boolean {
-  return (
-    status === "Delivered" ||
-    status === "Cancelled" ||
-    status === "Returned"
-  );
+  return status === "Cancelled";
 }
 
 function normalizeReturnRequestType(raw?: string): ReturnRequestType {
@@ -252,7 +248,10 @@ function matchesOrderBucket(
       return (
         order.status === "Cancelled" ||
         (returnPolicyEnabled &&
-          (order.status === "Returned" || Boolean(returnRequest)))
+          (order.status === "Returned" ||
+            order.status === "Return Requested" ||
+            order.status === "Refunded" ||
+            Boolean(returnRequest)))
       );
     case "all":
     default:
@@ -400,7 +399,9 @@ function OrderHistoryCard({
   const isPending = order.status === "Pending (12h Window)";
   const isDelivered = order.status === "Delivered";
   const isCancelled = order.status === "Cancelled";
+  const isReturnRequested = order.status === "Return Requested";
   const isReturned = order.status === "Returned";
+  const isRefunded = order.status === "Refunded";
   const createdMs = new Date(order.created_at).getTime();
   const explicitPendingUntilMs = order.pending_until
     ? new Date(order.pending_until).getTime()
@@ -477,8 +478,12 @@ function OrderHistoryCard({
     ? "bg-amber-50 text-amber-800 border-amber-200"
     : isCancelled
     ? "bg-rose-50 text-rose-700 border-rose-200"
+    : isReturnRequested
+    ? "bg-amber-50 text-amber-800 border-amber-200"
     : isReturned
     ? "bg-zinc-100 text-zinc-700 border-zinc-300"
+    : isRefunded
+    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
     : "bg-emerald-50 text-emerald-700 border-emerald-200";
 
   const findExistingReview = (
@@ -823,6 +828,24 @@ function OrderHistoryCard({
                   {language === "bn"
                     ? "এই অর্ডারটি ১২ ঘণ্টার পেন্ডিং উইন্ডোর মধ্যে বাতিল করা হয়েছে।"
                     : "This order was cancelled during the 12-hour pending window."}
+                </span>
+              </div>
+            ) : isReturnRequested ? (
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
+                <RotateCcw className="w-4 h-4 shrink-0 text-amber-700" />
+                <span>
+                  {language === "bn"
+                    ? "আপনার রিটার্ন / রিফান্ড অনুরোধ পর্যালোচনাধীন রয়েছে।"
+                    : "Your return / refund request is under review."}
+                </span>
+              </div>
+            ) : isRefunded ? (
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                <RotateCcw className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>
+                  {language === "bn"
+                    ? "এই অর্ডারের রিফান্ড সম্পন্ন হয়েছে।"
+                    : "This order has been refunded."}
                 </span>
               </div>
             ) : isReturned ? (

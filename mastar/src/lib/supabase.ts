@@ -692,10 +692,9 @@ export function normalizeSupabaseStore(
     pickString(row.slug, row.store_slug, settingsObj?.slug) ||
     (subdomain ? subdomain.split(".")[0] : "");
 
-  // Store Name: format prefix of `store.subdomain` (before `.`) in Title Case
+  // Prefer explicit store name saved in DB; only fall back to subdomain title case if blank
   const subdomainTitleName = formatSubdomainTitleCase(subdomain);
   const name =
-    subdomainTitleName ||
     pickString(
       row.name,
       row.store_name,
@@ -705,7 +704,7 @@ export function normalizeSupabaseStore(
       settingsObj?.name,
       settingsObj?.store_name,
       settingsObj?.storeName
-    );
+    ) || subdomainTitleName;
 
   const logoUrl =
     pickString(
@@ -1349,6 +1348,7 @@ export function normalizeSupabaseStore(
     terms:
       pickString(
         row.custom_terms_policy,
+        rawPolicies?.terms_conditions,
         rawPolicies?.terms,
         rawPolicies?.terms_and_conditions,
         rawPolicies?.termsConditions
@@ -1395,9 +1395,14 @@ export function normalizeSupabaseStore(
       rawLiveChatVal.trim().toLowerCase() !== "false" &&
       rawLiveChatVal.trim().toLowerCase() !== "0");
 
+  const marketingObj = parseJsonIfString<Record<string, unknown>>(
+    rawPaymentConfig?.marketing,
+    {}
+  );
   const supportLinks: SupportLinks = {
     customerCare:
       pickString(
+        rawSupportLinks?.support_phone,
         rawSupportLinks?.customer_care,
         rawSupportLinks?.customerCare,
         rawSupportLinks?.phone,
@@ -1417,7 +1422,22 @@ export function normalizeSupabaseStore(
         rawSupportLinks?.facebook_page,
         rawSupportLinks?.facebookPage,
         rawSupportLinks?.fb,
+        marketingObj?.facebook_url,
         row.facebook_url
+      ) || undefined,
+    instagram:
+      pickString(
+        rawSupportLinks?.instagram,
+        rawSupportLinks?.instagram_url,
+        marketingObj?.instagram_url,
+        row.instagram_url
+      ) || undefined,
+    youtube:
+      pickString(
+        rawSupportLinks?.youtube,
+        rawSupportLinks?.youtube_url,
+        marketingObj?.youtube_url,
+        row.youtube_url
       ) || undefined,
     messenger:
       pickString(
@@ -1428,8 +1448,8 @@ export function normalizeSupabaseStore(
       ) || undefined,
     email:
       pickString(
-        rawSupportLinks?.email,
         rawSupportLinks?.support_email,
+        rawSupportLinks?.email,
         rawSupportLinks?.email_support,
         supportEmail
       ) || undefined,
@@ -1454,7 +1474,13 @@ export function normalizeSupabaseStore(
 
   const normalizeSectionKey = (raw: unknown): HomepageSectionKey | null => {
     if (typeof raw !== "string") return null;
-    const val = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.toLowerCase().startsWith("custom:")) {
+      const idPart = trimmed.slice("custom:".length).trim();
+      return idPart ? (`custom:${idPart}` as HomepageSectionKey) : null;
+    }
+    const val = trimmed.toLowerCase().replace(/[\s-]+/g, "_");
     if (["hero", "banner", "banners", "hero_banner", "slider"].includes(val)) {
       return "hero";
     }
@@ -1918,10 +1944,26 @@ function normalizeReviews(row: Record<string, unknown>): ProductReview[] {
 
 function normalizeSpecs(row: Record<string, unknown>): ProductSpecs {
   const parsed = parseJsonIfString<unknown>(row.specs, {});
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+  const specs: ProductSpecs = {};
+  if (Array.isArray(parsed)) {
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== "object") continue;
+      const obj = entry as Record<string, unknown>;
+      const k = pickString(obj.key, obj.label, obj.name, obj.title);
+      const rawVal = obj.value ?? obj.val;
+      if (!k || rawVal === null || rawVal === undefined) continue;
+      if (Array.isArray(rawVal)) {
+        specs[k] = rawVal.map(String);
+      } else {
+        const s = String(rawVal).trim();
+        if (s) specs[k] = s;
+      }
+    }
+    return specs;
+  }
+  if (!parsed || typeof parsed !== "object") {
     return {};
   }
-  const specs: ProductSpecs = {};
   for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
     if (typeof v === "string") {
       specs[k] = v;
@@ -2562,7 +2604,9 @@ function mapDbStatusToUi(raw: unknown): OrderStatus {
   if (val === "shipped") return "Shipped";
   if (val === "delivered") return "Delivered";
   if (val === "cancelled" || val === "canceled") return "Cancelled";
+  if (val === "return_requested" || val === "return requested") return "Return Requested";
   if (val === "returned") return "Returned";
+  if (val === "refunded" || val === "refund_completed") return "Refunded";
   return "Pending (12h Window)";
 }
 
@@ -2574,19 +2618,25 @@ function mapUiStatusToDb(status: OrderStatus | string): string {
   if (val === "shipped") return "shipped";
   if (val === "delivered") return "delivered";
   if (val === "cancelled" || val === "canceled") return "cancelled";
+  if (val === "return requested" || val === "return_requested") return "return_requested";
   if (val === "returned") return "returned";
+  if (val === "refunded") return "refunded";
   return val;
 }
 
 export interface SupabaseOrderInsertPayload {
   store_id: string;
   order_code: string;
+  order_number?: string;
   items: {
     product_id?: string;
     title: string;
+    name?: string;
     price: number;
     quantity: number;
     image: string;
+    variant_id?: string | null;
+    variant_label?: string | null;
     variants: string | null;
     specs?: ProductSpecs;
     unit_price?: number;
@@ -2596,15 +2646,26 @@ export interface SupabaseOrderInsertPayload {
   }[];
   subtotal: number;
   delivery_charge: number;
-  advance_discount: number;
+  discount_amount: number;
   promo_code?: string;
   promo_discount?: number;
   grand_total: number;
   payment_method: string;
+  payment_provider?: string;
+  trx_id?: string;
   sender_phone: string;
+  sender_bank?: string;
+  sender_account_last4?: string;
+  division?: string;
+  district?: string;
+  upazila?: string;
   delivery_division?: string;
   delivery_district?: string;
   delivery_upazila?: string;
+  delivery_zone_label?: string;
+  address_detail?: string;
+  landing_page_id?: string;
+  landing_package_id?: string;
   landing_package_name?: string;
   landing_package_qty?: number;
   landing_package_price?: number;
@@ -2656,17 +2717,32 @@ export function buildSupabaseOrderInsertPayload(
     "";
   const upazila =
     order.delivery_upazila || order.delivery_address?.upazila || "";
+  const totalDiscount =
+    Math.max(0, Number(order.advance_discount) || 0) + cleanPromoDiscount;
+  const trxId = order.advance_trx_id || order.delivery_address?.trx_id || undefined;
+  const paymentProvider =
+    order.payment_provider || order.delivery_address?.payment_provider || undefined;
+  const senderBank =
+    order.sender_bank || order.delivery_address?.sender_bank || undefined;
+  const senderAccountLast4 =
+    order.sender_account_last4 ||
+    order.delivery_address?.sender_account_last4 ||
+    undefined;
 
   return {
     store_id: order.store_id.trim(),
     order_code: orderCode,
+    order_number: orderCode,
     items: order.items.map((item) => ({
       product_id: item.product_id || undefined,
       title: item.name,
+      name: item.name,
       price: Number(item.final_agreed_price ?? item.unit_price) || 0,
       unit_price: Number(item.unit_price ?? item.final_agreed_price) || 0,
       quantity: Math.max(1, Number(item.quantity) || 1),
       image: item.image || "",
+      ...(item.variant_id ? { variant_id: item.variant_id } : {}),
+      ...(item.variant_label ? { variant_label: item.variant_label } : {}),
       variants: item.variant_label ? item.variant_label : null,
       specs: item.specs,
       ...(item.buying_cost !== undefined
@@ -2679,7 +2755,7 @@ export function buildSupabaseOrderInsertPayload(
     })),
     subtotal: Number(order.subtotal) || 0,
     delivery_charge: Number(order.delivery_charge) || 0,
-    advance_discount: Number(order.advance_discount) || 0,
+    discount_amount: totalDiscount,
     ...(cleanPromoCode
       ? {
           promo_code: cleanPromoCode,
@@ -2688,10 +2764,22 @@ export function buildSupabaseOrderInsertPayload(
       : {}),
     grand_total: Number(order.grand_total) || 0,
     payment_method: dbPaymentMethod,
+    ...(paymentProvider ? { payment_provider: paymentProvider } : {}),
+    ...(trxId ? { trx_id: trxId } : {}),
     sender_phone: customerPhone || deliveryPhone,
-    ...(division ? { delivery_division: division } : {}),
-    ...(district ? { delivery_district: district } : {}),
-    ...(upazila ? { delivery_upazila: upazila } : {}),
+    ...(senderBank ? { sender_bank: senderBank } : {}),
+    ...(senderAccountLast4 ? { sender_account_last4: senderAccountLast4 } : {}),
+    ...(division ? { division, delivery_division: division } : {}),
+    ...(district ? { district, delivery_district: district } : {}),
+    ...(upazila ? { upazila, delivery_upazila: upazila } : {}),
+    ...(order.delivery_address?.delivery_area
+      ? { delivery_zone_label: order.delivery_address.delivery_area }
+      : {}),
+    ...(fullAddress ? { address_detail: fullAddress } : {}),
+    ...(order.landing_page_id ? { landing_page_id: order.landing_page_id } : {}),
+    ...(order.landing_package_id
+      ? { landing_package_id: order.landing_package_id }
+      : {}),
     ...(order.landing_package_name
       ? { landing_package_name: order.landing_package_name }
       : {}),
@@ -2724,15 +2812,11 @@ export function buildSupabaseOrderInsertPayload(
             ),
           }
         : {}),
-      ...(order.advance_trx_id ? { trx_id: order.advance_trx_id } : {}),
+      ...(trxId ? { trx_id: trxId } : {}),
       ...(order.customer_id ? { customer_id: order.customer_id } : {}),
-      ...(order.payment_provider
-        ? { payment_provider: order.payment_provider }
-        : {}),
-      ...(order.sender_bank ? { sender_bank: order.sender_bank } : {}),
-      ...(order.sender_account_last4
-        ? { sender_account_last4: order.sender_account_last4 }
-        : {}),
+      ...(paymentProvider ? { payment_provider: paymentProvider } : {}),
+      ...(senderBank ? { sender_bank: senderBank } : {}),
+      ...(senderAccountLast4 ? { sender_account_last4: senderAccountLast4 } : {}),
     },
     status: statusOverride || "pending",
   };
@@ -2799,11 +2883,57 @@ export function normalizeSupabaseOrder(row: Record<string, unknown>): Order {
   const senderPhone = pickString(row.sender_phone, row.advance_sender_phone);
   const addressPhone = pickString(rawAddress.phone, row.customer_mobile);
   const customerPhone = addressPhone || senderPhone;
-  const district = pickString(rawAddress.district, rawAddress.city);
+  const district = pickString(
+    rawAddress.district,
+    rawAddress.city,
+    row.delivery_district,
+    row.district
+  );
+  const division = pickString(
+    rawAddress.division,
+    row.delivery_division,
+    row.division
+  );
+  const upazila = pickString(
+    rawAddress.upazila,
+    row.delivery_upazila,
+    row.upazila
+  );
   const exactAddress = pickString(
     rawAddress.exactAddress,
     rawAddress.address,
-    rawAddress.street
+    rawAddress.street,
+    row.address_detail
+  );
+  const promoDiscount = pickNumber(0, row.promo_discount);
+  const totalDiscount = pickNumber(0, row.discount_amount, row.advance_discount);
+  const advanceDiscount = Math.max(
+    0,
+    row.advance_discount !== undefined && row.advance_discount !== null
+      ? pickNumber(0, row.advance_discount)
+      : totalDiscount - promoDiscount
+  );
+  const deliveryArea = pickString(
+    rawAddress.delivery_area,
+    row.delivery_zone_label
+  );
+  const deliveryZoneCharge = pickOptionalNumber(
+    rawAddress.delivery_zone_charge,
+    row.delivery_charge
+  );
+  const trxId = pickString(
+    row.trx_id,
+    row.advance_trx_id,
+    rawAddress.trx_id
+  );
+  const paymentProvider = pickString(
+    row.payment_provider,
+    rawAddress.payment_provider
+  );
+  const senderBank = pickString(row.sender_bank, rawAddress.sender_bank);
+  const senderAccountLast4 = pickString(
+    row.sender_account_last4,
+    rawAddress.sender_account_last4
   );
 
   return {
@@ -2819,29 +2949,51 @@ export function normalizeSupabaseOrder(row: Record<string, unknown>): Order {
     customer_mobile: customerPhone,
     customer_email: pickString(row.customer_email, rawAddress.email),
     sender_phone: senderPhone || undefined,
+    delivery_division: division || undefined,
+    delivery_district: district || undefined,
+    delivery_upazila: upazila || undefined,
     delivery_address: {
       name: pickString(rawAddress.name, row.customer_name) || undefined,
       phone: customerPhone || undefined,
-      division: pickString(rawAddress.division),
+      division,
       district,
       city: pickString(rawAddress.city, district) || undefined,
-      upazila: pickString(rawAddress.upazila),
+      upazila,
       address: exactAddress || undefined,
       exactAddress,
-      trx_id: pickString(rawAddress.trx_id) || undefined,
+      ...(deliveryArea ? { delivery_area: deliveryArea } : {}),
+      ...(deliveryZoneCharge !== null
+        ? { delivery_zone_charge: deliveryZoneCharge }
+        : {}),
+      trx_id: trxId || undefined,
       customer_id: pickString(rawAddress.customer_id) || undefined,
+      ...(paymentProvider ? { payment_provider: paymentProvider } : {}),
+      ...(senderBank ? { sender_bank: senderBank } : {}),
+      ...(senderAccountLast4
+        ? { sender_account_last4: senderAccountLast4 }
+        : {}),
     },
     items,
     subtotal: pickNumber(0, row.subtotal),
     delivery_charge: pickNumber(0, row.delivery_charge),
-    advance_discount: pickNumber(0, row.advance_discount),
+    advance_discount: advanceDiscount,
     promo_code: pickString(row.promo_code) || undefined,
-    promo_discount: pickNumber(0, row.promo_discount) || undefined,
-    grand_total: pickNumber(0, row.grand_total),
+    promo_discount: promoDiscount || undefined,
+    grand_total: pickNumber(0, row.grand_total, row.total_amount),
     payment_method: mapDbPaymentMethodToUi(row.payment_method),
+    payment_provider: paymentProvider || undefined,
+    sender_bank: senderBank || undefined,
+    sender_account_last4: senderAccountLast4 || undefined,
     advance_sender_phone: senderPhone || undefined,
-    advance_trx_id:
-      pickString(row.advance_trx_id, rawAddress.trx_id) || undefined,
+    advance_trx_id: trxId || undefined,
+    landing_page_id: pickString(row.landing_page_id) || undefined,
+    landing_package_name:
+      pickString(row.landing_package_name, row.package_name) || undefined,
+    landing_package_qty:
+      pickOptionalNumber(row.landing_package_qty, row.package_qty) ?? undefined,
+    landing_package_price:
+      pickOptionalNumber(row.landing_package_price) ?? undefined,
+    package_discount: pickOptionalNumber(row.package_discount) ?? undefined,
     status: mapDbStatusToUi(row.status),
     created_at: createdAt,
     pending_until: pendingUntil,
@@ -4711,21 +4863,28 @@ function normalizeLandingPageFaqs(raw: unknown): LandingPageFaq[] {
   return list;
 }
 
-function normalizeLandingPagePackages(raw: unknown): LandingPagePackage[] {
+function normalizeLandingPagePackages(
+  raw: unknown,
+  fallbackTitle = ""
+): LandingPagePackage[] {
   const parsed = parseJsonIfString<unknown>(raw, []);
   if (!Array.isArray(parsed)) return [];
   const list: LandingPagePackage[] = [];
+  const hadExplicitTitle: boolean[] = [];
   parsed.forEach((entry, idx) => {
     if (!entry || typeof entry !== "object") return;
     const obj = entry as Record<string, unknown>;
     const title = pickString(obj.title, obj.name, obj.label, obj.package_name);
     const price = pickOptionalNumber(
       obj.price,
+      obj.total_price,
       obj.selling_price,
       obj.offer_price,
       obj.amount
     );
-    if (title && price !== null) {
+    if (price !== null && (title || price > 0)) {
+      hadExplicitTitle.push(Boolean(title));
+      const resolvedTitle = title || `Package ${idx + 1}`;
       const compareAt = pickOptionalNumber(
         obj.compare_at_price,
         obj.compareAtPrice,
@@ -4771,7 +4930,7 @@ function normalizeLandingPagePackages(raw: unknown): LandingPagePackage[] {
 
       list.push({
         id: pickString(obj.id) || `pkg-${idx + 1}`,
-        title,
+        title: resolvedTitle,
         subtitle: pickString(obj.subtitle, obj.description, obj.note) || undefined,
         price,
         compareAtPrice:
@@ -4785,6 +4944,9 @@ function normalizeLandingPagePackages(raw: unknown): LandingPagePackage[] {
       });
     }
   });
+  if (list.length === 1 && !hadExplicitTitle[0] && fallbackTitle) {
+    list[0].title = fallbackTitle;
+  }
   return list;
 }
 
@@ -4848,7 +5010,10 @@ export function normalizeSupabaseLandingPage(
       pickOptionalNumber(row.countdown_minutes, row.timer_minutes) ?? undefined,
     benefits: normalizeLandingPageBenefits(row.benefits),
     faqs: normalizeLandingPageFaqs(row.faqs),
-    packages: normalizeLandingPagePackages(row.packages),
+    packages: normalizeLandingPagePackages(
+      row.packages,
+      pickString(row.headline, row.title, row.hero_title)
+    ),
     fb_pixel_id:
       pickString(row.fb_pixel_id, row.facebook_pixel_id, row.pixel_id) ||
       undefined,
@@ -5174,8 +5339,12 @@ export type PromoValidationResult =
 
 export function calculatePromoDiscount(
   promo: PromoCodeRecord,
-  subtotal: number
+  subtotal: number,
+  deliveryCharge = 0
 ): number {
+  if (promo.discount_type === "free_delivery" || promo.free_delivery) {
+    return Math.max(0, Math.round(Number(deliveryCharge) || 0));
+  }
   const safeSubtotal = Math.max(0, Number(subtotal) || 0);
   if (safeSubtotal <= 0 || promo.discount_value <= 0) return 0;
 
@@ -5197,7 +5366,8 @@ export function calculatePromoDiscount(
 export async function validatePromoCodeInSupabase(
   storeId: string,
   rawCode: string,
-  subtotal: number
+  subtotal: number,
+  deliveryCharge = 0
 ): Promise<PromoValidationResult> {
   const cleanStoreId = storeId.trim();
   const cleanCode = rawCode.trim().toUpperCase();
@@ -5215,7 +5385,7 @@ export async function validatePromoCodeInSupabase(
         store_id: cleanStoreId,
         code: cleanCode,
         subtotal: Math.max(0, Number(subtotal) || 0),
-        deliveryCharge: 0,
+        deliveryCharge: Math.max(0, Number(deliveryCharge) || 0),
       }),
     });
     const payload = (await res.json().catch(() => ({}))) as {
@@ -5229,6 +5399,7 @@ export async function validatePromoCodeInSupabase(
         discount_value?: number;
         max_discount?: number | null;
         min_order_amount?: number | null;
+        free_delivery?: boolean;
       };
     };
 
@@ -5250,10 +5421,15 @@ export async function validatePromoCodeInSupabase(
     }
 
     const rawType = String(payload.promo.discount_type || "fixed").toLowerCase();
-    const discountType: "percent" | "fixed" =
-      rawType === "percent" || rawType === "percentage" || rawType === "%"
-        ? "percent"
-        : "fixed";
+    const isFreeDelivery =
+      Boolean(payload.promo.free_delivery) ||
+      rawType === "free_delivery" ||
+      rawType === "free_shipping";
+    const discountType: PromoCodeRecord["discount_type"] = isFreeDelivery
+      ? "free_delivery"
+      : rawType === "percent" || rawType === "percentage" || rawType === "%"
+      ? "percent"
+      : "fixed";
     const promo: PromoCodeRecord = {
       id: payload.promo.id || cleanCode,
       store_id: cleanStoreId,
@@ -5266,11 +5442,13 @@ export async function validatePromoCodeInSupabase(
       usage_limit: null,
       used_count: 0,
       is_active: true,
+      free_delivery: isFreeDelivery || undefined,
     };
 
     const discount = Math.max(
       0,
-      Number(payload.discount) || calculatePromoDiscount(promo, subtotal)
+      Number(payload.discount) ||
+        calculatePromoDiscount(promo, subtotal, deliveryCharge)
     );
     return { ok: true, promo, discount };
   } catch (err) {

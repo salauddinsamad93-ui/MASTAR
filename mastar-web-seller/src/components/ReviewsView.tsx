@@ -310,6 +310,35 @@ export function ReviewsView({
                   )}
                 </div>
 
+                {Array.isArray(review.media_urls) && review.media_urls.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {review.media_urls.map((mediaUrl, mediaIdx) => {
+                      const isVideo = /\.(mp4|webm|mov|ogg)(\?|$)/i.test(mediaUrl);
+                      return (
+                        <a
+                          key={`${review.id}-media-${mediaIdx}`}
+                          href={mediaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity dark:border-slate-700 dark:bg-slate-800"
+                        >
+                          {isVideo ? (
+                            <span className="text-[10px] font-bold text-slate-600 px-1 text-center dark:text-slate-300">
+                              {lang === 'bn' ? 'ভিডিও' : 'VIDEO'}
+                            </span>
+                          ) : (
+                            <ResilientProductImage
+                              src={mediaUrl}
+                              alt={`Review media ${mediaIdx + 1}`}
+                              iconClassName="w-4 h-4 text-slate-400"
+                            />
+                          )}
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* Existing Seller Reply or Reply Editor */}
                 {isEditing ? (
                   <div className="pt-3 border-t border-slate-100 space-y-2.5 dark:border-slate-800">

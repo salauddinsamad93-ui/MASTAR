@@ -69,11 +69,20 @@ function setNoCacheHeaders(res: express.Response): void {
 let cachedSupabaseClient: SupabaseClient | null = null;
 let cachedSupabaseKeySig = "";
 
+let warnedMissingServiceKey = false;
+
 function getServerSupabase(): SupabaseClient | null {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!isConfiguredEnv(serviceKey) && !warnedMissingServiceKey) {
+    warnedMissingServiceKey = true;
+    console.warn(
+      "[MASTAR server] SUPABASE_SERVICE_ROLE_KEY is not configured; falling back to anon key. Do NOT apply 0003_rls_hardening.sql until SUPABASE_SERVICE_ROLE_KEY is set."
+    );
+  }
   // Prefer privileged service role key on server when configured; fall back to anon key.
   const key = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    serviceKey ||
     process.env.SUPABASE_KEY ||
     process.env.SUPABASE_ANON_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||
@@ -264,6 +273,453 @@ function stripMerchantPricing(row: Record<string, unknown>): Record<string, unkn
   delete sanitized.purchase_price;
   delete sanitized.min_price;
   return sanitized;
+}
+
+function stripOrderForPublic(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return null;
+  const out: Record<string, unknown> = { ...row };
+  if (Array.isArray(out.items)) {
+    out.items = (out.items as unknown[]).map((it) => {
+      if (!it || typeof it !== "object" || Array.isArray(it)) return it;
+      return stripMerchantPricing(it as Record<string, unknown>);
+    });
+  }
+  return out;
+}
+
+function stripLandingPageForPublic(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return null;
+  const out: Record<string, unknown> = { ...row };
+  if (Array.isArray(out.packages)) {
+    out.packages = (out.packages as unknown[]).map((pk) => {
+      if (!pk || typeof pk !== "object" || Array.isArray(pk)) return pk;
+      return stripMerchantPricing(pk as Record<string, unknown>);
+    });
+  }
+  return out;
+}
+
+function getServerProductTitle(p: Record<string, unknown>): string {
+  for (const cand of [p.title, p.name, p.product_name]) {
+    if (typeof cand === "string" && cand.trim()) return cand.trim();
+  }
+  return "Product";
+}
+
+function parseJsonObjectSafe(raw: unknown): Record<string, unknown> | null {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function parseJsonArraySafe(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function isPhoneBlockedByStore(storeRec: Record<string, unknown>, phone: string): boolean {
+  const cleanPhone = normalizeBDPhoneServer(phone);
+  if (!cleanPhone || cleanPhone.length < 10) return false;
+  const paymentCfg = parseJsonObjectSafe(storeRec.payment_config) || {};
+  const blockedRaw = paymentCfg.blocked_phones;
+  const list = parseJsonArraySafe(blockedRaw);
+  return list.some((entry) => {
+    if (typeof entry === "string" || typeof entry === "number") {
+      return phonesMatchServer(entry, cleanPhone);
+    }
+    if (entry && typeof entry === "object") {
+      const rec = entry as Record<string, unknown>;
+      return phonesMatchServer(rec.phone ?? rec.mobile ?? rec.number, cleanPhone);
+    }
+    return false;
+  });
+}
+
+function computeStoreAdvanceDiscountServer(
+  storeRec: Record<string, unknown>,
+  subtotal: number,
+  isAdvance: boolean
+): number {
+  if (!isAdvance || subtotal <= 0) return 0;
+  const paymentCfg = parseJsonObjectSafe(storeRec.payment_config) || {};
+  const rawEnabled =
+    storeRec.advance_payment_enabled ??
+    paymentCfg.advance_payment_enabled ??
+    paymentCfg.advance_enabled;
+  const enabled =
+    rawEnabled === true ||
+    (typeof rawEnabled === "string" &&
+      ["true", "1", "yes"].includes(rawEnabled.trim().toLowerCase()));
+  if (!enabled) return 0;
+
+  const rawAmount = Number(
+    storeRec.advance_discount_amount ??
+      paymentCfg.advance_discount_amount ??
+      storeRec.advance_payment_discount ??
+      0
+  );
+  if (!Number.isFinite(rawAmount) || rawAmount <= 0) return 0;
+
+  const rawType = String(
+    storeRec.advance_discount_type ??
+      paymentCfg.advance_discount_type ??
+      "fixed"
+  )
+    .trim()
+    .toLowerCase();
+  if (rawType === "percentage" || rawType === "percent" || rawType === "%") {
+    return Math.min(subtotal, Math.round((subtotal * Math.min(100, rawAmount)) / 100));
+  }
+  return Math.min(subtotal, Math.round(rawAmount));
+}
+
+interface VariantResolution {
+  matched: boolean;
+  price: number;
+  stock: number | null;
+  pathIds: string[];
+  label: string;
+}
+
+function resolveVariantFromTree(
+  rawTree: unknown,
+  variantIdRaw: unknown,
+  variantLabelRaw: unknown,
+  basePrice: number,
+  baseStock: number | null
+): VariantResolution {
+  const tree = parseJsonObjectSafe(rawTree);
+  if (!tree || !Array.isArray(tree.options) || tree.options.length === 0) {
+    return {
+      matched: false,
+      price: basePrice,
+      stock: baseStock,
+      pathIds: [],
+      label: typeof variantLabelRaw === "string" ? variantLabelRaw.trim() : "",
+    };
+  }
+
+  const idSegments =
+    typeof variantIdRaw === "string" && variantIdRaw.trim()
+      ? variantIdRaw
+          .trim()
+          .split("__")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+  const labelStr = typeof variantLabelRaw === "string" ? variantLabelRaw.trim() : "";
+  const labelSegments = labelStr
+    ? labelStr
+        .split(/\s*[•|/]\s*/)
+        .map((part) => {
+          const idx = part.indexOf(":");
+          return (idx >= 0 ? part.slice(idx + 1) : part).trim().toLowerCase();
+        })
+        .filter(Boolean)
+    : [];
+
+  let currentGroup: Record<string, unknown> | null = tree;
+  let resolvedPrice = basePrice;
+  let resolvedStock = baseStock;
+  const pathIds: string[] = [];
+  const labelParts: string[] = [];
+  let depth = 0;
+
+  while (currentGroup && Array.isArray(currentGroup.options) && currentGroup.options.length > 0) {
+    const opts = currentGroup.options as Record<string, unknown>[];
+    let picked: Record<string, unknown> | undefined;
+
+    if (idSegments[depth]) {
+      picked = opts.find((o) => String(o.id ?? "").trim() === idSegments[depth]);
+    }
+    if (!picked && labelSegments[depth]) {
+      picked = opts.find(
+        (o) => String(o.label ?? o.name ?? "").trim().toLowerCase() === labelSegments[depth]
+      );
+    }
+    if (!picked) {
+      break;
+    }
+
+    const optId = String(picked.id ?? "").trim();
+    if (optId) pathIds.push(optId);
+    const groupName = String(currentGroup.group_name ?? "Option").trim();
+    const optLabel = String(picked.label ?? picked.name ?? "").trim();
+    if (optLabel) labelParts.push(`${groupName}: ${optLabel}`);
+
+    if (picked.price !== undefined && picked.price !== null && picked.price !== "") {
+      const p = Number(picked.price);
+      if (Number.isFinite(p) && p > 0) resolvedPrice = p;
+    }
+    if (picked.stock !== undefined && picked.stock !== null && picked.stock !== "") {
+      const s = Number(picked.stock);
+      if (Number.isFinite(s)) resolvedStock = s;
+    }
+
+    currentGroup = parseJsonObjectSafe(picked.sub_variants);
+    depth += 1;
+  }
+
+  if (pathIds.length === 0) {
+    return {
+      matched: false,
+      price: basePrice,
+      stock: baseStock,
+      pathIds: [],
+      label: labelStr,
+    };
+  }
+
+  return {
+    matched: true,
+    price: resolvedPrice,
+    stock: resolvedStock,
+    pathIds,
+    label: labelStr || labelParts.join(" • "),
+  };
+}
+
+function mutateVariantTreeStock(
+  rawTree: unknown,
+  pathIds: string[],
+  delta: number
+): Record<string, unknown> | null {
+  const tree = parseJsonObjectSafe(rawTree);
+  if (!tree || pathIds.length === 0) return null;
+  const clone = JSON.parse(JSON.stringify(tree)) as Record<string, unknown>;
+  let currentGroup: Record<string, unknown> | null = clone;
+  let lastStockNode: Record<string, unknown> | null = null;
+
+  for (const targetId of pathIds) {
+    if (!currentGroup || !Array.isArray(currentGroup.options)) break;
+    const opts = currentGroup.options as Record<string, unknown>[];
+    const match = opts.find((o) => String(o.id ?? "").trim() === targetId);
+    if (!match) break;
+    if (match.stock !== undefined && match.stock !== null && match.stock !== "") {
+      const n = Number(match.stock);
+      if (Number.isFinite(n)) lastStockNode = match;
+    }
+    const parsedSub = parseJsonObjectSafe(match.sub_variants);
+    if (parsedSub) {
+      match.sub_variants = parsedSub;
+      currentGroup = parsedSub;
+    } else {
+      currentGroup = null;
+    }
+  }
+
+  if (!lastStockNode) return null;
+  const current = Number(lastStockNode.stock);
+  lastStockNode.stock = Math.max(0, Math.round((Number.isFinite(current) ? current : 0) + delta));
+  return clone;
+}
+
+function getAllowedDeliveryCharges(
+  storeRec: Record<string, unknown>,
+  matchedPkg: Record<string, unknown> | null,
+  allProductsFreeDelivery: boolean
+): Set<number> {
+  const allowed = new Set<number>();
+  if (allProductsFreeDelivery) {
+    allowed.add(0);
+  }
+  const addFee = (val: unknown) => {
+    if (val === null || val === undefined || val === "") return;
+    const n = Number(val);
+    if (Number.isFinite(n) && n >= 0) allowed.add(Math.round(n));
+  };
+
+  if (matchedPkg) {
+    const pkgFree =
+      matchedPkg.free_delivery === true ||
+      String(matchedPkg.free_delivery ?? "").toLowerCase() === "true";
+    if (pkgFree) {
+      allowed.add(0);
+    }
+    addFee(matchedPkg.inside_dhaka_fee ?? matchedPkg.insideDhakaFee ?? matchedPkg.delivery_inside_dhaka);
+    addFee(matchedPkg.outside_dhaka_fee ?? matchedPkg.outsideDhakaFee ?? matchedPkg.delivery_outside_dhaka);
+    for (const z of parseJsonArraySafe(matchedPkg.custom_zones ?? matchedPkg.customZones)) {
+      const zo = parseJsonObjectSafe(z);
+      if (zo) addFee(zo.fee ?? zo.charge ?? zo.price ?? zo.amount);
+    }
+  }
+
+  addFee(storeRec.delivery_inside_dhaka ?? 60);
+  addFee(storeRec.delivery_outside_dhaka ?? 120);
+  for (const area of parseJsonArraySafe(storeRec.custom_delivery_areas)) {
+    const ao = parseJsonObjectSafe(area);
+    if (ao) addFee(ao.charge ?? ao.fee ?? ao.delivery_charge ?? ao.delivery_fee ?? ao.price);
+  }
+
+  return allowed;
+}
+
+async function applyProductStockDeltas(
+  supabase: SupabaseClient,
+  storeId: string,
+  items: unknown[],
+  direction: "decrement" | "restore"
+): Promise<void> {
+  const sign = direction === "decrement" ? -1 : 1;
+  for (const rawItem of items) {
+    const item = parseJsonObjectSafe(rawItem);
+    if (!item) continue;
+    const prodId = String(item.product_id ?? item.id ?? "").trim();
+    const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
+    if (!prodId) continue;
+    try {
+      const { data: prodRow } = await supabase
+        .from("products")
+        .select("id, stock, sold_count, variants_tree")
+        .eq("store_id", storeId)
+        .eq("id", prodId)
+        .maybeSingle();
+      if (!prodRow || typeof prodRow !== "object") continue;
+      const prod = prodRow as Record<string, unknown>;
+      const patch: Record<string, unknown> = {};
+      const currentStock = getServerProductStock(prod);
+      if (currentStock !== null) {
+        patch.stock = Math.max(0, Math.round(currentStock + sign * qty));
+      }
+      const currentSold = Number(prod.sold_count ?? 0);
+      if (Number.isFinite(currentSold)) {
+        patch.sold_count = Math.max(0, Math.round(currentSold - sign * qty));
+      }
+      const rawVPath = Array.isArray(item.variant_path)
+        ? (item.variant_path as unknown[]).filter(
+            (s): s is string => typeof s === "string" && s.trim().length > 0
+          )
+        : [];
+      const vPath =
+        rawVPath.length > 0
+          ? rawVPath
+          : typeof item.variant_id === "string" && item.variant_id.trim()
+          ? item.variant_id
+              .trim()
+              .split("__")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+      if (vPath.length > 0 && prod.variants_tree) {
+        const nextTree = mutateVariantTreeStock(prod.variants_tree, vPath, sign * qty);
+        if (nextTree) patch.variants_tree = nextTree;
+      }
+      if (Object.keys(patch).length > 0) {
+        await supabase
+          .from("products")
+          .update(patch)
+          .eq("store_id", storeId)
+          .eq("id", prodId);
+      }
+    } catch {
+      // non-blocking best-effort inventory adjustment
+    }
+  }
+}
+
+async function insertSellerNotificationServer(
+  supabase: SupabaseClient,
+  input: { store_id: string; title: string; message: string; type?: string }
+): Promise<void> {
+  try {
+    await supabase.from("notifications").insert([
+      {
+        store_id: input.store_id,
+        title: input.title,
+        message: input.message,
+        type: input.type || "new_orders",
+        is_read: false,
+      },
+    ]);
+  } catch {
+    // non-blocking
+  }
+}
+
+async function insertCustomerNotificationServer(
+  supabase: SupabaseClient,
+  input: {
+    store_id: string;
+    customer_phone?: string | null;
+    customer_name?: string | null;
+    order_id?: string | null;
+    title: string;
+    message: string;
+    type?: string;
+    source?: string;
+  }
+): Promise<void> {
+  try {
+    await supabase.from("store_notifications").insert([
+      {
+        store_id: input.store_id,
+        customer_phone: input.customer_phone || null,
+        customer_name: input.customer_name || null,
+        order_id: input.order_id || null,
+        title: input.title,
+        message: input.message,
+        type: input.type || "order",
+        source: input.source || "system",
+        is_broadcast: false,
+        is_read: false,
+      },
+    ]);
+  } catch {
+    // non-blocking
+  }
+}
+
+async function verifySellerBearerForStore(
+  supabase: SupabaseClient,
+  req: express.Request,
+  storeId: string
+): Promise<boolean> {
+  const authHeader =
+    typeof req.headers.authorization === "string" ? req.headers.authorization.trim() : "";
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
+  const accessToken = match ? match[1].trim() : "";
+  if (!accessToken || !storeId) return false;
+  try {
+    const { data: userData, error: authErr } = await supabase.auth.getUser(accessToken);
+    const userId = userData?.user?.id;
+    if (authErr || !userId) return false;
+    const { data: storeRow } = await supabase
+      .from("stores")
+      .select("id, owner_id, user_id")
+      .eq("id", storeId)
+      .maybeSingle();
+    if (!storeRow) return false;
+    const rec = storeRow as Record<string, unknown>;
+    const ownerId =
+      typeof rec.owner_id === "string" && rec.owner_id.trim()
+        ? rec.owner_id.trim()
+        : typeof rec.user_id === "string" && rec.user_id.trim()
+        ? rec.user_id.trim()
+        : "";
+    return Boolean(ownerId && ownerId === userId);
+  } catch {
+    return false;
+  }
 }
 
 const SENSITIVE_GATEWAY_KEYS = [
@@ -787,11 +1243,13 @@ async function computePromoDiscountOnServer(
   promoRow: Record<string, unknown> | null;
   discount: number;
   freeDelivery: boolean;
+  minOrderAmount: number;
+  maxDiscount: number;
   error?: string;
 }> {
   const code = codeRaw.trim().toUpperCase();
   if (!code) {
-    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "Enter a promo code." };
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, minOrderAmount: 0, maxDiscount: 0, error: "Enter a promo code." };
   }
 
   const { data, error } = await supabase
@@ -800,47 +1258,63 @@ async function computePromoDiscountOnServer(
     .eq("store_id", storeId);
 
   if (error || !Array.isArray(data)) {
-    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "Unable to validate promo code." };
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, minOrderAmount: 0, maxDiscount: 0, error: "Unable to validate promo code." };
   }
 
   const row = (data as Record<string, unknown>[]).find(
     (r) => String(r.code ?? "").trim().toUpperCase() === code
   );
   if (!row) {
-    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "Promo code not found." };
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, minOrderAmount: 0, maxDiscount: 0, error: "Promo code not found." };
   }
   if (row.is_active === false || row.active === false) {
-    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "This promo code is inactive." };
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, minOrderAmount: 0, maxDiscount: 0, error: "This promo code is inactive." };
   }
 
   const expiresRaw = row.expires_at ?? row.expiry_date ?? row.valid_until;
   if (typeof expiresRaw === "string" && expiresRaw.trim()) {
     const expTs = Date.parse(expiresRaw);
     if (!Number.isNaN(expTs) && Date.now() > expTs) {
-      return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "This promo code has expired." };
+      return { valid: false, promoRow: null, discount: 0, freeDelivery: false, minOrderAmount: 0, maxDiscount: 0, error: "This promo code has expired." };
     }
   }
 
   const maxUses = Number(row.usage_limit ?? row.max_uses ?? 0);
-  const usedCount = Number(row.used_count ?? row.times_used ?? 0);
+  const usedCount = Math.max(
+    Number(row.used_count ?? 0) || 0,
+    Number(row.usage_count ?? 0) || 0,
+    Number(row.times_used ?? 0) || 0
+  );
   if (maxUses > 0 && usedCount >= maxUses) {
-    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "This promo code has reached its usage limit." };
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, minOrderAmount: 0, maxDiscount: 0, error: "This promo code has reached its usage limit." };
   }
 
-  const minSpend = Number(row.min_order_amount ?? row.min_spend ?? row.minimum_spend ?? 0);
+  const minSpend = Math.max(
+    0,
+    Number(row.min_order_amount ?? 0) || 0,
+    Number(row.min_order ?? 0) || 0,
+    Number(row.min_spend ?? 0) || 0,
+    Number(row.minimum_spend ?? 0) || 0
+  );
   if (minSpend > 0 && subtotal < minSpend) {
     return {
       valid: false,
       promoRow: null,
       discount: 0,
       freeDelivery: false,
+      minOrderAmount: minSpend,
+      maxDiscount: 0,
       error: `Minimum order of ৳${Math.round(minSpend)} required for this promo code.`,
     };
   }
 
   const dType = String(row.discount_type ?? row.type ?? "fixed").trim().toLowerCase();
   const dValue = Math.max(0, Number(row.discount_value ?? row.value ?? 0));
-  const maxDiscount = Number(row.max_discount ?? row.max_discount_amount ?? 0);
+  const maxDiscount = Math.max(
+    0,
+    Number(row.max_discount ?? 0) || 0,
+    Number(row.max_discount_amount ?? 0) || 0
+  );
 
   if (dType === "free_delivery" || dType === "free_shipping") {
     return {
@@ -848,11 +1322,13 @@ async function computePromoDiscountOnServer(
       promoRow: row,
       discount: Math.max(0, deliveryCharge),
       freeDelivery: true,
+      minOrderAmount: minSpend,
+      maxDiscount,
     };
   }
 
   let discount = 0;
-  if (dType === "percentage" || dType === "percent") {
+  if (dType === "percentage" || dType === "percent" || dType === "%") {
     discount = (subtotal * Math.min(100, dValue)) / 100;
     if (maxDiscount > 0) discount = Math.min(discount, maxDiscount);
   } else {
@@ -860,7 +1336,7 @@ async function computePromoDiscountOnServer(
   }
 
   discount = Math.min(subtotal, Math.max(0, Math.round(discount)));
-  return { valid: true, promoRow: row, discount, freeDelivery: false };
+  return { valid: true, promoRow: row, discount, freeDelivery: false, minOrderAmount: minSpend, maxDiscount };
 }
 
 function getServerProductPrice(p: Record<string, unknown>): number {
@@ -1216,9 +1692,18 @@ async function startServer() {
             .select("*")
             .eq("store_id", resolved.storeId);
           if (!bannersRes.error && Array.isArray(bannersRes.data)) {
-            banners = sortServerRowsNewestFirst(
-              bannersRes.data as Record<string, unknown>[]
-            ).filter((row) => row && row.is_active !== false);
+            banners = (bannersRes.data as Record<string, unknown>[])
+              .filter((row) => row && row.is_active !== false)
+              .sort((a, b) => {
+                const orderA = Number.isFinite(Number(a.sort_order))
+                  ? Number(a.sort_order)
+                  : Number.MAX_SAFE_INTEGER;
+                const orderB = Number.isFinite(Number(b.sort_order))
+                  ? Number(b.sort_order)
+                  : Number.MAX_SAFE_INTEGER;
+                if (orderA !== orderB) return orderA - orderB;
+                return getServerRowTimestamp(b) - getServerRowTimestamp(a);
+              });
           }
         } catch {
           banners = [];
@@ -1297,8 +1782,8 @@ async function startServer() {
         code: String(result.promoRow.code ?? code).trim().toUpperCase(),
         discount_type: result.promoRow.discount_type ?? result.promoRow.type ?? "fixed",
         discount_value: Number(result.promoRow.discount_value ?? result.promoRow.value ?? 0),
-        max_discount: Number(result.promoRow.max_discount ?? result.promoRow.max_discount_amount ?? 0) || null,
-        min_order_amount: Number(result.promoRow.min_order_amount ?? result.promoRow.min_spend ?? 0) || null,
+        max_discount: result.maxDiscount > 0 ? result.maxDiscount : null,
+        min_order_amount: result.minOrderAmount > 0 ? result.minOrderAmount : null,
         free_delivery: result.freeDelivery,
       },
       discount: result.discount,
@@ -1345,7 +1830,7 @@ async function startServer() {
         return;
       }
 
-      res.json({ ok: true, order: matched });
+      res.json({ ok: true, order: stripOrderForPublic(matched) });
     } catch {
       res.status(500).json({ ok: false, order: null, error: "Failed to track order." });
     }
@@ -1392,7 +1877,7 @@ async function startServer() {
       );
 
       res.json({
-        orders: sortServerRowsNewestFirst(matched),
+        orders: sortServerRowsNewestFirst(matched).map((o) => stripOrderForPublic(o)),
         connected: true,
         errorMessage: null,
       });
@@ -1458,6 +1943,21 @@ async function startServer() {
         }
       }
 
+      const storeRec = (storeRow || {}) as Record<string, unknown>;
+      const rawAddrObj = extractOrderAddress(rawOrder);
+
+      // Enforce seller phone blocklist
+      const customerPhone = normalizeBDPhoneServer(
+        rawOrder.customer_phone ?? rawOrder.sender_phone ?? rawAddrObj.phone ?? session?.phone ?? ""
+      );
+      if (customerPhone && isPhoneBlockedByStore(storeRec, customerPhone)) {
+        res.status(403).json({
+          ok: false,
+          error: "This mobile number is restricted from placing orders at this store.",
+        });
+        return;
+      }
+
       // Check landing page package override if provided
       let validLandingPage: Record<string, unknown> | null = null;
       if (typeof rawOrder.landing_page_id === "string" && rawOrder.landing_page_id.trim()) {
@@ -1475,6 +1975,8 @@ async function startServer() {
 
       const verifiedItems: Record<string, unknown>[] = [];
       let serverSubtotal = 0;
+      let matchedLandingPkg: Record<string, unknown> | null = null;
+      let allItemsFreeDelivery = rawItems.length > 0;
 
       for (const rawItem of rawItems) {
         if (!rawItem || typeof rawItem !== "object") continue;
@@ -1488,71 +1990,157 @@ async function startServer() {
             : "";
 
         const matchedProd = prodId ? productMap.get(prodId) : undefined;
+        const itemDisplayHint = String(item.title || item.name || prodId || "Product");
         if (!matchedProd) {
           res.status(400).json({
             ok: false,
-            error: `Product "${String(item.name || prodId)}" was not found in this store.`,
+            error: `Product "${itemDisplayHint}" was not found in this store.`,
           });
           return;
         }
+        const prodTitle = getServerProductTitle(matchedProd);
         if (!isServerProductActive(matchedProd)) {
           res.status(409).json({
             ok: false,
-            error: `Product "${String(matchedProd.name || prodId)}" is no longer available.`,
+            error: `Product "${prodTitle}" is no longer available.`,
           });
           return;
         }
 
-        const stock = getServerProductStock(matchedProd);
+        // Verify landing page belongs to the ordered product
+        if (
+          validLandingPage &&
+          validLandingPage.product_id &&
+          String(validLandingPage.product_id).trim() &&
+          String(validLandingPage.product_id).trim() !== String(matchedProd.id).trim()
+        ) {
+          res.status(400).json({
+            ok: false,
+            error: `Product "${prodTitle}" does not match the selected landing page.`,
+          });
+          return;
+        }
+
+        if (matchedProd.free_delivery !== true) {
+          allItemsFreeDelivery = false;
+        }
+
+        const basePrice = getServerProductPrice(matchedProd);
+        const baseStock = getServerProductStock(matchedProd);
+        const rawVariantLabel =
+          typeof item.variant_label === "string" && item.variant_label.trim()
+            ? item.variant_label.trim()
+            : typeof item.variants === "string" && item.variants.trim()
+            ? item.variants.trim()
+            : typeof item.variant === "string" && item.variant.trim()
+            ? item.variant.trim()
+            : "";
+
+        const variantRes = resolveVariantFromTree(
+          matchedProd.variants_tree,
+          item.variant_id,
+          rawVariantLabel,
+          basePrice,
+          baseStock
+        );
+
+        const stock = variantRes.stock;
         if (stock !== null && stock <= 0) {
           res.status(409).json({
             ok: false,
-            error: `Product "${String(matchedProd.name || prodId)}" is out of stock.`,
+            error: `Product "${prodTitle}" is out of stock.`,
           });
           return;
         }
         if (stock !== null && qty > stock) {
           res.status(409).json({
             ok: false,
-            error: `Only ${stock} unit(s) available for "${String(matchedProd.name || prodId)}".`,
+            error: `Only ${stock} unit(s) available for "${prodTitle}".`,
           });
           return;
         }
 
-        let unitPrice = getServerProductPrice(matchedProd);
+        let unitPrice = variantRes.price;
         const clientUnitPrice = Number(
           item.unit_price ?? item.price ?? item.final_agreed_price ?? unitPrice
         );
 
         // Allow authoritative landing-page package price when matching DB landing page
-        if (
-          validLandingPage &&
-          typeof rawOrder.landing_package_name === "string" &&
-          rawOrder.landing_package_name.trim()
-        ) {
-          const pkgList = Array.isArray(validLandingPage.packages)
-            ? (validLandingPage.packages as Record<string, unknown>[])
-            : [];
-          const matchedPkg = pkgList.find(
-            (pk) =>
-              String(pk.name ?? pk.title ?? "").trim() ===
-              String(rawOrder.landing_package_name).trim()
+        const reqPkgId =
+          typeof rawOrder.landing_package_id === "string"
+            ? rawOrder.landing_package_id.trim()
+            : "";
+        const reqPkgName =
+          typeof rawOrder.landing_package_name === "string"
+            ? rawOrder.landing_package_name.trim()
+            : "";
+        let matchedPackageForItem = false;
+        if (validLandingPage) {
+          const pkgPriceOf = (pk: Record<string, unknown>): number | null => {
+            const rawCandidates = [
+              pk.price,
+              pk.total_price,
+              pk.selling_price,
+              pk.offer_price,
+              pk.amount,
+            ];
+            for (const c of rawCandidates) {
+              if (c === undefined || c === null || c === "") continue;
+              const n = Number(c);
+              if (Number.isFinite(n)) return n;
+            }
+            return null;
+          };
+          const pkgTitleOf = (pk: Record<string, unknown>): string =>
+            String(pk.title ?? pk.name ?? pk.label ?? pk.package_name ?? "").trim();
+
+          const pkgList = parseJsonArraySafe(validLandingPage.packages).filter(
+            (pk): pk is Record<string, unknown> => {
+              if (!pk || typeof pk !== "object") return false;
+              const rec = pk as Record<string, unknown>;
+              const p = pkgPriceOf(rec);
+              return p !== null && (pkgTitleOf(rec).length > 0 || p > 0);
+            }
           );
-          if (matchedPkg) {
-            const pkgPrice = Number(matchedPkg.price ?? matchedPkg.total_price ?? 0);
-            const pkgQty = Math.max(1, Math.round(Number(matchedPkg.qty ?? matchedPkg.quantity ?? qty)));
+          const foundPkg =
+            (reqPkgId
+              ? pkgList.find((pk) => String(pk.id ?? "").trim() === reqPkgId)
+              : undefined) ||
+            (reqPkgName
+              ? pkgList.find((pk) => {
+                  const pkTitle = pkgTitleOf(pk);
+                  return pkTitle.length > 0 && pkTitle === reqPkgName;
+                })
+              : undefined) ||
+            (pkgList.length === 1 &&
+            (!reqPkgName ||
+              pkgTitleOf(pkgList[0]).length === 0 ||
+              reqPkgName === String(validLandingPage.headline ?? "").trim() ||
+              reqPkgName === String(validLandingPage.title ?? "").trim() ||
+              reqPkgName === String(validLandingPage.hero_title ?? "").trim() ||
+              reqPkgName === prodTitle ||
+              reqPkgName === "Package 1")
+              ? pkgList[0]
+              : undefined);
+          if (foundPkg) {
+            matchedPackageForItem = true;
+            matchedLandingPkg = foundPkg;
+            const pkgPrice = pkgPriceOf(foundPkg) ?? 0;
+            const pkgQty = Math.max(1, Math.round(Number(foundPkg.qty ?? foundPkg.quantity ?? qty)));
             if (pkgPrice > 0) {
               unitPrice = pkgPrice / pkgQty;
             }
           }
-        } else if (
+        }
+        if (
+          !matchedPackageForItem &&
           Number.isFinite(clientUnitPrice) &&
           unitPrice > 0 &&
           Math.abs(clientUnitPrice - unitPrice) > 1
         ) {
           res.status(400).json({
             ok: false,
-            error: `Price mismatch for "${String(matchedProd.name || prodId)}". Please refresh and try again.`,
+            error: `Price mismatch for "${prodTitle}". Please refresh and try again.`,
           });
           return;
         }
@@ -1561,26 +2149,37 @@ async function startServer() {
 
         const cleanItem: Record<string, unknown> = {
           product_id: prodId,
-          name: String(matchedProd.name || item.name || "Product"),
+          title: prodTitle,
+          name: prodTitle,
           image: typeof item.image === "string" ? item.image : undefined,
-          variant_label:
-            typeof item.variant_label === "string" ? item.variant_label : undefined,
-          variant: typeof item.variant === "string" ? item.variant : undefined,
+          variant_id: variantRes.pathIds.length > 0 ? variantRes.pathIds.join("__") : undefined,
+          variant_path: variantRes.pathIds.length > 0 ? variantRes.pathIds : undefined,
+          variant_label: variantRes.label || rawVariantLabel || undefined,
+          variants: variantRes.label || rawVariantLabel || null,
+          variant: variantRes.label || rawVariantLabel || undefined,
           specs: item.specs,
           quantity: qty,
           unit_price: Math.round(unitPrice * 100) / 100,
           price: Math.round(unitPrice * 100) / 100,
           line_total: Math.round(unitPrice * qty * 100) / 100,
         };
-
-        const rawCost =
-          matchedProd.buying_cost ??
-          matchedProd.buying_price ??
-          matchedProd.cost_price ??
-          matchedProd.purchase_price;
-        const parsedCost = Number(rawCost);
-        if (validLandingPage && rawOrder.landing_package_name && Number.isFinite(parsedCost) && parsedCost >= 0) {
-          cleanItem.buying_cost = parsedCost;
+        if (typeof item.package_name === "string" && item.package_name.trim()) {
+          cleanItem.package_name = item.package_name.trim();
+        }
+        if (Number.isFinite(Number(item.package_price)) && Number(item.package_price) >= 0) {
+          cleanItem.package_price = Math.round(Number(item.package_price) * 100) / 100;
+        }
+        if (validLandingPage && matchedLandingPkg) {
+          const rawCost =
+            matchedLandingPkg.buying_cost ??
+            matchedProd.buying_cost ??
+            matchedProd.buying_price ??
+            matchedProd.cost_price ??
+            matchedProd.purchase_price;
+          const parsedCost = Number(rawCost);
+          if (Number.isFinite(parsedCost) && parsedCost >= 0) {
+            cleanItem.buying_cost = parsedCost;
+          }
         }
         verifiedItems.push(cleanItem);
       }
@@ -1593,15 +2192,31 @@ async function startServer() {
       serverSubtotal = Math.round(serverSubtotal);
       const deliveryCharge = Math.max(0, Math.round(Number(rawOrder.delivery_charge) || 0));
 
-      // Compute advance discount & promo discount sequentially (never > 100%)
+      // Validate delivery charge against store fees, custom zones, package fees, or free_delivery
+      const allowedFees = getAllowedDeliveryCharges(
+        storeRec,
+        matchedLandingPkg,
+        allItemsFreeDelivery
+      );
+      if (allowedFees.size > 0 && !Array.from(allowedFees).some((f) => Math.abs(f - deliveryCharge) <= 1)) {
+        res.status(400).json({
+          ok: false,
+          error: "Invalid delivery charge for this order. Please refresh and try again.",
+        });
+        return;
+      }
+
+      // Compute advance discount & promo discount sequentially (advance first, then promo on afterAdvance)
       const paymentMethod =
         typeof rawOrder.payment_method === "string" ? rawOrder.payment_method.trim() : "COD";
-      const isAdvance = paymentMethod.toLowerCase() !== "cod" && !paymentMethod.toLowerCase().includes("cash on delivery");
-      const storeRec = (storeRow || {}) as Record<string, unknown>;
-      const advancePercent = isAdvance
-        ? Math.max(0, Math.min(100, Number(storeRec.advance_payment_discount ?? 0)))
-        : 0;
-      const advanceDiscount = Math.round((serverSubtotal * advancePercent) / 100);
+      const isAdvance =
+        paymentMethod.toLowerCase() !== "cod" &&
+        !paymentMethod.toLowerCase().includes("cash on delivery");
+      const advanceDiscount = computeStoreAdvanceDiscountServer(
+        storeRec,
+        serverSubtotal,
+        isAdvance
+      );
       const afterAdvance = Math.max(0, serverSubtotal - advanceDiscount);
 
       let promoDiscount = 0;
@@ -1638,46 +2253,96 @@ async function startServer() {
         return;
       }
 
+      // Extract top-level metadata cleanly (fallback to nested delivery_address values)
+      const orderCode = rawOrder.order_code.trim();
+      const division =
+        (typeof rawOrder.division === "string" && rawOrder.division.trim()) ||
+        (typeof rawOrder.delivery_division === "string" && rawOrder.delivery_division.trim()) ||
+        (typeof rawAddrObj.division === "string" && rawAddrObj.division.trim()) ||
+        null;
+      const district =
+        (typeof rawOrder.district === "string" && rawOrder.district.trim()) ||
+        (typeof rawOrder.delivery_district === "string" && rawOrder.delivery_district.trim()) ||
+        (typeof rawAddrObj.district === "string" && rawAddrObj.district.trim()) ||
+        (typeof rawAddrObj.city === "string" && rawAddrObj.city.trim()) ||
+        null;
+      const upazila =
+        (typeof rawOrder.upazila === "string" && rawOrder.upazila.trim()) ||
+        (typeof rawOrder.delivery_upazila === "string" && rawOrder.delivery_upazila.trim()) ||
+        (typeof rawAddrObj.upazila === "string" && rawAddrObj.upazila.trim()) ||
+        null;
+      const addressDetail =
+        (typeof rawOrder.address_detail === "string" && rawOrder.address_detail.trim()) ||
+        (typeof rawAddrObj.exactAddress === "string" && rawAddrObj.exactAddress.trim()) ||
+        (typeof rawAddrObj.address === "string" && rawAddrObj.address.trim()) ||
+        null;
+      const deliveryZoneLabel =
+        (typeof rawOrder.delivery_zone_label === "string" && rawOrder.delivery_zone_label.trim()) ||
+        (typeof rawAddrObj.delivery_area === "string" && rawAddrObj.delivery_area.trim()) ||
+        null;
+      const trxId =
+        (typeof rawOrder.trx_id === "string" && rawOrder.trx_id.trim()) ||
+        (typeof rawOrder.advance_trx_id === "string" && rawOrder.advance_trx_id.trim()) ||
+        (typeof rawAddrObj.trx_id === "string" && rawAddrObj.trx_id.trim()) ||
+        null;
+      const paymentProvider =
+        (typeof rawOrder.payment_provider === "string" && rawOrder.payment_provider.trim()) ||
+        (typeof rawAddrObj.payment_provider === "string" && rawAddrObj.payment_provider.trim()) ||
+        null;
+      const senderBank =
+        (typeof rawOrder.sender_bank === "string" && rawOrder.sender_bank.trim()) ||
+        (typeof rawAddrObj.sender_bank === "string" && rawAddrObj.sender_bank.trim()) ||
+        null;
+      const senderAccountLast4 =
+        (typeof rawOrder.sender_account_last4 === "string" && rawOrder.sender_account_last4.trim()) ||
+        (typeof rawAddrObj.sender_account_last4 === "string" && rawAddrObj.sender_account_last4.trim()) ||
+        null;
+
+      const resolvedLandingPkgName =
+        (typeof rawOrder.landing_package_name === "string" && rawOrder.landing_package_name.trim()) ||
+        (matchedLandingPkg
+          ? String(matchedLandingPkg.title ?? matchedLandingPkg.name ?? "").trim() || null
+          : null);
+
       // Explicit field allowlist (no raw req.body spread / mass assignment)
-      const customerPhone = normalizeBDPhoneServer(
-        rawOrder.customer_phone ?? rawOrder.sender_phone ?? session?.phone ?? ""
-      );
       const payloadToInsert: Record<string, unknown> = {
         store_id: storeId,
-        order_code: rawOrder.order_code.trim(),
+        order_code: orderCode,
+        order_number: orderCode,
         order_source: typeof rawOrder.order_source === "string" ? rawOrder.order_source.trim() : "online",
         customer_id: session ? session.sub : null,
         customer_name: typeof rawOrder.customer_name === "string" && rawOrder.customer_name.trim()
           ? rawOrder.customer_name.trim()
-          : "Customer",
+          : (typeof rawAddrObj.name === "string" && rawAddrObj.name.trim()) || "Customer",
         customer_phone: customerPhone || null,
         customer_email: typeof rawOrder.customer_email === "string" ? rawOrder.customer_email.trim() : null,
-        division: typeof rawOrder.division === "string" ? rawOrder.division.trim() : null,
-        district: typeof rawOrder.district === "string" ? rawOrder.district.trim() : null,
-        upazila: typeof rawOrder.upazila === "string" ? rawOrder.upazila.trim() : null,
-        delivery_division: typeof rawOrder.delivery_division === "string" ? rawOrder.delivery_division.trim() : null,
-        delivery_district: typeof rawOrder.delivery_district === "string" ? rawOrder.delivery_district.trim() : null,
-        delivery_upazila: typeof rawOrder.delivery_upazila === "string" ? rawOrder.delivery_upazila.trim() : null,
-        delivery_zone_label: typeof rawOrder.delivery_zone_label === "string" ? rawOrder.delivery_zone_label.trim() : null,
-        address_detail: typeof rawOrder.address_detail === "string" ? rawOrder.address_detail.trim() : null,
+        division,
+        district,
+        upazila,
+        delivery_division: division,
+        delivery_district: district,
+        delivery_upazila: upazila,
+        delivery_zone_label: deliveryZoneLabel,
+        address_detail: addressDetail,
         delivery_address: rawOrder.delivery_address ?? null,
         items: verifiedItems,
         subtotal: serverSubtotal,
         delivery_charge: deliveryCharge,
         discount_amount: totalDiscount,
         promo_code: appliedPromoRow ? promoCode : null,
-        promo_discount: promoDiscount || null,
+        promo_discount: promoDiscount || 0,
         grand_total: serverGrandTotal,
         total_amount: serverGrandTotal,
         payment_method: paymentMethod,
-        payment_provider: typeof rawOrder.payment_provider === "string" ? rawOrder.payment_provider.trim() : null,
-        trx_id: typeof rawOrder.trx_id === "string" ? rawOrder.trx_id.trim() : null,
-        sender_phone: normalizeBDPhoneServer(rawOrder.sender_phone) || null,
+        payment_provider: paymentProvider,
+        trx_id: trxId,
+        sender_phone: normalizeBDPhoneServer(rawOrder.sender_phone) || customerPhone || null,
+        sender_bank: senderBank,
+        sender_account_last4: senderAccountLast4,
         notes: typeof rawOrder.notes === "string" ? rawOrder.notes.trim() : null,
         status: "pending_12h",
         landing_page_id: validLandingPage ? String(validLandingPage.id) : null,
-        landing_package_name:
-          typeof rawOrder.landing_package_name === "string" ? rawOrder.landing_package_name.trim() : null,
+        landing_package_name: resolvedLandingPkgName,
         landing_package_qty:
           Number.isFinite(Number(rawOrder.landing_package_qty)) ? Math.max(1, Math.round(Number(rawOrder.landing_package_qty))) : null,
         landing_package_price:
@@ -1697,6 +2362,8 @@ async function startServer() {
         "landing_package_price",
         "package_discount",
         "payment_provider",
+        "sender_bank",
+        "sender_account_last4",
       ];
 
       let { data, error } = await supabase
@@ -1730,6 +2397,9 @@ async function startServer() {
         return;
       }
 
+      // Decrement product/variant stock & increment sold_count (best-effort)
+      await applyProductStockDeltas(supabase, storeId, verifiedItems, "decrement");
+
       // Server-side promo usage increment (best-effort atomic RPC, then read-increment fallback)
       if (appliedPromoRow && appliedPromoRow.id) {
         try {
@@ -1737,10 +2407,15 @@ async function startServer() {
             promo_id: String(appliedPromoRow.id),
           });
           if (rpcRes.error) {
-            const currentUsed = Number(appliedPromoRow.used_count ?? appliedPromoRow.times_used ?? 0);
+            const currentUsed = Math.max(
+              Number(appliedPromoRow.used_count ?? 0) || 0,
+              Number(appliedPromoRow.usage_count ?? 0) || 0,
+              Number(appliedPromoRow.times_used ?? 0) || 0
+            );
+            const nextUsed = Math.max(0, Math.round(currentUsed)) + 1;
             await supabase
               .from("promo_codes")
-              .update({ used_count: Math.max(0, Math.round(currentUsed)) + 1 })
+              .update({ used_count: nextUsed, usage_count: nextUsed })
               .eq("store_id", storeId)
               .eq("id", String(appliedPromoRow.id));
           }
@@ -1749,10 +2424,32 @@ async function startServer() {
         }
       }
 
+      // Persist seller & customer notifications so alerts survive page reloads
+      const customerDisplay = String(payloadToInsert.customer_name || "Customer");
+      await Promise.all([
+        insertSellerNotificationServer(supabase, {
+          store_id: storeId,
+          title: `নতুন অর্ডার #${orderCode}`,
+          message: `${customerDisplay} থেকে ৳${serverGrandTotal} টাকার নতুন অর্ডার (${paymentMethod})`,
+          type: "new_orders",
+        }),
+        insertCustomerNotificationServer(supabase, {
+          store_id: storeId,
+          customer_phone: customerPhone || null,
+          customer_name: customerDisplay,
+          order_id: orderCode,
+          title: `অর্ডার সম্পন্ন হয়েছে (#${orderCode})`,
+          message: `আপনার ৳${serverGrandTotal} টাকার অর্ডার গ্রহণ করা হয়েছে।`,
+          type: "order",
+          source: "auto_order",
+        }),
+      ]);
+
+      const insertedOrder = Array.isArray(data) && data.length > 0 ? (data[0] as Record<string, unknown>) : payloadToInsert;
       res.json({
         ok: true,
         connected: true,
-        order: Array.isArray(data) && data.length > 0 ? data[0] : payloadToInsert,
+        order: stripOrderForPublic(insertedOrder),
       });
     } catch {
       res.status(500).json({
@@ -1845,7 +2542,7 @@ async function startServer() {
 
       let { error } = await supabase
         .from("orders")
-        .update({ status: "Cancelled", cancelled_at: cancelledAt })
+        .update({ status: "cancelled", cancelled_at: cancelledAt })
         .eq("store_id", session.store_id)
         .eq("order_code", orderCode);
 
@@ -1853,7 +2550,7 @@ async function startServer() {
       if (error && /\bcancelled_at\b/i.test(String(error.message || ""))) {
         const retry = await supabase
           .from("orders")
-          .update({ status: "Cancelled" })
+          .update({ status: "cancelled" })
           .eq("store_id", session.store_id)
           .eq("order_code", orderCode);
         error = retry.error;
@@ -1863,6 +2560,19 @@ async function startServer() {
         res.status(400).json({ ok: false, connected: true, error: error.message });
         return;
       }
+
+      // Restore product/variant stock & notify seller on cancellation
+      const orderItems = parseJsonArraySafe(orderRow.items);
+      if (orderItems.length > 0) {
+        await applyProductStockDeltas(supabase, session.store_id, orderItems, "restore");
+      }
+      await insertSellerNotificationServer(supabase, {
+        store_id: session.store_id,
+        title: `অর্ডার বাতিল হয়েছে #${orderCode}`,
+        message: `${String(orderRow.customer_name || "Customer")} অর্ডারটি বাতিল করেছেন।`,
+        type: "cancellations_returns",
+      });
+
       res.json({ ok: true, connected: true, cancelled_at: cancelledAt });
     } catch {
       res.status(500).json({
@@ -1937,9 +2647,9 @@ async function startServer() {
 
       let updateQ = supabase
         .from("orders")
-        .update({ status: "Confirmed" })
+        .update({ status: "confirmed" })
         .eq("store_id", session.store_id)
-        .in("status", ["pending", "Pending", "pending_12h", "Pending (12h)"]);
+        .in("status", ["pending", "Pending", "pending_12h", "Pending (12h)", "Pending (12h Window)"]);
       updateQ = dbId ? updateQ.eq("id", dbId) : updateQ.eq("order_code", orderCode);
 
       const { data, error } = await updateQ.select("*");
@@ -1948,8 +2658,43 @@ async function startServer() {
         return;
       }
 
-      const updatedRow = Array.isArray(data) && data.length > 0 ? data[0] : null;
-      res.json({ ok: true, confirmed: Boolean(updatedRow), order: updatedRow });
+      const updatedRow =
+        Array.isArray(data) && data.length > 0 ? (data[0] as Record<string, unknown>) : null;
+      if (updatedRow) {
+        const resolvedCode = String(updatedRow.order_code ?? target.order_code ?? orderCode);
+        const cancelHours = Math.round(cancelCfg.windowMs / (60 * 60 * 1000));
+        await Promise.all([
+          insertSellerNotificationServer(supabase, {
+            store_id: session.store_id,
+            title: `অর্ডার অটো-কনফার্ম #${resolvedCode}`,
+            message: `${cancelHours} ঘণ্টা পূর্ণ হওয়ায় অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে।`,
+            type: "new_orders",
+          }),
+          insertCustomerNotificationServer(supabase, {
+            store_id: session.store_id,
+            customer_phone: session.phone,
+            customer_name: String(updatedRow.customer_name || target.customer_name || "Customer"),
+            order_id: resolvedCode,
+            title: `অর্ডার কনফার্ম হয়েছে!`,
+            message: `আপনার অর্ডার #${resolvedCode} ${cancelHours} ঘণ্টা পূর্ণ হওয়ায় স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে।`,
+            type: "order",
+            source: "auto_order",
+          }),
+          supabase.from("store_messages").insert([
+            {
+              store_id: session.store_id,
+              customer_name: String(updatedRow.customer_name || target.customer_name || "Customer"),
+              customer_phone: session.phone,
+              sender_role: "seller",
+              sender_type: "seller",
+              is_from_seller: true,
+              message: `আপনার অর্ডার #${resolvedCode} ${cancelHours} ঘণ্টা পেন্ডিং সময় শেষে স্বয়ংক্রিয়ভাবে কনফার্ম করা হয়েছে। শীঘ্রই ডেলিভারির জন্য পাঠানো হবে।`,
+              is_read: false,
+            },
+          ]),
+        ]).catch(() => {});
+      }
+      res.json({ ok: true, confirmed: Boolean(updatedRow), order: stripOrderForPublic(updatedRow) });
     } catch {
       res.status(500).json({
         ok: false,
@@ -2150,6 +2895,30 @@ async function startServer() {
         return;
       }
 
+      const NON_DELETABLE_STATUSES = new Set([
+        "processing",
+        "confirmed",
+        "packed",
+        "shipped",
+        "in_transit",
+        "out_for_delivery",
+        "delivered",
+        "completed",
+        "return_requested",
+        "returned",
+        "refunded",
+      ]);
+      const blockedOrder = ownedOrders.find((o) =>
+        NON_DELETABLE_STATUSES.has(String(o.status ?? "").trim().toLowerCase())
+      );
+      if (blockedOrder) {
+        res.status(409).json({
+          ok: false,
+          error: `Order "${String(blockedOrder.order_code || "")}" cannot be deleted because its status is "${String(blockedOrder.status || "")}".`,
+        });
+        return;
+      }
+
       const ownedCodes = ownedOrders
         .map((o) => (typeof o.order_code === "string" ? o.order_code.trim() : ""))
         .filter(Boolean);
@@ -2209,6 +2978,22 @@ async function startServer() {
       if (ordDelErr) {
         res.status(400).json({ ok: false, connected: true, error: ordDelErr.message });
         return;
+      }
+
+      // Restore product/variant stock if any deleted order was still pending (not already cancelled)
+      const PENDING_STATUSES = new Set([
+        "pending",
+        "pending_12h",
+        "pending (12h)",
+        "pending (12h window)",
+      ]);
+      for (const ord of ownedOrders) {
+        if (PENDING_STATUSES.has(String(ord.status ?? "").trim().toLowerCase())) {
+          const ordItems = parseJsonArraySafe(ord.items);
+          if (ordItems.length > 0) {
+            await applyProductStockDeltas(supabase, session.store_id, ordItems, "restore");
+          }
+        }
       }
 
       // Only remove unshared allowlisted storage files AFTER DB rows are confirmed deleted
@@ -2818,7 +3603,16 @@ async function startServer() {
     }
 
     let activeGuestSession = !session ? getGuestChatSession(req) : null;
-    if (!session) {
+    // Only allow sender_role: "seller" for verified sellers (never allow customer spoofing)
+    const requestedRole =
+      typeof body.sender_role === "string" ? body.sender_role.trim().toLowerCase() : "customer";
+    const isVerifiedSeller =
+      requestedRole === "seller"
+        ? await verifySellerBearerForStore(supabase, req, storeId)
+        : false;
+    const effectiveRole = isVerifiedSeller ? "seller" : "customer";
+
+    if (!session && !isVerifiedSeller) {
       const reuseToken =
         activeGuestSession &&
         activeGuestSession.store_id === storeId &&
@@ -2830,7 +3624,7 @@ async function startServer() {
       }
     }
 
-    // Explicit allowlist + forced sender_role: "customer"
+    // Explicit allowlist
     const insertRow = {
       store_id: storeId,
       customer_phone: customerPhone,
@@ -2839,7 +3633,9 @@ async function startServer() {
           ? body.customer_name.trim().slice(0, 120)
           : "Customer",
       message: messageText.slice(0, 2000),
-      sender_role: "customer",
+      sender_role: effectiveRole,
+      sender_type: effectiveRole,
+      is_from_seller: effectiveRole === "seller",
       is_read: false,
     };
 
@@ -2982,6 +3778,22 @@ async function startServer() {
   // =========================================================================
   // Live Supabase Return Requests Endpoints (Auth + Ownership + Allowlist)
   // =========================================================================
+  const findMissingOptionalColumn = (
+    err: { message?: string | null; code?: string | null },
+    payload: Record<string, unknown>,
+    optionalCols: string[]
+  ): string | undefined => {
+    const msg = String(err.message || "");
+    const isMissingColError =
+      /column|schema cache|Could not find/i.test(msg) ||
+      err.code === "PGRST204" ||
+      err.code === "42703";
+    if (!isMissingColError) return undefined;
+    return optionalCols.find(
+      (col) => col in payload && new RegExp(`\\b${col}\\b`, "i").test(msg)
+    );
+  };
+
   app.get("/api/return-requests", async (req, res) => {
     setNoCacheHeaders(res);
     const requestedStoreId =
@@ -3072,41 +3884,162 @@ async function startServer() {
       }
     }
 
-    const insertRow: Record<string, unknown> = {
-      store_id: session.store_id,
-      order_code: body.order_code.trim(),
-      order_id: typeof body.order_id === "string" ? body.order_id.trim() : null,
-      customer_name:
-        typeof body.customer_name === "string" && body.customer_name.trim()
-          ? body.customer_name.trim()
-          : "Customer",
-      customer_phone: session.phone,
-      reason: body.reason.trim().slice(0, 1500),
-      request_type:
-        typeof body.request_type === "string" && body.request_type.trim()
-          ? body.request_type.trim()
-          : "Return",
-      refund_method:
-        typeof body.refund_method === "string" && body.refund_method.trim()
-          ? body.refund_method.trim()
-          : null,
-      refund_account:
-        typeof body.refund_account === "string" && body.refund_account.trim()
-          ? body.refund_account.trim()
-          : null,
-      proof_images: proofImages,
-      status: "Pending",
-    };
+    const rawOrderCode = body.order_code.trim();
+    const productName =
+      typeof body.product_name === "string" && body.product_name.trim()
+        ? body.product_name.trim().slice(0, 240)
+        : null;
 
     try {
-      const { data, error } = await supabase
+      // Verify the referenced order exists in this store and belongs to the signed-in customer
+      const { data: orderRowsByCode, error: orderFetchErr } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .eq("order_code", rawOrderCode);
+
+      if (orderFetchErr) {
+        res.status(500).json({ ok: false, error: "Failed to verify order." });
+        return;
+      }
+
+      let orderRow =
+        Array.isArray(orderRowsByCode) && orderRowsByCode.length > 0
+          ? (orderRowsByCode[0] as Record<string, unknown>)
+          : null;
+
+      if (!orderRow) {
+        // Legacy fallback: orders that only populate order_number
+        const { data: orderRowsByNum, error: orderNumErr } = await supabase
+          .from("orders")
+          .select("*")
+          .eq("store_id", session.store_id)
+          .eq("order_number", rawOrderCode);
+        if (orderNumErr) {
+          const msg = String(orderNumErr.message || "");
+          const isMissingOrderNum =
+            /column|schema cache|Could not find/i.test(msg) ||
+            orderNumErr.code === "PGRST204" ||
+            orderNumErr.code === "42703";
+          if (!isMissingOrderNum) {
+            res.status(500).json({ ok: false, error: "Failed to verify order." });
+            return;
+          }
+        } else if (Array.isArray(orderRowsByNum) && orderRowsByNum.length > 0) {
+          orderRow = orderRowsByNum[0] as Record<string, unknown>;
+        }
+      }
+
+      if (!orderRow) {
+        res.status(404).json({ ok: false, error: "Order not found." });
+        return;
+      }
+      if (!orderMatchesCustomer(orderRow, session.sub, session.phone)) {
+        res.status(403).json({
+          ok: false,
+          error: "You do not have permission to request a return for this order.",
+        });
+        return;
+      }
+
+      const verifiedOrderCode =
+        typeof orderRow.order_code === "string" && orderRow.order_code.trim()
+          ? orderRow.order_code.trim()
+          : typeof orderRow.order_number === "string" && orderRow.order_number.trim()
+          ? orderRow.order_number.trim()
+          : rawOrderCode;
+      const verifiedOrderId =
+        orderRow.id !== undefined && orderRow.id !== null && String(orderRow.id).trim()
+          ? String(orderRow.id).trim()
+          : null;
+
+      const insertRow: Record<string, unknown> = {
+        store_id: session.store_id,
+        order_code: verifiedOrderCode,
+        order_number: verifiedOrderCode,
+        order_id: verifiedOrderId,
+        customer_name:
+          typeof body.customer_name === "string" && body.customer_name.trim()
+            ? body.customer_name.trim()
+            : "Customer",
+        customer_phone: session.phone,
+        product_name: productName,
+        reason: body.reason.trim().slice(0, 1500),
+        request_type:
+          typeof body.request_type === "string" && body.request_type.trim()
+            ? body.request_type.trim()
+            : "Return",
+        refund_method:
+          typeof body.refund_method === "string" && body.refund_method.trim()
+            ? body.refund_method.trim()
+            : null,
+        refund_account:
+          typeof body.refund_account === "string" && body.refund_account.trim()
+            ? body.refund_account.trim()
+            : null,
+        proof_images: proofImages,
+        photos: proofImages,
+        status: "Pending",
+      };
+
+      const optionalReturnCols = [
+        "order_number",
+        "order_code",
+        "product_name",
+        "photos",
+        "proof_images",
+        "refund_method",
+        "refund_account",
+        "request_type",
+      ];
+
+      let { data, error } = await supabase
         .from("return_requests")
         .insert([insertRow])
         .select("*");
+
+      let retryCount = 0;
+      while (error && retryCount < optionalReturnCols.length) {
+        const missingCol = findMissingOptionalColumn(error, insertRow, optionalReturnCols);
+        if (!missingCol) break;
+        delete insertRow[missingCol];
+        const retry = await supabase
+          .from("return_requests")
+          .insert([insertRow])
+          .select("*");
+        data = retry.data;
+        error = retry.error;
+        retryCount += 1;
+      }
+
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
         return;
       }
+
+      // Transition verified order status to 'return_requested' and notify seller
+      const orderUpdateQ = verifiedOrderId
+        ? supabase
+            .from("orders")
+            .update({ status: "return_requested" })
+            .eq("store_id", session.store_id)
+            .eq("id", verifiedOrderId)
+        : supabase
+            .from("orders")
+            .update({ status: "return_requested" })
+            .eq("store_id", session.store_id)
+            .eq("order_code", verifiedOrderCode);
+
+      await Promise.all([
+        orderUpdateQ,
+        insertSellerNotificationServer(supabase, {
+          store_id: session.store_id,
+          title: `রিটার্ন অনুরোধ #${verifiedOrderCode}`,
+          message: `${String(insertRow.customer_name)} রিটার্ন/রিফান্ড অনুরোধ পাঠিয়েছেন${productName ? ` (${productName})` : ""}।`,
+          type: "cancellations_returns",
+        }),
+      ]).catch(() => {});
+
       res.json({
         ok: true,
         request: Array.isArray(data) && data.length > 0 ? data[0] : insertRow,
@@ -3162,13 +4095,26 @@ async function startServer() {
         return;
       }
 
-      const proofImages = Array.isArray(body.proof_images)
-        ? body.proof_images.filter(
-            (u: unknown): u is string =>
+      const currentStatus = String(existing.status ?? "").trim().toLowerCase();
+      if (["approved", "rejected", "refunded", "completed"].includes(currentStatus)) {
+        res.status(409).json({
+          ok: false,
+          error: "This return request has already been finalized and cannot be edited or reopened.",
+        });
+        return;
+      }
+
+      const hasProofImagesField = Array.isArray(body.proof_images);
+      const existingProofImages = parseJsonArraySafe(existing.proof_images ?? existing.photos).filter(
+        (u): u is string => typeof u === "string" && u.trim().length > 0
+      );
+      const proofImages = hasProofImagesField
+        ? (body.proof_images as unknown[]).filter(
+            (u): u is string =>
               typeof u === "string" && u.trim().length > 0 && !u.startsWith("data:")
           )
-        : [];
-      if (proofImages.length > 0) {
+        : existingProofImages;
+      if (hasProofImagesField && proofImages.length > 0) {
         const mediaCheck = await verifyMediaUrlsNotHijacked(supabase, {
           storeId: session.store_id,
           sessionSub: session.sub,
@@ -3185,7 +4131,7 @@ async function startServer() {
       const updates: Record<string, unknown> = {
         reason: body.reason.trim().slice(0, 1500),
         proof_images: proofImages,
-        status: "Pending",
+        photos: proofImages,
       };
       if (typeof body.request_type === "string" && body.request_type.trim()) {
         updates.request_type = body.request_type.trim();
@@ -3197,12 +4143,37 @@ async function startServer() {
         updates.refund_account = body.refund_account || null;
       }
 
-      const { data, error } = await supabase
+      const optionalPatchCols = [
+        "photos",
+        "proof_images",
+        "refund_method",
+        "refund_account",
+        "request_type",
+      ];
+
+      let { data, error } = await supabase
         .from("return_requests")
         .update(updates)
         .eq("store_id", session.store_id)
         .eq("id", String(existing.id))
         .select("*");
+
+      let patchRetry = 0;
+      while (error && patchRetry < optionalPatchCols.length) {
+        const missingCol = findMissingOptionalColumn(error, updates, optionalPatchCols);
+        if (!missingCol) break;
+        delete updates[missingCol];
+        const retry = await supabase
+          .from("return_requests")
+          .update(updates)
+          .eq("store_id", session.store_id)
+          .eq("id", String(existing.id))
+          .select("*");
+        data = retry.data;
+        error = retry.error;
+        patchRetry += 1;
+      }
+
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
         return;
@@ -3250,11 +4221,18 @@ async function startServer() {
         return;
       }
 
-      const proofImages = Array.isArray(existing.proof_images)
-        ? existing.proof_images.filter(
-            (u: unknown): u is string => typeof u === "string" && u.trim().length > 0
-          )
-        : [];
+      const currentStatus = String(existing.status ?? "").trim().toLowerCase();
+      if (["approved", "rejected", "refunded", "completed"].includes(currentStatus)) {
+        res.status(409).json({
+          ok: false,
+          error: "This return request has already been finalized and cannot be cancelled.",
+        });
+        return;
+      }
+
+      const proofImages = parseJsonArraySafe(existing.proof_images ?? existing.photos).filter(
+        (u: unknown): u is string => typeof u === "string" && u.trim().length > 0
+      );
 
       const { error } = await supabase
         .from("return_requests")
@@ -3316,7 +4294,11 @@ async function startServer() {
         rows.find((row) => typeof row.slug === "string" && row.slug.trim().toLowerCase() === lowerSlug) ||
         null;
 
-      res.json({ landingPage: matched, connected: true, errorMessage: null });
+      res.json({
+        landingPage: stripLandingPageForPublic(matched),
+        connected: true,
+        errorMessage: null,
+      });
     } catch {
       res.json({ landingPage: null, connected: false, errorMessage: "Failed to fetch landing page." });
     }

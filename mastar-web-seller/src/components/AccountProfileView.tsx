@@ -279,18 +279,6 @@ export function AccountProfileView({
 
     setSavingProfile(true);
     try {
-      const updated = await updateSellerStore(store.id, {
-        owner_avatar_url: avatarUrl.trim() || null,
-        owner_name: cleanName || null,
-        owner_email: cleanEmail || null,
-        owner_phone: cleanPhone || null,
-        owner_alt_phone: cleanAltPhone || null,
-        owner_division: cleanDivision || null,
-        owner_district: cleanDistrict || null,
-        owner_address: cleanAddress || null,
-      });
-      onStoreUpdated(updated);
-
       const authEmailChanged =
         Boolean(authUser) &&
         Boolean(cleanEmail) &&
@@ -309,6 +297,18 @@ export function AccountProfileView({
             : `A confirmation link has been sent to ${cleanEmail}. Please open your inbox and confirm to verify the new email address.`
         );
       }
+
+      const updated = await updateSellerStore(store.id, {
+        owner_avatar_url: avatarUrl.trim() || null,
+        owner_name: cleanName || null,
+        owner_email: cleanEmail || null,
+        owner_phone: cleanPhone || null,
+        owner_alt_phone: cleanAltPhone || null,
+        owner_division: cleanDivision || null,
+        owner_district: cleanDistrict || null,
+        owner_address: cleanAddress || null,
+      });
+      onStoreUpdated(updated);
 
       setProfileSuccess(
         lang === 'bn'

@@ -761,7 +761,7 @@ export function DesignView({
     const cleanOutsideDays = deliveryOutsideDays.trim();
     const cleanFreeCancelHours = Math.max(
       1,
-      Math.min(168, Math.round(Number(freeCancelHours || 12)))
+      Math.min(720, Math.round(Number(freeCancelHours || 12)))
     );
 
     const cleanAnnouncement = announcementEnabled ? announcementText.trim() : '';

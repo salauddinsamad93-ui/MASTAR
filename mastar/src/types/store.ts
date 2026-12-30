@@ -201,7 +201,9 @@ export type OrderStatus =
   | "Shipped"
   | "Delivered"
   | "Cancelled"
-  | "Returned";
+  | "Return Requested"
+  | "Returned"
+  | "Refunded";
 
 export interface OrderItem {
   product_id: string;
@@ -223,7 +225,7 @@ export interface PromoCodeRecord {
   id: string;
   store_id: string;
   code: string;
-  discount_type: "percent" | "fixed";
+  discount_type: "percent" | "fixed" | "free_delivery";
   discount_value: number;
   min_order_amount: number;
   max_discount?: number | null;
@@ -231,6 +233,7 @@ export interface PromoCodeRecord {
   usage_limit?: number | null;
   used_count: number;
   is_active: boolean;
+  free_delivery?: boolean;
 }
 
 export interface Order {
@@ -265,6 +268,8 @@ export interface Order {
   delivery_division?: string;
   delivery_district?: string;
   delivery_upazila?: string;
+  landing_page_id?: string;
+  landing_package_id?: string;
   landing_package_name?: string;
   landing_package_qty?: number;
   landing_package_price?: number;
@@ -332,6 +337,8 @@ export interface SupportLinks {
   customerCare?: string;
   whatsapp?: string;
   facebook?: string;
+  instagram?: string;
+  youtube?: string;
   messenger?: string;
   email?: string;
   telegram?: string;
@@ -458,7 +465,8 @@ export type HomepageSectionKey =
   | "hero"
   | "flash_sale"
   | "top_selling"
-  | "just_for_you";
+  | "just_for_you"
+  | `custom:${string}`;
 
 export interface HomepageSectionConfig {
   key: HomepageSectionKey;

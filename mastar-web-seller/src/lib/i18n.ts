@@ -503,23 +503,25 @@ export function formatTimeNow(lang: Language = 'en', date: Date = new Date()): s
 export function getPending12hRemaining(
   createdAt: string,
   lang: Language,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  windowHours: number = 12
 ): {
   label: string;
   compactLabel: string;
   isUrgent: boolean;
   isExpired: boolean;
 } {
+  const safeHours = Math.max(1, Math.round(Number(windowHours) || 12));
   const createdMs = new Date(createdAt).getTime();
-  const deadlineMs = createdMs + 12 * 60 * 60 * 1000;
+  const deadlineMs = createdMs + safeHours * 60 * 60 * 1000;
   const diffMs = deadlineMs - nowMs;
 
   if (!Number.isFinite(createdMs) || diffMs <= 0) {
     return {
       label:
         lang === 'bn'
-          ? '১২ ঘণ্টা পূর্ণ — অটো-কনফার্ম হচ্ছে...'
-          : '12h complete — auto-confirming...',
+          ? `${toBengaliDigits(String(safeHours))} ঘণ্টা পূর্ণ — অটো-কনফার্ম হচ্ছে...`
+          : `${safeHours}h complete — auto-confirming...`,
       compactLabel: lang === 'bn' ? 'অটো-কনফার্ম হচ্ছে' : 'Auto-confirming',
       isUrgent: true,
       isExpired: true,

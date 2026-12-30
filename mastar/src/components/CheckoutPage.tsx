@@ -418,9 +418,16 @@ export default function CheckoutPage({
 
   // Compute promo discount sequentially on the remaining amount so combined discounts never exceed 100%
   const afterAdvanceSubtotal = Math.max(0, subtotal - advanceDiscount);
-  const promoDiscount = appliedPromo
-    ? calculatePromoDiscount(appliedPromo, afterAdvanceSubtotal)
-    : 0;
+  const promoEligible =
+    appliedPromo &&
+    (appliedPromo.discount_type === "free_delivery" ||
+      appliedPromo.free_delivery ||
+      appliedPromo.min_order_amount <= 0 ||
+      afterAdvanceSubtotal >= appliedPromo.min_order_amount);
+  const promoDiscount =
+    appliedPromo && promoEligible
+      ? calculatePromoDiscount(appliedPromo, afterAdvanceSubtotal, deliveryCharge)
+      : 0;
   const grandTotal = Math.max(
     0,
     afterAdvanceSubtotal - promoDiscount + deliveryCharge
@@ -534,7 +541,8 @@ export default function CheckoutPage({
     }
 
     const now = new Date();
-    const pendingUntil = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    const cancelWindowHours = Math.max(1, Math.round(Number(store.freeCancelHours ?? 12) || 12));
+    const pendingUntil = new Date(now.getTime() + cancelWindowHours * 60 * 60 * 1000);
     const orderCode = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
     const normalizedCustomerPhone = normalizeBDPhone(currentUser.mobile);
     const normalizedSenderPhone =
@@ -606,8 +614,8 @@ export default function CheckoutPage({
       subtotal,
       delivery_charge: deliveryCharge,
       advance_discount: advanceDiscount,
-      promo_code: appliedPromo ? appliedPromo.code : undefined,
-      promo_discount: appliedPromo ? promoDiscount : undefined,
+      promo_code: appliedPromo && promoEligible ? appliedPromo.code : undefined,
+      promo_discount: appliedPromo && promoEligible ? promoDiscount : undefined,
       grand_total: grandTotal,
       payment_method: resolvedPaymentMethod,
       payment_provider: paymentProvider,
@@ -1492,7 +1500,8 @@ export default function CheckoutPage({
           <div className="pt-3 border-t border-zinc-200">
             <PromoCodeBox
               storeId={store.id}
-              subtotal={subtotal}
+              subtotal={afterAdvanceSubtotal}
+              deliveryCharge={deliveryCharge}
               appliedPromo={appliedPromo}
               promoDiscount={promoDiscount}
               language={language}

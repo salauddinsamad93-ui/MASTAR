@@ -906,14 +906,28 @@ export default function ProductDetailPage({
                 store?.advanceDiscountType === "percent"
                   ? `${advanceAmount}%`
                   : formatTaka(advanceAmount);
-              const enabledWallets = [
-                store?.paymentConfig?.bkashEnabled || store?.bkashMerchant
-                  ? "bKash"
-                  : null,
-                store?.paymentConfig?.nagadEnabled || store?.nagadMerchant
-                  ? "Nagad"
-                  : null,
-              ].filter(Boolean) as string[];
+              const mobileProviders =
+                store?.mobileBankingEnabled !== false
+                  ? (store?.mobileBankingAccounts || [])
+                      .map((a) => a.provider.trim())
+                      .filter(Boolean)
+                  : [];
+              const walletSet = new Set<string>();
+              if (store?.paymentConfig?.bkashEnabled || store?.bkashMerchant) {
+                walletSet.add("bKash");
+              }
+              if (store?.paymentConfig?.nagadEnabled || store?.nagadMerchant) {
+                walletSet.add("Nagad");
+              }
+              for (const p of mobileProviders) {
+                if (!Array.from(walletSet).some((w) => w.toLowerCase() === p.toLowerCase())) {
+                  walletSet.add(p);
+                }
+              }
+              if (store?.bankPaymentEnabled && (store?.bankAccounts?.length ?? 0) > 0) {
+                walletSet.add(language === "bn" ? "ব্যাংক ট্রান্সফার" : "Bank Transfer");
+              }
+              const enabledWallets = Array.from(walletSet);
 
               const showFreeCancel = store
                 ? store.freeCancelEnabled !== false

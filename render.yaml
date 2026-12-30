@@ -29,7 +29,13 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Set DATA_DIR to a persistent disk mount path when upgrading off plan: free
+      # (Render free plan has an ephemeral filesystem, so .data/ files reset on restart)
       - key: DATA_DIR
+        sync: false
+      - key: MASTAR_AI_GATEWAY_URL
+        sync: false
+      - key: MASTAR_AI_GATEWAY_KEY
         sync: false
 
   - type: web

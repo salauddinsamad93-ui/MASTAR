@@ -642,12 +642,20 @@ export default function LandingPageView({
         : Math.min(subtotal, advanceConfiguredAmount)
       : 0;
 
-  const promoDiscount = appliedPromo
-    ? calculatePromoDiscount(appliedPromo, subtotal)
-    : 0;
+  const afterAdvanceSubtotal = Math.max(0, subtotal - advanceDiscount);
+  const promoEligible =
+    appliedPromo &&
+    (appliedPromo.discount_type === "free_delivery" ||
+      appliedPromo.free_delivery ||
+      appliedPromo.min_order_amount <= 0 ||
+      afterAdvanceSubtotal >= appliedPromo.min_order_amount);
+  const promoDiscount =
+    appliedPromo && promoEligible
+      ? calculatePromoDiscount(appliedPromo, afterAdvanceSubtotal, deliveryCharge)
+      : 0;
   const grandTotal = Math.max(
     0,
-    subtotal - promoDiscount - advanceDiscount + deliveryCharge
+    afterAdvanceSubtotal - promoDiscount + deliveryCharge
   );
 
   const lpContentName = landingPage.title || displayHeadline;
@@ -706,21 +714,24 @@ export default function LandingPageView({
             ?.charge ??
           pkg.inside_dhaka_fee ??
           store.deliveryFees.insideDhaka;
-    const nextPromoDiscount =
-      appliedPromo &&
-      (appliedPromo.min_order_amount === 0 ||
-        nextSubtotal >= appliedPromo.min_order_amount)
-        ? calculatePromoDiscount(appliedPromo, nextSubtotal)
-        : 0;
     const nextAdvanceDiscount =
       isAdvance && advanceConfiguredAmount > 0
         ? advanceDiscountType === "percent"
           ? Math.min(nextSubtotal, Math.round((nextSubtotal * advanceConfiguredAmount) / 100))
           : Math.min(nextSubtotal, advanceConfiguredAmount)
         : 0;
+    const nextAfterAdvance = Math.max(0, nextSubtotal - nextAdvanceDiscount);
+    const nextPromoDiscount =
+      appliedPromo &&
+      (appliedPromo.discount_type === "free_delivery" ||
+        appliedPromo.free_delivery ||
+        appliedPromo.min_order_amount === 0 ||
+        nextAfterAdvance >= appliedPromo.min_order_amount)
+        ? calculatePromoDiscount(appliedPromo, nextAfterAdvance, nextDelivery)
+        : 0;
     const nextTotal = Math.max(
       0,
-      nextSubtotal - nextPromoDiscount - nextAdvanceDiscount + nextDelivery
+      nextAfterAdvance - nextPromoDiscount + nextDelivery
     );
     fireInitiateCheckout(nextTotal);
   };
@@ -859,7 +870,8 @@ export default function LandingPageView({
           })();
 
     const now = new Date();
-    const pendingUntil = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    const cancelWindowHours = Math.max(1, Math.round(Number(store.freeCancelHours ?? 12) || 12));
+    const pendingUntil = new Date(now.getTime() + cancelWindowHours * 60 * 60 * 1000);
     const orderCode = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const totalRealProductQty = Math.max(
@@ -893,6 +905,8 @@ export default function LandingPageView({
       delivery_division: division,
       delivery_district: district,
       delivery_upazila: upazila,
+      landing_page_id: landingPage.id || undefined,
+      landing_package_id: selectedPackage?.id || undefined,
       landing_package_name: packageName,
       landing_package_qty: quantity,
       landing_package_price: packagePriceTotal,
@@ -939,8 +953,8 @@ export default function LandingPageView({
       subtotal: packagePriceTotal,
       delivery_charge: deliveryCharge,
       advance_discount: advanceDiscount,
-      promo_code: appliedPromo ? appliedPromo.code : undefined,
-      promo_discount: appliedPromo ? promoDiscount : undefined,
+      promo_code: appliedPromo && promoEligible ? appliedPromo.code : undefined,
+      promo_discount: appliedPromo && promoEligible ? promoDiscount : undefined,
       grand_total: grandTotal,
       payment_method: resolvedPaymentMethod,
       payment_provider:
@@ -2302,7 +2316,8 @@ export default function LandingPageView({
 
                     <PromoCodeBox
                       storeId={(landingPage.store_id || store.id || "").trim()}
-                      subtotal={subtotal}
+                      subtotal={afterAdvanceSubtotal}
+                      deliveryCharge={deliveryCharge}
                       appliedPromo={appliedPromo}
                       promoDiscount={promoDiscount}
                       language={language}
