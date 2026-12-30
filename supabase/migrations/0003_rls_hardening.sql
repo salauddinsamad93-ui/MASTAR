@@ -2,7 +2,7 @@
 -- MASTAR RLS Hardening Migration (0003_rls_hardening.sql)
 -- =============================================================================
 -- WARNING — READ BEFORE RUNNING AGAINST LIVE DATABASE:
---   1. Configure SUPABASE_SERVICE_ROLE_KEY in Sellora_v1/.env FIRST and restart
+--   1. Configure SUPABASE_SERVICE_ROLE_KEY in mastar/.env FIRST and restart
 --      the storefront server. Once this migration runs, anonymous browser/anon-key
 --      access to orders, return_requests, store_customers, store_messages,
 --      store_notifications, notifications, subscription_requests, and

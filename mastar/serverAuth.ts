@@ -49,7 +49,9 @@ export interface SessionPayload {
   exp: number;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), ".data");
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.resolve(process.cwd(), ".data");
 const AUTH_STORE_FILE = path.join(DATA_DIR, "customer_auth.json");
 const SECRET_FILE = path.join(DATA_DIR, "session_secret");
 

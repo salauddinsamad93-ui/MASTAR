@@ -1,6 +1,8 @@
 import { StoreRecord } from '../types/mastar';
 
-export const STOREFRONT_BASE_URL = 'https://vexiso-store.vercel.app';
+export const STOREFRONT_BASE_URL = (
+  import.meta.env.VITE_STOREFRONT_URL || 'https://vexiso-store.vercel.app'
+).replace(/\/+$/, '');
 export const STORE_SUBDOMAIN_SUFFIX = '.vexiso.com';
 
 /**

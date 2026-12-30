@@ -3,11 +3,11 @@
 -- Initial Supabase PostgreSQL Schema, RLS Policies, Storage Buckets & Seed Data
 -- =============================================================================
 -- Generated from:
---   - vexiso-seller/src/lib/supabase.ts & src/types/mastar.ts
---   - Sellora_v1/src/lib/supabase.ts, src/types/store.ts & server.ts
+--   - mastar-web-seller/src/lib/supabase.ts & src/types/mastar.ts
+--   - mastar/src/lib/supabase.ts, src/types/store.ts & server.ts
 --
 -- SECURITY NOTE:
---   Sellora_v1 currently performs buyer checkout, order lookup, reviews,
+--   mastar currently performs buyer checkout, order lookup, reviews,
 --   returns, customer directory upsert, and chat directly from the browser
 --   without Supabase Auth for buyers. Those policies are scoped to `anon` and
 --   `authenticated` so the cloned apps work out of the box. Before going live

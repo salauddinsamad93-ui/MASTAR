@@ -889,6 +889,11 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: "12mb" }));
 
+  // Lightweight health check for Render / uptime probes
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true });
+  });
+
   // =========================================================================
   // Customer Authentication (Express HTTP-only sessions + scrypt hashing)
   // =========================================================================
