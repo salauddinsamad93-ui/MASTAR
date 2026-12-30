@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { X, Minus, Plus, Trash2, ShoppingCart, ArrowRight } from "lucide-react";
 import { CartItem, StoreInfo } from "../types/store";
 import { formatTaka } from "../utils/formatters";
@@ -27,6 +27,20 @@ export default function CartDrawer({
   onClose,
   onProceedCheckout,
 }: CartDrawerProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const t = getTranslations(language);
@@ -154,9 +168,10 @@ export default function CartDrawer({
                           </span>
                           <button
                             type="button"
+                            disabled={item.max_stock !== undefined && item.quantity >= item.max_stock}
                             onClick={() => onUpdateQty(item.key, 1)}
                             aria-label="Increase quantity"
-                            className="w-7 h-7 flex items-center justify-center text-zinc-600 hover:bg-zinc-100"
+                            className="w-7 h-7 flex items-center justify-center text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>

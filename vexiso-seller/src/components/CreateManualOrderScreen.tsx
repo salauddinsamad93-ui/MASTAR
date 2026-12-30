@@ -33,9 +33,9 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
-import { formatDateTime, formatTaka } from '../lib/i18n';
+import { formatDateTime, formatNumber, formatTaka } from '../lib/i18n';
 import { formatStoreSubdomain } from '../lib/storeUrl';
 import {
   createStoreOrder,
@@ -57,7 +57,7 @@ import {
   PaymentStatusType,
   ProductRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ResilientProductImage } from './ResilientProductImage';
 import { WhiteSelectSheet } from './WhiteSelectSheet';
 
@@ -111,6 +111,7 @@ export function PosReceiptModal({
   onClose: () => void;
 }) {
   const { stepBack } = useBackNav();
+  useBodyScrollLock(true);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
 
   const dynamicStoreName =
@@ -419,6 +420,19 @@ export function CreateManualOrderScreen({
 
   useBackLayer(open, onClose);
   useBackLayer(open && pickerOpen, () => setPickerOpen(false));
+  useBodyScrollLock(open || pickerOpen);
+
+  useEffect(() => {
+    if (!open || !pickerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open, pickerOpen]);
 
   const storefrontDeliveryConfig = useMemo(
     () =>
@@ -443,7 +457,7 @@ export function CreateManualOrderScreen({
       {
         key: 'pickup',
         label: lang === 'bn' ? 'দোকান থেকে পিকআপ (ফ্রি)' : 'In-Shop Pickup (Free)',
-        areaName: 'In-Shop Pickup',
+        areaName: lang === 'bn' ? 'দোকান থেকে পিকআপ' : 'In-Shop Pickup',
         charge: 0,
       },
       {
@@ -855,7 +869,9 @@ export function CreateManualOrderScreen({
     });
 
     const divisionLabel = isPickup
-      ? 'In-Shop Pickup'
+      ? lang === 'bn'
+        ? 'দোকান থেকে পিকআপ'
+        : 'In-Shop Pickup'
       : selectedArea?.key === 'inside_dhaka'
         ? 'Dhaka'
         : selectedArea?.areaName || 'Bangladesh';
@@ -1200,7 +1216,7 @@ export function CreateManualOrderScreen({
                       </h2>
                       <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
                         {lang === 'bn'
-                          ? `${totalUnits} টি আইটেম`
+                          ? `${formatNumber(totalUnits, lang)} টি আইটেম`
                           : `${totalUnits} ${totalUnits === 1 ? 'item' : 'items'}`}
                       </p>
                     </div>
@@ -1290,7 +1306,7 @@ export function CreateManualOrderScreen({
                               type="button"
                               onClick={() => removeProduct(product.id)}
                               aria-label={lang === 'bn' ? 'সরান' : 'Remove'}
-                              className="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                              className="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1329,7 +1345,7 @@ export function CreateManualOrderScreen({
                 <button
                   type="button"
                   onClick={() => setDiscountOpen((v) => !v)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-amber-50/30 transition-colors cursor-pointer"
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-amber-50/30 dark:hover:bg-amber-950/20 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 dark:bg-amber-950/40">
@@ -1477,7 +1493,7 @@ export function CreateManualOrderScreen({
                 <button
                   type="button"
                   onClick={() => setDeliveryOpen((v) => !v)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-teal-50/30 transition-colors cursor-pointer"
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-teal-50/30 dark:hover:bg-teal-950/20 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 dark:bg-teal-950/40">
@@ -2165,7 +2181,7 @@ export function CreateManualOrderScreen({
                   </h3>
                   <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
                     {lang === 'bn'
-                      ? `${products.length}টি পণ্যের মধ্যে ${totalUnits}টি নির্বাচিত`
+                      ? `${formatNumber(products.length, lang)}টি পণ্যের মধ্যে ${formatNumber(totalUnits, lang)}টি নির্বাচিত`
                       : `${totalUnits} selected from ${products.length} products`}
                   </p>
                 </div>
@@ -2218,7 +2234,7 @@ export function CreateManualOrderScreen({
                       <div
                         key={product.id}
                         className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
-                          qty > 0 ? 'bg-indigo-50/45' : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+                          qty > 0 ? 'bg-indigo-50/45 dark:bg-indigo-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">

@@ -660,16 +660,21 @@ export default function Homepage({
   const hasMore = visibleCount < filteredJustForYouFeed.length;
 
   // Smooth IntersectionObserver infinite scroll / lazy-loading
+  const loadMoreTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!hasMore) return;
+    if (!hasMore) {
+      setIsLoadingMore(false);
+      return;
+    }
     const target = sentinelRef.current;
     if (!target) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && !isLoadingMore) {
+        if (entries[0].isIntersecting && loadMoreTimerRef.current === null) {
           setIsLoadingMore(true);
-          setTimeout(() => {
+          loadMoreTimerRef.current = window.setTimeout(() => {
+            loadMoreTimerRef.current = null;
             setVisibleCount((prev) =>
               Math.min(filteredJustForYouFeed.length, prev + FEED_BATCH_SIZE)
             );
@@ -681,8 +686,15 @@ export default function Homepage({
     );
 
     observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMore, isLoadingMore, filteredJustForYouFeed.length]);
+    return () => {
+      observer.disconnect();
+      if (loadMoreTimerRef.current !== null) {
+        window.clearTimeout(loadMoreTimerRef.current);
+        loadMoreTimerRef.current = null;
+        setIsLoadingMore(false);
+      }
+    };
+  }, [hasMore, filteredJustForYouFeed.length]);
 
   const toggleJfyPill = (pill: JustForYouFilterPill) => {
     setJfyFilterPills((prev) =>
@@ -824,7 +836,7 @@ export default function Homepage({
                 : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           >
-            {effectiveBanners.map((slide) => {
+            {effectiveBanners.map((slide, index) => {
               const clickable = isBannerClickable(slide);
               const isFullImageStyle =
                 Boolean(slide.image) &&
@@ -860,13 +872,20 @@ export default function Homepage({
                       {(slide.title || slide.subtitle || slide.cta) && (
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 py-3 sm:px-7 sm:py-5 flex items-end justify-between gap-3">
                           <div className="min-w-0">
-                            {slide.title && (
-                              <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-1">
-                                {language === "bn"
-                                  ? slide.titleBn || slide.title
-                                  : slide.title}
-                              </h1>
-                            )}
+                            {slide.title &&
+                              (index === activeSlideIndex ? (
+                                <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-1">
+                                  {language === "bn"
+                                    ? slide.titleBn || slide.title
+                                    : slide.title}
+                                </h1>
+                              ) : (
+                                <h2 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-1">
+                                  {language === "bn"
+                                    ? slide.titleBn || slide.title
+                                    : slide.title}
+                                </h2>
+                              ))}
                             {slide.subtitle && (
                               <p className="text-xs sm:text-sm text-white/90 line-clamp-1 mt-0.5">
                                 {language === "bn"
@@ -904,11 +923,19 @@ export default function Homepage({
                                   : slide.kicker}
                               </p>
                             )}
-                            <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-2">
-                              {language === "bn"
-                                ? slide.titleBn || slide.title
-                                : slide.title}
-                            </h1>
+                            {index === activeSlideIndex ? (
+                              <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-2">
+                                {language === "bn"
+                                  ? slide.titleBn || slide.title
+                                  : slide.title}
+                              </h1>
+                            ) : (
+                              <h2 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-2">
+                                {language === "bn"
+                                  ? slide.titleBn || slide.title
+                                  : slide.title}
+                              </h2>
+                            )}
                             {(slide.subtitle || slide.subtitleBn) && (
                               <p className="hidden sm:block text-xs sm:text-sm text-zinc-200/90 line-clamp-1">
                                 {language === "bn"
@@ -1407,14 +1434,25 @@ export default function Homepage({
           <PackageOpen className="w-7 h-7" />
         </div>
         <div className="space-y-1 max-w-sm">
-          <h1 className="text-lg sm:text-xl font-bold text-zinc-900">
-            No products available yet
-          </h1>
-          {language === "bn" && (
-            <p className="text-xs sm:text-sm text-zinc-500">
-              এখনো কোনো পণ্য যুক্ত করা হয়নি।
-            </p>
+          {activeSectionOrder.some((s) => s.key === "hero") &&
+          effectiveBanners.some((b) => Boolean(b.title)) ? (
+            <h2 className="text-lg sm:text-xl font-bold text-zinc-900">
+              {language === "bn"
+                ? "এখনো কোনো পণ্য যুক্ত করা হয়নি"
+                : "No products available yet"}
+            </h2>
+          ) : (
+            <h1 className="text-lg sm:text-xl font-bold text-zinc-900">
+              {language === "bn"
+                ? "এখনো কোনো পণ্য যুক্ত করা হয়নি"
+                : "No products available yet"}
+            </h1>
           )}
+          <p className="text-xs sm:text-sm text-zinc-500">
+            {language === "bn"
+              ? "নতুন পণ্য যুক্ত হলে এখানে দেখা যাবে।"
+              : "Check back soon for new arrivals."}
+          </p>
         </div>
         <button
           type="button"

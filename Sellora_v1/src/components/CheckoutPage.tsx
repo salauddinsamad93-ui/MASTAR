@@ -50,7 +50,6 @@ interface CheckoutPageProps {
   store: StoreInfo;
   currentUser: CustomerUser;
   items: CartItem[];
-  initialAdvancePayment?: boolean;
   language: AppLanguage;
   onUpdateUserAddress: (address: CustomerAddress) => void;
   onRemoveItems?: (itemKeys: string[]) => void;
@@ -181,6 +180,18 @@ export default function CheckoutPage({
   const [editingAddress, setEditingAddress] = useState(!hasCompleteSavedAddress);
   const [saveAsDefault, setSaveAsDefault] = useState(true);
 
+  // Resync saved address if currentUser changes while CheckoutPage is mounted
+  useEffect(() => {
+    const next = currentUser.address;
+    if (!next) return;
+    setAddress({
+      division: next.division || "",
+      district: next.district || "",
+      upazila: next.upazila || "",
+      exactAddress: next.exactAddress || "",
+    });
+  }, [currentUser.id, currentUser.address]);
+
   // Payment sections strictly mirroring seller settings
   const codEnabled = store.codEnabled !== false;
   const mobileAccounts: MobileBankingAccount[] = useMemo(
@@ -302,13 +313,10 @@ export default function CheckoutPage({
   const handleDeleteSelectedItems = () => {
     if (!onRemoveItems || selectedItemKeys.length === 0) return;
     const keysToRemove = [...selectedItemKeys];
-    const remainingCount = items.length - keysToRemove.length;
+    // App.tsx's handleRemoveCheckoutItems owns popping back once when all items are removed.
     onRemoveItems(keysToRemove);
     setSelectedItemKeys([]);
     setSelectMode(false);
-    if (remainingCount <= 0) {
-      onBackHome();
-    }
   };
 
   const [selectedCustomAreaId, setSelectedCustomAreaId] = useState<string>("");
@@ -317,15 +325,16 @@ export default function CheckoutPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
-  const handleCopyValue = (key: string, value: string) => {
+  const handleCopyValue = async (key: string, value: string) => {
     try {
-      void navigator.clipboard?.writeText(value);
+      if (!navigator.clipboard?.writeText) return;
+      await navigator.clipboard.writeText(value);
       setCopiedKey(key);
       window.setTimeout(() => {
         setCopiedKey((prev) => (prev === key ? null : prev));
       }, 1800);
     } catch {
-      // ignore clipboard errors
+      // Do not mark copied when clipboard write fails
     }
   };
 
@@ -403,16 +412,18 @@ export default function CheckoutPage({
   const advanceDiscount =
     storeHasAdvanceDiscount && isAdvanceSelected
       ? isPercentDiscount
-        ? Math.round((subtotal * rawAdvanceValue) / 100)
-        : rawAdvanceValue
+        ? Math.min(subtotal, Math.round((subtotal * rawAdvanceValue) / 100))
+        : Math.min(subtotal, rawAdvanceValue)
       : 0;
 
+  // Compute promo discount sequentially on the remaining amount so combined discounts never exceed 100%
+  const afterAdvanceSubtotal = Math.max(0, subtotal - advanceDiscount);
   const promoDiscount = appliedPromo
-    ? calculatePromoDiscount(appliedPromo, subtotal)
+    ? calculatePromoDiscount(appliedPromo, afterAdvanceSubtotal)
     : 0;
   const grandTotal = Math.max(
     0,
-    subtotal - promoDiscount - advanceDiscount + deliveryCharge
+    afterAdvanceSubtotal - promoDiscount + deliveryCharge
   );
 
   const initiateCheckoutTrackedRef = useRef(false);
@@ -837,7 +848,9 @@ export default function CheckoutPage({
                 <p className="text-zinc-500 text-xs">
                   {address.upazila}, {address.district}, {address.division} ·{" "}
                   <span className="font-semibold text-zinc-800 tabular-nums">
-                    {isInsideDhaka(address.district)
+                    {selectedCustomArea
+                      ? `${selectedCustomArea.name} (${formatTaka(selectedCustomArea.charge)})`
+                      : isInsideDhaka(address.district)
                       ? `Inside Dhaka (${formatTaka(store.deliveryFees.insideDhaka)})`
                       : `Outside Dhaka (${formatTaka(store.deliveryFees.outsideDhaka)})`}
                   </span>

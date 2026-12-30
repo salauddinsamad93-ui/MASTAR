@@ -77,7 +77,7 @@ export default function BottomNav({
   return (
     <nav
       aria-label="Primary bottom navigation"
-      className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-zinc-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-zinc-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]"
     >
       <div className="max-w-2xl mx-auto grid grid-cols-4 h-15 sm:h-16 px-1">
         {tabs.map((tab) => {
@@ -102,7 +102,7 @@ export default function BottomNav({
                   }`}
                 />
                 {tab.badge !== undefined && tab.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white bg-[#EF4444] text-white">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white dark:ring-[#14171c] bg-[#EF4444] text-white">
                     {tab.badge > 99 ? "99+" : tab.badge}
                   </span>
                 )}

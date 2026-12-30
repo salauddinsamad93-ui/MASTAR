@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useBodyScrollLock } from '../lib/backNavigation';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -22,10 +23,16 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  useBodyScrollLock(open);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) onCancel();
+      if (e.key === 'Escape' && !loading) {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

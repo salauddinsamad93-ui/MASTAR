@@ -30,7 +30,7 @@ import {
   normalizePhoneDigits,
   StoreMessageRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface MessagesViewProps {
@@ -579,7 +579,7 @@ export function MessagesView({
                     onClick={() => setDeleteConfirm({ type: 'thread', thread: activeThread })}
                     title={lang === 'bn' ? 'পুরো কথোপকথন মুছুন' : 'Delete conversation'}
                     aria-label={lang === 'bn' ? 'পুরো কথোপকথন মুছুন' : 'Delete conversation'}
-                    className="min-w-[36px] min-h-[36px] rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors dark:bg-rose-950/40 dark:border-rose-900/70"
+                    className="min-w-[36px] min-h-[36px] rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors dark:text-rose-300 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:border-rose-900/70"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -601,7 +601,7 @@ export function MessagesView({
                               onClick={() => setDeleteConfirm({ type: 'message', message: msg })}
                               title={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
                               aria-label={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
-                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -643,7 +643,7 @@ export function MessagesView({
                               onClick={() => setDeleteConfirm({ type: 'message', message: msg })}
                               title={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
                               aria-label={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
-                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

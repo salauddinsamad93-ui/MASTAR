@@ -3,9 +3,9 @@ import { AlertCircle, CheckSquare, Globe, LogOut, Moon, ShieldCheck, Store, Sun 
 import { COPY, serializeStoreCategories } from '../lib/i18n';
 import { STOREFRONT_BASE_URL, sanitizeStoreSlug } from '../lib/storeUrl';
 import { createSellerStore, formatSupabaseError } from '../lib/supabase';
-import { Language, StoreRecord } from '../types/vexiso';
+import { Language, StoreRecord } from '../types/mastar';
 import { CategoryMultiSelect } from './CategoryMultiSelect';
-import { VexisoTermsModal } from './VexisoTermsModal';
+import { MastarTermsModal } from './MastarTermsModal';
 
 type OnboardingError =
   | 'storeNameRequired'
@@ -130,7 +130,7 @@ export function OnboardingWizard({
           <div className="w-8 h-8 rounded-lg bg-teal-700 flex items-center justify-center">
             <Store className="w-4 h-4 text-white" />
           </div>
-          <span className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">Vexiso</span>
+          <span className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">MASTAR</span>
         </div>
         <div className="flex items-center gap-2">
           {onToggleTheme && (
@@ -211,7 +211,7 @@ export function OnboardingWizard({
                 value={storeName}
                 onChange={(e) => handleStoreNameChange(e.target.value)}
                 placeholder={t.onboarding.storeNamePlaceholder}
-                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
               />
             </div>
 
@@ -231,7 +231,7 @@ export function OnboardingWizard({
                     setSubdomainSlug(nextVal);
                   }}
                   placeholder={t.onboarding.subdomainPlaceholder}
-                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 text-sm font-mono focus:outline-none"
+                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none"
                 />
                 <span className="px-3.5 bg-slate-50 border-l border-slate-200 flex items-center text-xs font-mono text-slate-500 whitespace-nowrap dark:bg-slate-950 dark:border-slate-700 dark:text-slate-400">
                   {t.onboarding.subdomainSuffix}
@@ -289,7 +289,7 @@ export function OnboardingWizard({
                   >
                     {lang === 'bn'
                       ? '(শর্তাবলী ও নীতিমালা পড়ুন)'
-                      : '(Read Vexiso Platform Terms)'}
+                      : '(Read MASTAR Platform Terms)'}
                   </button>
                 </span>
               </label>
@@ -307,7 +307,7 @@ export function OnboardingWizard({
         </div>
       </main>
 
-      <VexisoTermsModal
+      <MastarTermsModal
         open={termsModalOpen}
         lang={lang}
         onClose={() => setTermsModalOpen(false)}

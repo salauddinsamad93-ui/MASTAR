@@ -15,8 +15,8 @@ export interface NavStackEntry<TSnapshot = unknown> {
 }
 
 interface HistoryStatePayload<TSnapshot = unknown> {
-  __vexisoStorefront: true;
-  vexisoDepth: number;
+  __mastarStorefront: true;
+  mastarDepth: number;
   depth?: number;
   entry: NavStackEntry<TSnapshot>;
 }
@@ -24,6 +24,7 @@ interface HistoryStatePayload<TSnapshot = unknown> {
 interface PendingRootRedirect<TSnapshot = unknown> {
   snapshot: TSnapshot;
   scrollTop?: boolean;
+  urlUpdater?: (url: URL) => boolean;
 }
 
 interface NavigationStackContextValue {
@@ -86,7 +87,7 @@ function isStorefrontHistoryState(
   return Boolean(
     state &&
       typeof state === "object" &&
-      (state as HistoryStatePayload).__vexisoStorefront === true &&
+      (state as HistoryStatePayload).__mastarStorefront === true &&
       "entry" in (state as Record<string, unknown>)
   );
 }
@@ -219,8 +220,8 @@ export function NavigationStackProvider({
           }
         }
         const payload: HistoryStatePayload<TSnapshot> = {
-          __vexisoStorefront: true,
-          vexisoDepth: 0,
+          __mastarStorefront: true,
+          mastarDepth: 0,
           depth: 0,
           entry: rootEntry,
         };
@@ -245,8 +246,8 @@ export function NavigationStackProvider({
       const existing = window.history.state;
       if (isStorefrontHistoryState(existing)) {
         const d =
-          typeof existing.vexisoDepth === "number"
-            ? Math.max(0, existing.vexisoDepth)
+          typeof existing.mastarDepth === "number"
+            ? Math.max(0, existing.mastarDepth)
             : typeof existing.depth === "number"
             ? Math.max(0, existing.depth)
             : 0;
@@ -256,9 +257,14 @@ export function NavigationStackProvider({
           scrollY: existing.entry.scrollY || 0,
         };
         depthRef.current = d;
+        const rootEntry: NavStackEntry<TSnapshot> = {
+          snapshot: initialSnapshot,
+          modalIds: [],
+          scrollY: 0,
+        };
         const rebuilt: NavStackEntry<unknown>[] = Array.from(
           { length: d + 1 },
-          () => entry
+          (_, idx) => (idx === d ? entry : rootEntry)
         );
         navStackRef.current = rebuilt;
         adapterRef.current?.onRestoreSnapshot(entry.snapshot);
@@ -274,8 +280,8 @@ export function NavigationStackProvider({
       depthRef.current = 0;
       window.history.replaceState(
         {
-          __vexisoStorefront: true,
-          vexisoDepth: 0,
+          __mastarStorefront: true,
+          mastarDepth: 0,
           depth: 0,
           entry: rootEntry,
         } satisfies HistoryStatePayload<TSnapshot>,
@@ -325,8 +331,8 @@ export function NavigationStackProvider({
         try {
           window.history.replaceState(
             {
-              __vexisoStorefront: true,
-              vexisoDepth: depthRef.current,
+              __mastarStorefront: true,
+              mastarDepth: depthRef.current,
               depth: depthRef.current,
               entry: nextEntry,
             } satisfies HistoryStatePayload<TSnapshot>,
@@ -361,8 +367,8 @@ export function NavigationStackProvider({
       try {
         window.history.pushState(
           {
-            __vexisoStorefront: true,
-            vexisoDepth: nextDepth,
+            __mastarStorefront: true,
+            mastarDepth: nextDepth,
             depth: nextDepth,
             entry: nextEntry,
           } satisfies HistoryStatePayload<TSnapshot>,
@@ -401,8 +407,8 @@ export function NavigationStackProvider({
       try {
         window.history.replaceState(
           {
-            __vexisoStorefront: true,
-            vexisoDepth: depthRef.current,
+            __mastarStorefront: true,
+            mastarDepth: depthRef.current,
             depth: depthRef.current,
             entry: nextEntry,
           } satisfies HistoryStatePayload<TSnapshot>,
@@ -429,6 +435,7 @@ export function NavigationStackProvider({
         pendingRootRedirectRef.current = {
           snapshot: targetRoot,
           scrollTop: options?.scrollTop,
+          urlUpdater: options?.urlUpdater,
         };
         if (rootRedirectTimerRef.current) {
           window.clearTimeout(rootRedirectTimerRef.current);
@@ -441,7 +448,7 @@ export function NavigationStackProvider({
           commitRootAtDepthZero(
             pending.snapshot as TSnapshot,
             pending.scrollTop,
-            options?.urlUpdater
+            pending.urlUpdater
           );
         }, 180);
 
@@ -483,8 +490,8 @@ export function NavigationStackProvider({
       try {
         window.history.replaceState(
           {
-            __vexisoStorefront: true,
-            vexisoDepth: 0,
+            __mastarStorefront: true,
+            mastarDepth: 0,
             depth: 0,
             entry: rootEntry,
           } satisfies HistoryStatePayload<TSnapshot>,
@@ -493,8 +500,8 @@ export function NavigationStackProvider({
         );
         window.history.pushState(
           {
-            __vexisoStorefront: true,
-            vexisoDepth: 1,
+            __mastarStorefront: true,
+            mastarDepth: 1,
             depth: 1,
             entry: deepEntry,
           } satisfies HistoryStatePayload<TSnapshot>,
@@ -567,8 +574,8 @@ export function NavigationStackProvider({
     try {
       window.history.pushState(
         {
-          __vexisoStorefront: true,
-          vexisoDepth: nextDepth,
+          __mastarStorefront: true,
+          mastarDepth: nextDepth,
           depth: nextDepth,
           entry: nextEntry,
         } satisfies HistoryStatePayload,
@@ -682,8 +689,8 @@ export function NavigationStackProvider({
 
       if (pending) {
         const d =
-          state && typeof state.vexisoDepth === "number"
-            ? state.vexisoDepth
+          state && typeof state.mastarDepth === "number"
+            ? state.mastarDepth
             : state && typeof state.depth === "number"
             ? state.depth
             : 0;
@@ -693,7 +700,11 @@ export function NavigationStackProvider({
             window.clearTimeout(rootRedirectTimerRef.current);
             rootRedirectTimerRef.current = null;
           }
-          commitRootAtDepthZero(pending.snapshot, pending.scrollTop);
+          commitRootAtDepthZero(
+            pending.snapshot,
+            pending.scrollTop,
+            pending.urlUpdater
+          );
           return;
         }
       }
@@ -703,8 +714,8 @@ export function NavigationStackProvider({
       }
 
       const targetDepth =
-        typeof state.vexisoDepth === "number"
-          ? Math.max(0, state.vexisoDepth)
+        typeof state.mastarDepth === "number"
+          ? Math.max(0, state.mastarDepth)
           : typeof state.depth === "number"
           ? Math.max(0, state.depth)
           : 0;

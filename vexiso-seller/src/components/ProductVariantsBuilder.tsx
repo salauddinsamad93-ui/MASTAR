@@ -11,14 +11,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import {
   Language,
   ProductVariantLevel2Option,
   ProductVariantLevel3Option,
   ProductVariantOption,
   ProductVariantsTree,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ResilientProductImage } from './ResilientProductImage';
 
 export interface ProductVariantLevel3Draft {
@@ -307,6 +307,7 @@ export function ProductVariantsBuilder({
     productPickerOpen: true,
     modalKey: 'variant-photo-picker',
   });
+  useBodyScrollLock(Boolean(photoPickerTarget));
 
   useEffect(() => {
     setSectionExpanded(false);
@@ -735,7 +736,7 @@ export function ProductVariantsBuilder({
                           removeLevel1(opt.id);
                         }}
                         aria-label={lang === 'bn' ? 'অপশন মুছুন' : 'Remove option'}
-                        className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
+                        className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -958,7 +959,7 @@ export function ProductVariantsBuilder({
                                           aria-label={
                                             lang === 'bn' ? 'সাব-অপশন মুছুন' : 'Remove sub-variant'
                                           }
-                                          className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
+                                          className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 shrink-0 cursor-pointer"
                                         >
                                           <X className="w-3.5 h-3.5" />
                                         </button>
@@ -1190,7 +1191,7 @@ export function ProductVariantsBuilder({
                                                                 ? 'সাব-অপশন মুছুন'
                                                                 : 'Remove sub-option'
                                                             }
-                                                            className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
+                                                            className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 shrink-0 cursor-pointer"
                                                           >
                                                             <X className="w-3.5 h-3.5" />
                                                           </button>

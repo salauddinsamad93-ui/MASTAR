@@ -11,10 +11,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useBackLayer } from '../lib/backNavigation';
+import { useBackLayer, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
+import { formatTimeNow } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
-import { Language, StoreRecord } from '../types/vexiso';
+import { Language, StoreRecord } from '../types/mastar';
 
 interface AiPendingAction {
   action_id: string;
@@ -65,7 +66,7 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-interface VexisoAiDrawerProps {
+interface MastarAiDrawerProps {
   open: boolean;
   store: StoreRecord;
   lang: Language;
@@ -73,13 +74,13 @@ interface VexisoAiDrawerProps {
   onClose: () => void;
 }
 
-export function VexisoAiDrawer({
+export function MastarAiDrawer({
   open,
   store,
   lang,
   aiLogoUrl,
   onClose,
-}: VexisoAiDrawerProps) {
+}: MastarAiDrawerProps) {
   const isBn = lang === 'bn';
   const brandColor = store.primary_color || '#F85606';
   const brandText = getContrastTextColor(brandColor);
@@ -89,6 +90,7 @@ export function VexisoAiDrawer({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [gatewayDisconnected, setGatewayDisconnected] = useState(false);
+  const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function VexisoAiDrawer({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useBackLayer(open, onClose);
+  useBodyScrollLock(open);
 
   useEffect(() => {
     setLogoFailed(false);
@@ -123,9 +126,30 @@ export function VexisoAiDrawer({
 
   const speechSupported = Boolean(getSpeechRecognitionCtor());
 
-  const disconnectedMessage = isBn
-    ? 'AI Assistant gateway is not connected yet — ভয়েস বা টেক্সটের মাধ্যমে নিরাপদে স্টোর নিয়ন্ত্রণ করতে Edge Function এবং সার্ভার API key সংযুক্ত করুন।'
-    : 'AI Assistant gateway is not connected yet — connect the Edge Function & server API key to control your store securely via voice/text.';
+  const disconnectedMessage =
+    gatewayNotice ||
+    (isBn
+      ? 'সেলার AI অ্যাসিস্ট্যান্ট এখনই চালু নেই — সেবাটি যুক্ত হলে এখান থেকে ভয়েস বা টেক্সটে আপনার স্টোর পরিচালনা করতে পারবেন।'
+      : 'Seller AI Assistant is not connected yet — once enabled for your store, you can manage orders and products securely via voice or text.');
+
+  const appendAssistantError = (errText: string) => {
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `err-${Date.now()}`,
+        role: 'system',
+        text: errText,
+        createdAt: formatTimeNow(lang),
+      },
+    ]);
+  };
+
+  const syncTextareaHeight = (el: HTMLTextAreaElement) => {
+    el.style.height = 'auto';
+    const nextHeight = Math.min(el.scrollHeight, 140);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > 140 ? 'auto' : 'hidden';
+  };
 
   const getAuthHeader = async (): Promise<Record<string, string>> => {
     try {
@@ -172,11 +196,7 @@ export function VexisoAiDrawer({
           if (textareaRef.current) {
             window.requestAnimationFrame(() => {
               if (!textareaRef.current) return;
-              textareaRef.current.style.height = 'auto';
-              textareaRef.current.style.height = `${Math.min(
-                textareaRef.current.scrollHeight,
-                140
-              )}px`;
+              syncTextareaHeight(textareaRef.current);
             });
           }
         }
@@ -213,16 +233,14 @@ export function VexisoAiDrawer({
       id: `u-${Date.now()}`,
       role: 'user',
       text: clean,
-      createdAt: new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      createdAt: formatTimeNow(lang),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.overflowY = 'hidden';
     }
     setSending(true);
     setVoiceError(null);
@@ -246,12 +264,15 @@ export function VexisoAiDrawer({
       const contentType = response.headers.get('content-type') || '';
       const isJson = contentType.includes('application/json');
 
-      if (!response.ok || !isJson) {
+      if (!isJson) {
+        setGatewayNotice(null);
         setGatewayDisconnected(true);
         return;
       }
 
       const data = (await response.json()) as {
+        ok?: boolean;
+        notDeployed?: boolean;
         reply?: string;
         message?: string;
         error?: string;
@@ -262,15 +283,30 @@ export function VexisoAiDrawer({
         action_details?: string[];
       };
 
-      if (data.error && !data.reply && !data.message) {
+      if (response.status === 503 || data.notDeployed) {
+        setGatewayNotice(typeof data.error === 'string' && data.error.trim() ? data.error.trim() : null);
         setGatewayDisconnected(true);
         return;
       }
 
+      if (!response.ok || data.ok === false || (data.error && !data.reply && !data.message)) {
+        setGatewayDisconnected(false);
+        setGatewayNotice(null);
+        const serverErr =
+          typeof data.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : isBn
+              ? 'দুঃখিত, অনুরোধটি সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+              : 'Sorry, your request could not be completed. Please try again.';
+        appendAssistantError(serverErr);
+        return;
+      }
+
       setGatewayDisconnected(false);
+      setGatewayNotice(null);
       const replyText =
         (data.reply || data.message || '').trim() ||
-        (isBn ? 'সার্ভার থেকে কোনো উত্তর পাওয়া যায়নি।' : 'No response received from AI gateway.');
+        (isBn ? 'সার্ভার থেকে কোনো উত্তর পাওয়া যায়নি।' : 'No response received from the assistant.');
 
       const pendingAction: AiPendingAction | undefined =
         data.requires_confirmation && data.action_id
@@ -291,14 +327,12 @@ export function VexisoAiDrawer({
           id: `a-${Date.now()}`,
           role: 'assistant',
           text: replyText,
-          createdAt: new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          createdAt: formatTimeNow(lang),
           pendingAction,
         },
       ]);
     } catch {
+      setGatewayNotice(null);
       setGatewayDisconnected(true);
     } finally {
       setSending(false);
@@ -330,12 +364,39 @@ export function VexisoAiDrawer({
       });
 
       const contentType = response.headers.get('content-type') || '';
-      if (!response.ok || !contentType.includes('application/json')) {
+      if (!contentType.includes('application/json')) {
+        setGatewayNotice(null);
         setGatewayDisconnected(true);
         return;
       }
 
-      const data = (await response.json()) as { reply?: string; message?: string };
+      const data = (await response.json()) as {
+        ok?: boolean;
+        notDeployed?: boolean;
+        error?: string;
+        reply?: string;
+        message?: string;
+      };
+
+      if (response.status === 503 || data.notDeployed) {
+        setGatewayNotice(typeof data.error === 'string' && data.error.trim() ? data.error.trim() : null);
+        setGatewayDisconnected(true);
+        return;
+      }
+
+      if (!response.ok || data.ok === false || (data.error && !data.reply && !data.message)) {
+        const serverErr =
+          typeof data.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : isBn
+              ? 'কাজটি সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+              : 'Could not complete this action. Please try again.';
+        appendAssistantError(serverErr);
+        return;
+      }
+
+      setGatewayDisconnected(false);
+      setGatewayNotice(null);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === msgId && m.pendingAction
@@ -357,14 +418,12 @@ export function VexisoAiDrawer({
             id: `sys-${Date.now()}`,
             role: 'assistant',
             text: String(data.reply || data.message),
-            createdAt: new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
+            createdAt: formatTimeNow(lang),
           },
         ]);
       }
     } catch {
+      setGatewayNotice(null);
       setGatewayDisconnected(true);
     } finally {
       setConfirmBusyId(null);
@@ -374,7 +433,11 @@ export function VexisoAiDrawer({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -389,7 +452,7 @@ export function VexisoAiDrawer({
       className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-slate-900/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Vexiso Seller AI"
+      aria-label="MASTAR WEB SELLER AI"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -418,7 +481,7 @@ export function VexisoAiDrawer({
               {showAiLogo ? (
                 <img
                   src={aiLogoUrl || ''}
-                  alt="Vexiso Seller AI"
+                  alt="MASTAR WEB SELLER AI"
                   className="w-7 h-7 object-contain"
                   onError={() => setLogoFailed(true)}
                 />
@@ -428,7 +491,7 @@ export function VexisoAiDrawer({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                {isBn ? 'Vexiso সেলার AI' : 'Vexiso Seller AI'}
+                {isBn ? 'MASTAR WEB SELLER AI' : 'MASTAR WEB SELLER AI'}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {isBn
@@ -445,10 +508,11 @@ export function VexisoAiDrawer({
                 onClick={() => {
                   setMessages([]);
                   setGatewayDisconnected(false);
+                  setGatewayNotice(null);
                 }}
                 title={isBn ? 'সেশন পরিষ্কার করুন' : 'Clear session'}
                 aria-label={isBn ? 'সেশন পরিষ্কার করুন' : 'Clear session'}
-                className="w-9 h-9 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer transition-colors"
+                className="w-9 h-9 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -489,7 +553,7 @@ export function VexisoAiDrawer({
                 {showAiLogo ? (
                   <img
                     src={aiLogoUrl || ''}
-                    alt="Vexiso AI"
+                    alt="MASTAR AI"
                     className="w-8 h-8 object-contain"
                     onError={() => setLogoFailed(true)}
                   />
@@ -513,14 +577,15 @@ export function VexisoAiDrawer({
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {isBn
-                    ? 'সার্ভার /api/ai-assistant গেটওয়ের সাথে সংযুক্ত'
-                    : 'Connects securely to POST /api/ai-assistant'}
+                    ? 'আপনার দোকানের তথ্য সম্পূর্ণ নিরাপদ ও সুরক্ষিত'
+                    : 'Your store data stays private & protected'}
                 </span>
               </div>
             </div>
           ) : (
             messages.map((msg) => {
               const isUser = msg.role === 'user';
+              const isSystem = msg.role === 'system';
               return (
                 <div
                   key={msg.id}
@@ -535,7 +600,9 @@ export function VexisoAiDrawer({
                     className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-2xs ${
                       isUser
                         ? 'rounded-br-sm'
-                        : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100'
+                        : isSystem
+                          ? 'bg-rose-50 border border-rose-200 text-rose-800 rounded-bl-sm dark:bg-rose-950/40 dark:border-rose-800/70 dark:text-rose-200'
+                          : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100'
                     }`}
                   >
                     <p>{msg.text}</p>
@@ -671,26 +738,24 @@ export function VexisoAiDrawer({
             <textarea
               ref={textareaRef}
               rows={1}
-              enterKeyHint="enter"
+              enterKeyHint="send"
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
-                const el = e.currentTarget;
-                el.style.height = 'auto';
-                el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+                syncTextareaHeight(e.currentTarget);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void handleSend();
                 }
               }}
               placeholder={
                 isBn
-                  ? 'কমান্ড লিখুন... (নতুন লাইনের জন্য Enter)'
-                  : 'Type a command... (Enter for new line)'
+                  ? 'কমান্ড লিখুন...'
+                  : 'Ask your store assistant...'
               }
-              className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-teal-600 resize-none overflow-y-auto leading-relaxed"
+              className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-teal-600 resize-none overflow-hidden leading-snug"
             />
 
             <button

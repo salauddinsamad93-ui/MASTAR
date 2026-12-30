@@ -554,8 +554,8 @@ export default function StoreAssistantDrawer({
                 <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                 <span>
                   {language === "bn"
-                    ? "লাইভ এআই গেটওয়ে (Edge Function) যুক্ত না থাকা পর্যন্ত কোনো স্বয়ংক্রিয় বা ভুয়া উত্তর দেওয়া হবে না।"
-                    : "Connected directly to /api/ai-assistant. Until the live Edge Function gateway is deployed, an honest notice will appear instead of simulated replies."}
+                    ? "এআই অ্যাসিস্ট্যান্ট সাময়িকভাবে অনুপলব্ধ হলে আপনি সরাসরি লাইভ চ্যাটে আমাদের সাথে কথা বলতে পারবেন।"
+                    : "If the AI assistant is temporarily unavailable, you can reach us anytime via Live Chat."}
                 </span>
               </div>
             </div>

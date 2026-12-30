@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronDown, Search, X } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { BUSINESS_CATEGORIES, getCategoryLabel } from '../lib/i18n';
-import { Language } from '../types/vexiso';
+import { Language } from '../types/mastar';
 
 interface CategoryMultiSelectProps {
   selected: string[];
@@ -30,6 +30,7 @@ export function CategoryMultiSelect({
   const { goBack } = useBackNav();
 
   useBackLayer(open, () => setOpen(false), { modalKey: 'category-multi-select' });
+  useBodyScrollLock(open);
 
   const hasLimit = typeof maxSelection === 'number' && maxSelection > 0;
   const atLimit = hasLimit && selected.length >= maxSelection;

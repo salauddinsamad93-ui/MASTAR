@@ -74,7 +74,10 @@ interface SettingsPageProps {
     email: string;
   }) => void;
   onUpdateAddress: (address: CustomerAddress) => void;
-  onChangePassword: (currentPw: string, nextPw: string) => boolean;
+  onChangePassword: (
+    currentPw: string,
+    nextPw: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   onLogout: () => void;
   onDeleteAccountAndData?: () => Promise<{ ok: boolean; errorMessage?: string }>;
   onOpenAuth: (tab?: "login" | "register") => void;
@@ -246,11 +249,13 @@ export default function SettingsPage({
     }
   };
 
+  const forceCloseDeleteAccountRef = React.useRef(false);
   const { closeLayer: closeDeleteAccountLayer } = useModalHistoryLayer(
     "settings-delete-account-confirm",
     confirmDeleteAccountOpen,
     () => {
-      if (!isDeletingAccount) {
+      if (forceCloseDeleteAccountRef.current || !isDeletingAccount) {
+        forceCloseDeleteAccountRef.current = false;
         setConfirmDeleteAccountOpen(false);
       }
     },
@@ -269,6 +274,7 @@ export default function SettingsPage({
         );
         return;
       }
+      forceCloseDeleteAccountRef.current = true;
       closeDeleteAccountLayer();
     } finally {
       setIsDeletingAccount(false);
@@ -359,7 +365,7 @@ export default function SettingsPage({
     setTimeout(() => setNotifSavedNotice(false), 2200);
   };
 
-  const handleSubmitPassword = (e: React.FormEvent) => {
+  const handleSubmitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPwError("");
     if (newPassword.length < 6) {
@@ -378,12 +384,13 @@ export default function SettingsPage({
       );
       return;
     }
-    const ok = onChangePassword(currentPassword, newPassword);
-    if (!ok) {
+    const result = await onChangePassword(currentPassword, newPassword);
+    if (!result.ok) {
       setPwError(
-        language === "bn"
-          ? "বর্তমান পাসওয়ার্ডটি সঠিক নয়।"
-          : "Current password is incorrect."
+        result.error ||
+          (language === "bn"
+            ? "বর্তমান পাসওয়ার্ডটি সঠিক নয়।"
+            : "Current password is incorrect.")
       );
       return;
     }
@@ -752,17 +759,18 @@ export default function SettingsPage({
                     <button
                       type="button"
                       role="switch"
+                      aria-label={item.title}
                       aria-checked={enabled}
                       onClick={() => {
                         setSuppressedKey(null);
                         handleToggleNotifPref(item.key);
                       }}
                       className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-                        enabled ? "bg-brand" : "bg-zinc-300"
+                        enabled ? "bg-brand" : "bg-zinc-300 dark:bg-zinc-600"
                       }`}
                     >
                       <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                        className={`keep-light inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
                           enabled ? "translate-x-5.5" : "translate-x-0.5"
                         }`}
                       />
@@ -1147,9 +1155,13 @@ export default function SettingsPage({
           ? language === "bn"
             ? `লাইভ চ্যাট (${unreadChatCount} নতুন) ও নীতিমালা`
             : `Live Chat (${unreadChatCount} new) & policies`
+          : Boolean(store.telegramNumber || store.supportLinks?.telegram)
+          ? language === "bn"
+            ? "লাইভ চ্যাট, টেলিগ্রাম ও নীতিমালা"
+            : "Live Chat, Telegram & store policies"
           : language === "bn"
-          ? "লাইভ চ্যাট, টেলিগ্রাম ও নীতিমালা"
-          : "Live Chat, Telegram & store policies",
+          ? "লাইভ চ্যাট ও নীতিমালা"
+          : "Live Chat & store policies",
     },
   ];
 

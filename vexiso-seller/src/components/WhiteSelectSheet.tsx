@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronDown, Search, X } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
-import { Language } from '../types/vexiso';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { Language } from '../types/mastar';
 
 export interface WhiteSelectOption {
   value: string;
@@ -54,6 +54,7 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
   useBackLayer(open, () => setOpen(false), {
     modalKey: `white-select:${title || ariaLabel || 'sheet'}`,
   });
+  useBodyScrollLock(open);
 
   const selectedOption = options.find((opt) => opt.value === value);
   const showSearch = searchable ?? options.length > 7;

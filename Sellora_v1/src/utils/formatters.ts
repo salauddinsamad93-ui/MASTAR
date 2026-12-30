@@ -56,19 +56,22 @@ export function isProductFreeDelivery(
     }
   }
 
-  if (
-    store &&
-    store.advancePaymentDiscount > 0 &&
-    product.compare_at_price > product.selling_price
-  ) {
-    return true;
-  }
-
   return false;
 }
 
 export function normalizeBDPhone(phone: string): string {
-  return (phone || "").replace(/[\s-]/g, "");
+  const digits = (phone || "").replace(/[^\d]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00880") && digits.length === 15) {
+    return `0${digits.slice(5)}`;
+  }
+  if (digits.startsWith("880") && digits.length === 13) {
+    return `0${digits.slice(3)}`;
+  }
+  if (digits.length === 10 && digits.startsWith("1")) {
+    return `0${digits}`;
+  }
+  return digits;
 }
 
 export function validateBDPhone(phone: string): boolean {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -32,11 +32,12 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import {
   COPY,
   formatDateTime,
+  formatNumber,
   formatTaka,
   getPending12hRemaining,
   ORDER_STATUS_META,
@@ -67,10 +68,16 @@ import {
   ReturnRequestStatus,
   ReviewRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
-import { CreateManualOrderScreen, PosReceiptModal } from './CreateManualOrderScreen';
 import { ResilientProductImage } from './ResilientProductImage';
+
+const CreateManualOrderScreen = lazy(() =>
+  import('./CreateManualOrderScreen').then((m) => ({ default: m.CreateManualOrderScreen }))
+);
+const PosReceiptModal = lazy(() =>
+  import('./CreateManualOrderScreen').then((m) => ({ default: m.PosReceiptModal }))
+);
 import {
   RETURN_STATUS_META,
   RETURN_TYPE_META,
@@ -371,6 +378,9 @@ export function OrdersView({
   useBackLayer(Boolean(deleteReturnTarget), () => setDeleteReturnTarget(null), {
     modalKey: 'delete-return',
   });
+  useBodyScrollLock(
+    Boolean(invoiceOrder || posReceiptOrder || courierOrder || lightboxPhoto)
+  );
 
   const courierConfig = useMemo(
     () => normalizeCourierConfig(store?.courier_config ?? store?.payment_config?.courier_config),
@@ -1242,7 +1252,7 @@ export function OrdersView({
 
         {/* Sleek Channel Filter Bar (All | Online | In Shop | Return & Refund) + Square "+" Button + Date Filter */}
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto w-full sm:w-auto">
-          <div className="flex items-start sm:items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl flex-1 sm:flex-initial min-w-0 dark:bg-slate-800 dark:border-slate-700">
               <button
                 type="button"
@@ -1258,7 +1268,7 @@ export function OrdersView({
               >
                 <span>{lang === 'bn' ? 'সব' : 'All'}</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-[#EF4444] text-white leading-none">
-                  {channelCounts.all}
+                  {formatNumber(channelCounts.all, lang)}
                 </span>
               </button>
 
@@ -1277,7 +1287,7 @@ export function OrdersView({
                 <Globe className="w-3.5 h-3.5 text-indigo-600" />
                 <span>{lang === 'bn' ? 'অনলাইন' : 'Online'}</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-[#EF4444] text-white leading-none">
-                  {channelCounts.online}
+                  {formatNumber(channelCounts.online, lang)}
                 </span>
               </button>
 
@@ -1296,7 +1306,7 @@ export function OrdersView({
                 <Store className="w-3.5 h-3.5 text-orange-600" />
                 <span>{lang === 'bn' ? 'দোকানে' : 'In Shop'}</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-[#EF4444] text-white leading-none">
-                  {channelCounts.inShop}
+                  {formatNumber(channelCounts.inShop, lang)}
                 </span>
               </button>
 
@@ -1313,7 +1323,7 @@ export function OrdersView({
                   <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
                   <span>{lang === 'bn' ? 'রিটার্ন ও রিফান্ড' : 'Return & Refund'}</span>
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-[#EF4444] text-white leading-none">
-                    {pendingReturnCount}
+                    {formatNumber(pendingReturnCount, lang)}
                   </span>
                 </button>
               )}
@@ -1339,9 +1349,10 @@ export function OrdersView({
                 backgroundColor: store?.primary_color || '#F85606',
                 color: '#FFFFFF',
               }}
-              className="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center shadow-md hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full sm:w-auto px-3.5 sm:px-4 rounded-xl shrink-0 text-xs sm:text-sm font-semibold shadow-md hover:brightness-105 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-5 h-5 text-white stroke-[2.5]" />
+              <Plus className="w-4 h-4 text-white stroke-[2.5] shrink-0" />
+              <span>{lang === 'bn' ? 'নতুন অর্ডার' : 'Create Order'}</span>
             </button>
           </div>
 
@@ -1428,7 +1439,7 @@ export function OrdersView({
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
-            className="p-1 text-rose-700 hover:bg-rose-100 rounded cursor-pointer shrink-0"
+            className="p-1 text-rose-700 hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-900/50 rounded cursor-pointer shrink-0"
             aria-label="Dismiss error"
           >
             <X className="w-3.5 h-3.5" />
@@ -1642,7 +1653,7 @@ export function OrdersView({
                               onClick={() => setDeleteReturnTarget(req)}
                               title={lang === 'bn' ? 'অনুরোধ মুছুন' : 'Delete Request'}
                               aria-label={lang === 'bn' ? 'অনুরোধ মুছুন' : 'Delete Request'}
-                              className="w-[38px] h-[38px] rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+                              className="w-[38px] h-[38px] rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:border-rose-800/70 dark:hover:text-rose-300"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1652,7 +1663,7 @@ export function OrdersView({
                               onClick={() => setDeleteTarget(linkedOrder)}
                               title={lang === 'bn' ? 'অর্ডার মুছুন' : 'Delete Order'}
                               aria-label={lang === 'bn' ? 'অর্ডার মুছুন' : 'Delete Order'}
-                              className="w-[38px] h-[38px] rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+                              className="w-[38px] h-[38px] rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:border-rose-800/70 dark:hover:text-rose-300"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1826,7 +1837,7 @@ export function OrdersView({
                   setEndDate('');
                   setDateFilter('all');
                 }}
-                className="inline-flex items-center justify-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 bg-slate-100 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 rounded-xl active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer dark:text-slate-400 dark:bg-slate-800"
+                className="inline-flex items-center justify-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 bg-slate-100 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 rounded-xl active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700 dark:hover:bg-rose-950/40 dark:hover:border-rose-800/70 dark:hover:text-rose-300"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>{lang === 'bn' ? 'মুছুন' : 'Clear'}</span>
@@ -2237,7 +2248,9 @@ export function OrdersView({
                         {pending12h && (
                           <span
                             className={`inline-flex items-center gap-1 font-mono font-semibold tabular-nums ${
-                              pending12h.isUrgent ? 'text-rose-700' : 'text-amber-700'
+                              pending12h.isUrgent
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : 'text-amber-700 dark:text-amber-400'
                             }`}
                           >
                             <Clock className="w-3.5 h-3.5" />
@@ -3477,35 +3490,39 @@ export function OrdersView({
         )}
 
       {/* Full-Screen Colorful Manual / POS Create Order Screen */}
-      <CreateManualOrderScreen
-        open={manualModalOpen}
-        storeId={storeId}
-        store={store}
-        lang={lang}
-        products={products}
-        existingOrders={orders}
-        onClose={() => setManualModalOpen(false)}
-        onOrderSaved={(createdOrder, updatedProducts) => {
-          onProductsChange?.(updatedProducts);
-          onManualOrderCreated?.(createdOrder);
-          onOrdersChange([createdOrder, ...orders]);
-          setLastCreatedOrder(createdOrder);
-          setManualModalOpen(false);
-          setSectionTab('orders');
-          setBannerMsg(
-            lang === 'bn'
-              ? `অর্ডার #${createdOrder.order_number || createdOrder.order_code} সফলভাবে সেভ হয়েছে এবং স্টক আপডেট করা হয়েছে।`
-              : `Order #${createdOrder.order_number || createdOrder.order_code} saved and inventory updated.`
-          );
-        }}
-        onOpenInvoicePreview={(draftOrSaved) => {
-          setCopiedSlip(false);
-          setInvoiceOrder(draftOrSaved);
-        }}
-        onOpenPosReceiptPreview={(draftOrSaved) => {
-          setPosReceiptOrder(draftOrSaved);
-        }}
-      />
+      {manualModalOpen && (
+        <Suspense fallback={null}>
+          <CreateManualOrderScreen
+            open={manualModalOpen}
+            storeId={storeId}
+            store={store}
+            lang={lang}
+            products={products}
+            existingOrders={orders}
+            onClose={() => setManualModalOpen(false)}
+            onOrderSaved={(createdOrder, updatedProducts) => {
+              onProductsChange?.(updatedProducts);
+              onManualOrderCreated?.(createdOrder);
+              onOrdersChange([createdOrder, ...orders]);
+              setLastCreatedOrder(createdOrder);
+              setManualModalOpen(false);
+              setSectionTab('orders');
+              setBannerMsg(
+                lang === 'bn'
+                  ? `অর্ডার #${createdOrder.order_number || createdOrder.order_code} সফলভাবে সেভ হয়েছে এবং স্টক আপডেট করা হয়েছে।`
+                  : `Order #${createdOrder.order_number || createdOrder.order_code} saved and inventory updated.`
+              );
+            }}
+            onOpenInvoicePreview={(draftOrSaved) => {
+              setCopiedSlip(false);
+              setInvoiceOrder(draftOrSaved);
+            }}
+            onOpenPosReceiptPreview={(draftOrSaved) => {
+              setPosReceiptOrder(draftOrSaved);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Clean Bright-White Return & Refund Review / Action Bottom Sheet */}
       <ReturnReviewSheet
@@ -3524,12 +3541,14 @@ export function OrdersView({
 
       {/* Compact 80mm Thermal POS Receipt Modal */}
       {posReceiptOrder && (
-        <PosReceiptModal
-          order={posReceiptOrder}
-          store={store}
-          lang={lang}
-          onClose={() => setPosReceiptOrder(null)}
-        />
+        <Suspense fallback={null}>
+          <PosReceiptModal
+            order={posReceiptOrder}
+            store={store}
+            lang={lang}
+            onClose={() => setPosReceiptOrder(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

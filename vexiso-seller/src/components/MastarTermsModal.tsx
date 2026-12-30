@@ -10,10 +10,10 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
-import { Language } from '../types/vexiso';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { Language } from '../types/mastar';
 
-interface VexisoTermsModalProps {
+interface MastarTermsModalProps {
   open: boolean;
   lang: Language;
   onClose: () => void;
@@ -67,25 +67,30 @@ const TERMS_SECTIONS = [
     enTitle: '5. Seller Legal & Financial Liability',
     bnTitle: '৫. সেলারের আইনি ও আর্থিক দায়বদ্ধতা',
     enBody:
-      'Each seller operates as an independent merchant of record and bears sole legal, tax/VAT, warranty, refund, and consumer-rights responsibility for all products sold and orders fulfilled through their Vexiso store. Vexiso acts strictly as a software technology provider and reserves the right to suspend or terminate any store that violates these terms.',
+      'Each seller operates as an independent merchant of record and bears sole legal, tax/VAT, warranty, refund, and consumer-rights responsibility for all products sold and orders fulfilled through their MASTAR store. MASTAR acts strictly as a software technology provider and reserves the right to suspend or terminate any store that violates these terms.',
     bnBody:
-      'প্রতিটি সেলার স্বাধীন ব্যবসায়ী হিসেবে নিজ দোকানের সব পণ্য, ট্যাক্স/ভ্যাট, ওয়ারেন্টি, রিফান্ড ও ভোক্তা অধিকার সংক্রান্ত সম্পূর্ণ আইনি ও আর্থিক দায়ভার বহন করবেন। Vexiso কেবল সফটওয়্যার প্ল্যাটফর্ম প্রদানকারী হিসেবে কাজ করে এবং নীতিমালা ভঙ্গকারী যেকোনো দোকান স্থগিত বা বন্ধ করার অধিকার সংরক্ষণ করে।',
+      'প্রতিটি সেলার স্বাধীন ব্যবসায়ী হিসেবে নিজ দোকানের সব পণ্য, ট্যাক্স/ভ্যাট, ওয়ারেন্টি, রিফান্ড ও ভোক্তা অধিকার সংক্রান্ত সম্পূর্ণ আইনি ও আর্থিক দায়ভার বহন করবেন। MASTAR কেবল সফটওয়্যার প্ল্যাটফর্ম প্রদানকারী হিসেবে কাজ করে এবং নীতিমালা ভঙ্গকারী যেকোনো দোকান স্থগিত বা বন্ধ করার অধিকার সংরক্ষণ করে।',
   },
 ];
 
-export function VexisoTermsModal({
+export function MastarTermsModal({
   open,
   lang,
   onClose,
   onAccept,
-}: VexisoTermsModalProps) {
+}: MastarTermsModalProps) {
   const { stepBack } = useBackNav();
   useBackLayer(open, onClose);
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -100,8 +105,8 @@ export function VexisoTermsModal({
       aria-modal="true"
       aria-label={
         lang === 'bn'
-          ? 'Vexiso সেলার শর্তাবলী ও নীতিমালা'
-          : 'Vexiso Seller Terms, Prohibited Items & Privacy Policy'
+          ? 'MASTAR WEB SELLER শর্তাবলী ও নীতিমালা'
+          : 'MASTAR WEB SELLER Terms, Prohibited Items & Privacy Policy'
       }
       onClick={onClose}
     >
@@ -126,12 +131,12 @@ export function VexisoTermsModal({
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate dark:text-slate-100">
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 leading-snug dark:text-slate-100">
                 {lang === 'bn'
-                  ? 'Vexiso সেলার শর্তাবলী ও প্রাইভেসি পলিসি'
-                  : 'Vexiso Seller Terms & Platform Policies'}
+                  ? 'MASTAR WEB SELLER শর্তাবলী ও প্রাইভেসি পলিসি'
+                  : 'MASTAR WEB SELLER Terms & Platform Policies'}
               </h2>
-              <p className="text-[11px] text-slate-500 truncate dark:text-slate-400">
+              <p className="text-[11px] text-slate-500 leading-snug mt-0.5 dark:text-slate-400">
                 {lang === 'bn'
                   ? 'সেলার শর্তাবলী, নিষিদ্ধ পণ্য নীতি এবং ক্রেতার তথ্যের সুরক্ষা'
                   : 'Seller Terms & Conditions, Prohibited Items Policy & Privacy Policy'}
@@ -154,8 +159,8 @@ export function VexisoTermsModal({
             <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
             <span>
               {lang === 'bn'
-                ? 'Vexiso প্ল্যাটফর্মে অনলাইন দোকান পরিচালনা করতে সকল সেলারকে নিচের নীতিমালা ও আইনি দায়বদ্ধতা মেনে চলতে হবে।'
-                : 'By creating or operating a store on Vexiso, you legally agree to uphold these merchant standards, prohibited-item bans, and customer data privacy protections.'}
+                ? 'MASTAR প্ল্যাটফর্মে অনলাইন দোকান পরিচালনা করতে সকল সেলারকে নিচের নীতিমালা ও আইনি দায়বদ্ধতা মেনে চলতে হবে।'
+                : 'By creating or operating a store on MASTAR, you legally agree to uphold these merchant standards, prohibited-item bans, and customer data privacy protections.'}
             </span>
           </div>
 
@@ -210,7 +215,7 @@ export function VexisoTermsModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] px-5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
+              className="min-h-[40px] px-5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-lg cursor-pointer"
             >
               {lang === 'bn' ? 'বুঝেছি / বন্ধ করুন' : 'Close'}
             </button>

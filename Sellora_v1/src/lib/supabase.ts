@@ -38,7 +38,7 @@ import {
 import { processImageFile } from "../utils/imageUpload";
 
 const DEFAULT_SUBDOMAIN = "deshbajar.vexiso.com";
-const VEXISO_ROOT_SUFFIX = ".vexiso.com";
+const TENANT_ROOT_SUFFIX = ".vexiso.com";
 const DEFAULT_FALLBACK_THEME_COLOR = "#18181b";
 
 export const RESOLVED_SUPABASE_URL = (
@@ -285,10 +285,10 @@ export function formatSubdomainTitleCase(subdomain: string): string {
  * Extracts the tenant slug prefix if hostname ends with `.vexiso.com`.
  * Example: "deshbajar.vexiso.com" -> "deshbajar".
  */
-export function extractVexisoSubdomainSlug(hostname: string): string | null {
+export function extractSubdomainSlug(hostname: string): string | null {
   const cleanHost = hostname.trim().toLowerCase().replace(/:\d+$/, "");
-  if (!cleanHost.endsWith(VEXISO_ROOT_SUFFIX)) return null;
-  const prefix = cleanHost.slice(0, -VEXISO_ROOT_SUFFIX.length).trim();
+  if (!cleanHost.endsWith(TENANT_ROOT_SUFFIX)) return null;
+  const prefix = cleanHost.slice(0, -TENANT_ROOT_SUFFIX.length).trim();
   if (!prefix || prefix === "www") return null;
   return prefix;
 }
@@ -308,13 +308,13 @@ export function resolveCurrentTenantSlugKey(): string {
     const params = new URLSearchParams(window.location.search);
     const storeSlug = params.get("store")?.trim().toLowerCase();
     if (storeSlug) {
-      return storeSlug.endsWith(VEXISO_ROOT_SUFFIX)
-        ? storeSlug.slice(0, -VEXISO_ROOT_SUFFIX.length)
+      return storeSlug.endsWith(TENANT_ROOT_SUFFIX)
+        ? storeSlug.slice(0, -TENANT_ROOT_SUFFIX.length)
         : storeSlug.split(".")[0] || storeSlug;
     }
     const storeId = params.get("store_id")?.trim();
     if (storeId) return storeId;
-    const hostSlug = extractVexisoSubdomainSlug(window.location.hostname);
+    const hostSlug = extractSubdomainSlug(window.location.hostname);
     if (hostSlug) return hostSlug;
   } catch {
     // ignore URL parse error
@@ -324,7 +324,7 @@ export function resolveCurrentTenantSlugKey(): string {
 
 function getThemeCacheKey(slugKey: string): string {
   const clean = slugKey.trim().toLowerCase() || "default";
-  return `vexiso_store_theme_${clean}`;
+  return `mastar_store_theme_${clean}`;
 }
 
 export function readCachedStoreTheme(slugKey?: string): CachedStoreTheme | null {
@@ -372,7 +372,7 @@ export function cleanupRenamedStoreThemeCache(
       const toRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (!key || !key.startsWith("vexiso_store_theme_")) continue;
+        if (!key || !key.startsWith("mastar_store_theme_")) continue;
         if (cleanNew && key === getThemeCacheKey(cleanNew)) continue;
         if (key === getThemeCacheKey(cleanId)) continue;
         try {
@@ -590,10 +590,10 @@ function rowMatchesSlug(row: Record<string, unknown>, rawSlug: string): boolean 
   const cleanInput = rawSlug.trim().toLowerCase();
   if (!cleanInput) return false;
 
-  const baseSlug = cleanInput.endsWith(VEXISO_ROOT_SUFFIX)
-    ? cleanInput.slice(0, -VEXISO_ROOT_SUFFIX.length)
+  const baseSlug = cleanInput.endsWith(TENANT_ROOT_SUFFIX)
+    ? cleanInput.slice(0, -TENANT_ROOT_SUFFIX.length)
     : cleanInput.split(".")[0];
-  const fullSubdomain = `${baseSlug}${VEXISO_ROOT_SUFFIX}`;
+  const fullSubdomain = `${baseSlug}${TENANT_ROOT_SUFFIX}`;
 
   const subdomain =
     typeof row.subdomain === "string" ? row.subdomain.trim().toLowerCase() : "";
@@ -1968,7 +1968,7 @@ export function normalizeSupabaseProduct(row: Record<string, unknown>): Product 
     row.stock ?? row.stock_quantity ?? row.quantity ?? row.inventory;
   const stock =
     rawStock === undefined || rawStock === null || rawStock === ""
-      ? 12
+      ? 0
       : Math.max(0, Number(rawStock) || 0);
   const reviews = normalizeReviews(row);
   const reviewCount =
@@ -2176,7 +2176,7 @@ function resolveStoreRowFromList(
 } {
   const urlStoreId = query.storeId?.trim() || "";
   const hostSlug = query.hostname
-    ? extractVexisoSubdomainSlug(query.hostname)
+    ? extractSubdomainSlug(query.hostname)
     : null;
   const effectiveSlug = (query.storeSlug?.trim() || hostSlug || "").toLowerCase();
 
@@ -2253,7 +2253,61 @@ export async function fetchStorefrontDataFromSupabase(
   const hasValidKey = isConfiguredValue(supabaseAnonKey);
   const urlPreview = supabaseUrl ? supabaseUrl.slice(0, 25) : "(missing)";
 
-  // 1. Direct browser Supabase client when VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY are configured
+  // 1. Prefer sanitized server storefront endpoint (strips buying_price/min_price before reaching browser)
+  try {
+    const apiParams = new URLSearchParams({ _t: String(Date.now()) });
+    if (query.storeId?.trim()) apiParams.set("store_id", query.storeId.trim());
+    if (query.storeSlug?.trim()) apiParams.set("store", query.storeSlug.trim());
+    if (hostname) apiParams.set("host", hostname);
+    const apiRes = await fetch(`/api/storefront?${apiParams.toString()}`, {
+      cache: "no-store",
+      credentials: "include",
+    });
+    if (apiRes.ok) {
+      const data = (await apiRes.json()) as {
+        store?: Record<string, unknown> | null;
+        storeId?: string;
+        storeCount?: number;
+        urlPreview?: string;
+        errorMessage?: string | null;
+        products?: Record<string, unknown>[];
+        banners?: Record<string, unknown>[];
+        connected?: boolean;
+      };
+      if (data && data.connected) {
+        const resolvedId = data.storeId || "";
+        const store = normalizeSupabaseStore(data.store || null, resolvedId);
+        const matchingProducts = Array.isArray(data.products)
+          ? data.products
+              .map(normalizeSupabaseProduct)
+              .filter((p) => p.id.length > 0 && p.name.length > 0)
+          : [];
+        const tableBanners = Array.isArray(data.banners)
+          ? data.banners
+              .map(normalizeSupabaseBanner)
+              .filter((b) => b.id.length > 0 && (b.title.length > 0 || b.image.length > 0))
+          : [];
+        return {
+          store,
+          products: matchingProducts,
+          banners: tableBanners,
+          diagnostics: {
+            hasUrl: hasValidUrl,
+            hasAnonKey: hasValidKey,
+            urlPreview: data.urlPreview || urlPreview,
+            storeCount: data.storeCount || 0,
+            productCount: matchingProducts.length,
+            matchedStoreId: resolvedId,
+            errorMessage: data.errorMessage || null,
+          },
+        };
+      }
+    }
+  } catch {
+    // Fall through to direct browser Supabase query only if server route is unreachable
+  }
+
+  // 2. Fallback to direct browser Supabase client (scoped by store_id when resolved)
   if (supabase) {
     try {
       const [storesRes, productsRes] = await Promise.all([
@@ -2877,72 +2931,39 @@ export async function fetchOrdersFromSupabase(params: {
     return { orders: [], errorMessage: null };
   }
 
-  if (supabase) {
-    try {
-      let queryBuilder = supabase.from("orders").select("*");
-      if (storeId) {
-        queryBuilder = queryBuilder.eq("store_id", storeId);
-      }
-      const { data, error } = await queryBuilder;
-      if (error) {
-        return {
-          orders: [],
-          errorMessage: formatSupabaseErrorMessage(error),
-        };
-      }
-      if (!Array.isArray(data)) {
-        return { orders: [], errorMessage: null };
-      }
-
-      const matchedRows = (data as Record<string, unknown>[]).filter((row) =>
-        rowMatchesCustomer(row, customerPhone, customerId)
-      );
-      const sorted = sortRowsNewestFirst(matchedRows);
-      return {
-        orders: sorted.map(normalizeSupabaseOrder),
-        errorMessage: null,
-      };
-    } catch (err) {
-      return {
-        orders: [],
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to fetch orders from Supabase.",
-      };
-    }
-  }
-
+  // Prefer authenticated server endpoint so other customers' orders are never downloaded to the browser
   try {
     const queryParams = new URLSearchParams({
       _t: String(Date.now()),
     });
-    if (customerPhone) queryParams.set("customer_phone", customerPhone);
-    if (customerId) queryParams.set("customer_id", customerId);
     if (storeId) queryParams.set("store_id", storeId);
 
     const response = await fetch(`/api/orders?${queryParams.toString()}`, {
       cache: "no-store",
+      credentials: "include",
       headers: {
         Accept: "application/json",
         "Cache-Control": "no-cache",
       },
     });
-    const payload = (await response.json()) as {
+    if (response.status === 401 || response.status === 403) {
+      return { orders: [], errorMessage: null };
+    }
+    const payload = (await response.json().catch(() => ({}))) as {
       orders?: Record<string, unknown>[];
       connected?: boolean;
       errorMessage?: string | null;
     };
-    if (!response.ok || !payload.connected) {
+    if (response.ok && payload.connected) {
+      const rows = Array.isArray(payload.orders) ? payload.orders : [];
       return {
-        orders: [],
-        errorMessage:
-          payload.errorMessage ||
-          "Supabase is not connected. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.",
+        orders: sortRowsNewestFirst(rows).map(normalizeSupabaseOrder),
+        errorMessage: payload.errorMessage || null,
       };
     }
-    const rows = Array.isArray(payload.orders) ? payload.orders : [];
     return {
-      orders: sortRowsNewestFirst(rows).map(normalizeSupabaseOrder),
-      errorMessage: payload.errorMessage || null,
+      orders: [],
+      errorMessage: payload.errorMessage || "Failed to fetch orders.",
     };
   } catch (err) {
     return {
@@ -2976,131 +2997,16 @@ export async function createOrderInSupabase(
     options?.statusOverride
   );
 
-  if (supabase) {
-    try {
-      // For landing page combo orders, enrich items[0].buying_cost strictly at insert time
-      // without exposing buying cost in storefront catalog state or UI.
-      const mutablePayload: Record<string, unknown> = {
-        ...insertPayload,
-        items: insertPayload.items.map((it) => ({ ...it })),
-      };
-      if (
-        insertPayload.landing_package_name &&
-        insertPayload.items[0]?.product_id &&
-        insertPayload.items[0]?.buying_cost === undefined
-      ) {
-        try {
-          const { data: prodRow } = await supabase
-            .from("products")
-            .select("*")
-            .eq("id", insertPayload.items[0].product_id)
-            .maybeSingle();
-          if (prodRow && typeof prodRow === "object") {
-            const p = prodRow as Record<string, unknown>;
-            const bc = pickOptionalNumber(
-              p.buying_cost,
-              p.buying_price,
-              p.cost_price,
-              p.purchase_price
-            );
-            if (bc !== null && bc >= 0) {
-              const itemsArr = mutablePayload.items as Record<string, unknown>[];
-              if (itemsArr[0]) {
-                itemsArr[0].buying_cost = bc;
-              }
-            }
-          }
-        } catch {
-          // Non-blocking if products row is restricted
-        }
-      }
-
-      const optionalCols = [
-        "promo_code",
-        "promo_discount",
-        "delivery_division",
-        "delivery_district",
-        "delivery_upazila",
-        "landing_package_name",
-        "landing_package_qty",
-        "landing_package_price",
-        "package_discount",
-      ];
-
-      let { data, error } = await supabase
-        .from("orders")
-        .insert([mutablePayload])
-        .select("*");
-
-      let retryCount = 0;
-      while (error && retryCount < optionalCols.length) {
-        const msg = String(error.message || "");
-        const missingCol = optionalCols.find(
-          (col) => col in mutablePayload && new RegExp(`\\b${col}\\b`, "i").test(msg)
-        );
-        if (!missingCol) break;
-        delete mutablePayload[missingCol];
-        const retry = await supabase
-          .from("orders")
-          .insert([mutablePayload])
-          .select("*");
-        data = retry.data;
-        error = retry.error;
-        retryCount += 1;
-      }
-
-      if (error) {
-        return {
-          ok: false,
-          errorMessage: formatSupabaseErrorMessage(error),
-        };
-      }
-
-      if (insertPayload.promo_code) {
-        await incrementPromoCodeUsageInSupabase(
-          insertPayload.store_id,
-          insertPayload.promo_code
-        );
-      }
-
-      const insertedRow =
-        Array.isArray(data) && data.length > 0
-          ? (data[0] as Record<string, unknown>)
-          : null;
-
-      return {
-        ok: true,
-        order: insertedRow
-          ? normalizeSupabaseOrder(insertedRow)
-          : {
-              ...order,
-              order_code: insertPayload.order_code,
-              payment_method: mapDbPaymentMethodToUi(
-                insertPayload.payment_method
-              ),
-              sender_phone: insertPayload.sender_phone,
-              status: "Pending (12h Window)",
-            },
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Unexpected Supabase insert error.",
-      };
-    }
-  }
-
+  // Always submit orders through server endpoint for authoritative price, stock & promo verification
   try {
     const response = await fetch("/api/orders", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(insertPayload),
     });
-    const payload = (await response.json()) as {
+    const payload = (await response.json().catch(() => ({}))) as {
       ok?: boolean;
       connected?: boolean;
       order?: Record<string, unknown>;
@@ -3139,46 +3045,46 @@ export async function createOrderInSupabase(
 
 export async function updateOrderStatusInSupabase(
   orderCode: string,
-  updates: Partial<Pick<Order, "status" | "cancelled_at">>
+  updates: Partial<Pick<Order, "status" | "cancelled_at">>,
+  storeId?: string
 ): Promise<{ ok: boolean; errorMessage?: string }> {
   const dbStatus = updates.status ? mapUiStatusToDb(updates.status) : undefined;
   if (!dbStatus || !orderCode) {
     return { ok: false, errorMessage: "Missing order_code or status." };
   }
 
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .update({ status: dbStatus })
-        .eq("order_code", orderCode);
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to update order status.",
-      };
-    }
-  }
-
+  // Prefer authenticated server endpoint so ownership, cancel window, and cancelled_at are enforced
   try {
     const response = await fetch(`/api/orders/${encodeURIComponent(orderCode)}`, {
       method: "PATCH",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: dbStatus }),
+      body: JSON.stringify({
+        status: dbStatus,
+        cancelled_at: updates.cancelled_at,
+        store_id: storeId,
+      }),
     });
-    const payload = (await response.json()) as { ok?: boolean; error?: string };
-    return { ok: Boolean(payload.ok), errorMessage: payload.error };
+    const payload = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+    };
+    return {
+      ok: Boolean(response.ok && payload.ok),
+      errorMessage:
+        payload.error ||
+        (response.status === 404
+          ? "Order not found or update endpoint unavailable."
+          : undefined),
+    };
   } catch (err) {
     return {
       ok: false,
       errorMessage:
-        err instanceof Error ? err.message : "Failed to update order status.",
+        err instanceof Error
+          ? err.message
+          : "Unable to reach server to update order.",
     };
   }
 }
@@ -3192,64 +3098,27 @@ export async function atomicAutoConfirmOrderInSupabase(
 }> {
   const dbId = (order.db_id || "").trim();
   const orderCode = (order.order_code || order.order_id || "").trim();
+  const storeId = (order.store_id || "").trim();
   if (!dbId && !orderCode) {
     return { confirmed: false, errorMessage: "Missing order identifier." };
-  }
-
-  const pendingStatuses = [
-    "pending",
-    "Pending",
-    "pending_12h",
-    "Pending (12h)",
-  ];
-
-  if (supabase) {
-    try {
-      let query = supabase
-        .from("orders")
-        .update({ status: "Confirmed" })
-        .in("status", pendingStatuses);
-
-      query = dbId ? query.eq("id", dbId) : query.eq("order_code", orderCode);
-
-      const { data, error } = await query.select("*");
-      if (error) {
-        return {
-          confirmed: false,
-          errorMessage: formatSupabaseErrorMessage(error),
-        };
-      }
-      if (Array.isArray(data) && data.length > 0) {
-        return {
-          confirmed: true,
-          order: normalizeSupabaseOrder(data[0] as Record<string, unknown>),
-        };
-      }
-      return { confirmed: false };
-    } catch (err) {
-      return {
-        confirmed: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to auto-confirm order.",
-      };
-    }
   }
 
   try {
     const response = await fetch("/api/orders/auto-confirm", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dbId, orderCode }),
+      body: JSON.stringify({ dbId, orderCode, store_id: storeId || undefined }),
     });
-    const payload = (await response.json()) as {
+    const payload = (await response.json().catch(() => ({}))) as {
       ok?: boolean;
       confirmed?: boolean;
       order?: Record<string, unknown> | null;
       error?: string;
     };
     return {
-      confirmed: Boolean(payload.ok && payload.confirmed),
+      confirmed: Boolean(response.ok && payload.ok && payload.confirmed),
       order: payload.order ? normalizeSupabaseOrder(payload.order) : undefined,
       errorMessage: payload.error,
     };
@@ -3283,7 +3152,7 @@ function parseSupabaseStorageTarget(
       return null;
     }
 
-    const match = /^\/storage\/v1\/object\/(?:public|sign|authenticated\/)?([^/]+)\/(.+)$/.exec(
+    const match = /^\/storage\/v1\/object\/(?:(?:public|sign|authenticated)\/)?([^/]+)\/(.+)$/.exec(
       parsed.pathname
     );
     if (!match) return null;
@@ -3355,6 +3224,7 @@ export async function deleteStorageFilesByUrls(
     const res = await fetch("/api/storage/delete", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         targets: Array.from(grouped.entries()).map(([bucket, paths]) => ({
@@ -3403,104 +3273,11 @@ export async function deleteOrdersInSupabase(
     return { ok: true, deletedReturnRequestIds: [] };
   }
 
-  if (supabase) {
-    try {
-      // 1. Clean up linked return_requests and their proof_images from Storage first
-      const deletedReturnIds: string[] = [];
-      const proofUrlsToDelete: string[] = [];
-
-      let reqQuery = supabase.from("return_requests").select("*");
-      if (cleanStoreId) {
-        reqQuery = reqQuery.eq("store_id", cleanStoreId);
-      }
-      const { data: reqRows } = await reqQuery;
-      const codeSet = new Set(cleanCodes);
-      const idSet = new Set(cleanDbIds);
-
-      if (Array.isArray(reqRows)) {
-        for (const row of reqRows as Record<string, unknown>[]) {
-          const rCode = pickString(row.order_code);
-          const rOrderId = pickString(row.order_id);
-          if (
-            (rCode && codeSet.has(rCode)) ||
-            (rOrderId && (codeSet.has(rOrderId) || idSet.has(rOrderId)))
-          ) {
-            const rid = pickString(row.id);
-            if (rid) deletedReturnIds.push(rid);
-            if (Array.isArray(row.proof_images)) {
-              for (const u of row.proof_images) {
-                if (typeof u === "string" && u.trim()) {
-                  proofUrlsToDelete.push(u.trim());
-                }
-              }
-            }
-          }
-        }
-      }
-
-      if (proofUrlsToDelete.length > 0) {
-        const storageRes = await deleteStorageFilesByUrls(proofUrlsToDelete);
-        if (!storageRes.ok && storageRes.errorMessage) {
-          return {
-            ok: false,
-            errorMessage: `Storage cleanup failed: ${storageRes.errorMessage}`,
-          };
-        }
-      }
-
-      if (deletedReturnIds.length > 0) {
-        let delReqQuery = supabase
-          .from("return_requests")
-          .delete()
-          .in("id", deletedReturnIds);
-        if (cleanStoreId) {
-          delReqQuery = delReqQuery.eq("store_id", cleanStoreId);
-        }
-        const { error: delReqErr } = await delReqQuery;
-        if (delReqErr) {
-          return {
-            ok: false,
-            errorMessage: formatSupabaseErrorMessage(delReqErr),
-          };
-        }
-      } else if (cleanCodes.length > 0) {
-        let delByCode = supabase
-          .from("return_requests")
-          .delete()
-          .in("order_code", cleanCodes);
-        if (cleanStoreId) {
-          delByCode = delByCode.eq("store_id", cleanStoreId);
-        }
-        await delByCode;
-      }
-
-      // 2. Hard-delete matching orders
-      let ordQuery = supabase
-        .from("orders")
-        .delete()
-        .in("order_code", cleanCodes);
-      if (cleanStoreId) {
-        ordQuery = ordQuery.eq("store_id", cleanStoreId);
-      }
-      const { error } = await ordQuery;
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-
-      return { ok: true, deletedReturnRequestIds: deletedReturnIds };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to delete orders.",
-      };
-    }
-  }
-
   try {
     const response = await fetch("/api/orders", {
       method: "DELETE",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         orderIds: cleanCodes,
@@ -3508,13 +3285,13 @@ export async function deleteOrdersInSupabase(
         store_id: cleanStoreId || undefined,
       }),
     });
-    const payload = (await response.json()) as {
+    const payload = (await response.json().catch(() => ({}))) as {
       ok?: boolean;
       deletedReturnRequestIds?: string[];
       error?: string;
     };
     return {
-      ok: Boolean(payload.ok),
+      ok: Boolean(response.ok && payload.ok),
       deletedReturnRequestIds: payload.deletedReturnRequestIds,
       errorMessage: payload.error,
     };
@@ -3825,40 +3602,15 @@ export async function createReviewInSupabase(
     };
   }
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("reviews")
-        .insert([insertPayload])
-        .select("*");
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      const inserted =
-        Array.isArray(data) && data.length > 0
-          ? normalizeSupabaseReviewRecord(data[0] as Record<string, unknown>)
-          : normalizeSupabaseReviewRecord({
-              ...insertPayload,
-              created_at: new Date().toISOString(),
-            });
-      return { ok: true, review: inserted };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to submit review.",
-      };
-    }
-  }
-
   try {
     const res = await fetch("/api/reviews", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(insertPayload),
     });
-    const payload = (await res.json()) as {
+    const payload = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       review?: Record<string, unknown>;
       error?: string;
@@ -3915,38 +3667,15 @@ export async function updateReviewInSupabase(
     updated_at: new Date().toISOString(),
   };
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("reviews")
-        .update(updatePayload)
-        .eq("id", cleanId)
-        .select("*");
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      const updated =
-        Array.isArray(data) && data.length > 0
-          ? normalizeSupabaseReviewRecord(data[0] as Record<string, unknown>)
-          : undefined;
-      return { ok: true, review: updated };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to update review.",
-      };
-    }
-  }
-
   try {
     const res = await fetch(`/api/reviews/${encodeURIComponent(cleanId)}`, {
       method: "PATCH",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(updatePayload),
     });
-    const payload = (await res.json()) as {
+    const payload = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       review?: Record<string, unknown> | null;
       error?: string;
@@ -3983,40 +3712,12 @@ export async function deleteReviewInSupabase(
   }
 
   const mediaUrls = Array.isArray(review.media_urls) ? review.media_urls : [];
-  if (mediaUrls.length > 0) {
-    const storageRes = await deleteStorageFilesByUrls(mediaUrls);
-    if (!storageRes.ok && storageRes.errorMessage) {
-      return {
-        ok: false,
-        errorMessage: `Failed to delete review media: ${storageRes.errorMessage}`,
-      };
-    }
-  }
-
-  if (supabase) {
-    try {
-      let query = supabase.from("reviews").delete().eq("id", cleanId);
-      if (cleanStoreId) {
-        query = query.eq("store_id", cleanStoreId);
-      }
-      const { error } = await query;
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to delete review.",
-      };
-    }
-  }
 
   try {
     const res = await fetch(`/api/reviews/${encodeURIComponent(cleanId)}`, {
       method: "DELETE",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ store_id: cleanStoreId || undefined }),
     });
@@ -4024,7 +3725,14 @@ export async function deleteReviewInSupabase(
       ok?: boolean;
       error?: string;
     };
-    return { ok: Boolean(res.ok && payload.ok), errorMessage: payload.error };
+    if (!res.ok || !payload.ok) {
+      return { ok: false, errorMessage: payload.error || "Failed to delete review." };
+    }
+    // Remove storage media ONLY after DB deletion succeeds
+    if (mediaUrls.length > 0) {
+      await deleteStorageFilesByUrls(mediaUrls);
+    }
+    return { ok: true };
   } catch (err) {
     return {
       ok: false,
@@ -4035,7 +3743,7 @@ export async function deleteReviewInSupabase(
 }
 
 function getReadNotifsStorageKey(storeId: string): string {
-  return `vexiso_read_notifs_${storeId.trim() || "default"}`;
+  return `mastar_read_notifs_${storeId.trim() || "default"}`;
 }
 
 function readLocallyReadNotificationIds(storeId: string): Set<string> {
@@ -4148,13 +3856,14 @@ function notificationMatchesCustomer(
   row: Record<string, unknown>,
   customerPhone?: string
 ): boolean {
+  if (row.is_broadcast === true) return true;
   const rawPhone = pickString(row.customer_phone, row.phone, row.target_phone);
-  // Store-wide announcement when no target phone is set or broadcast flag is true
-  if (!rawPhone || row.is_broadcast === true) return true;
+  // STRICT: never leak blank-phone non-broadcast rows to unrelated users
+  if (!rawPhone || !rawPhone.trim()) return false;
   if (!customerPhone) return false;
   const targetNorm = normalizePhoneForMatch(customerPhone);
   const rowNorm = normalizePhoneForMatch(rawPhone);
-  if (!targetNorm || !rowNorm) return false;
+  if (!targetNorm || !rowNorm || targetNorm.length < 10 || rowNorm.length < 10) return false;
   return rowNorm === targetNorm || rowNorm.slice(-10) === targetNorm.slice(-10);
 }
 
@@ -4169,43 +3878,6 @@ export async function fetchStoreNotificationsFromSupabase(params: {
   if (!storeId) return { notifications: [], errorMessage: null };
   const localReadSet = readLocallyReadNotificationIds(storeId);
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("store_notifications")
-        .select("*")
-        .eq("store_id", storeId);
-
-      if (error) {
-        return {
-          notifications: [],
-          errorMessage: formatSupabaseErrorMessage(error),
-        };
-      }
-
-      const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-      const matched = rows.filter(
-        (row) =>
-          !isChatLikeNotificationRow(row) &&
-          notificationMatchesCustomer(row, params.customerPhone)
-      );
-      return {
-        notifications: sortRowsNewestFirst(matched).map((row) =>
-          normalizeStoreNotificationRow(row, localReadSet)
-        ),
-        errorMessage: null,
-      };
-    } catch (err) {
-      return {
-        notifications: [],
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Failed to fetch store notifications.",
-      };
-    }
-  }
-
   try {
     const query = new URLSearchParams({
       store_id: storeId,
@@ -4216,8 +3888,9 @@ export async function fetchStoreNotificationsFromSupabase(params: {
     }
     const res = await fetch(`/api/notifications?${query.toString()}`, {
       cache: "no-store",
+      credentials: "include",
     });
-    const payload = (await res.json()) as {
+    const payload = (await res.json().catch(() => ({}))) as {
       notifications?: Record<string, unknown>[];
       errorMessage?: string | null;
     };
@@ -4251,24 +3924,13 @@ export async function markStoreNotificationsReadInSupabase(
 
   persistLocallyReadNotificationIds(cleanStoreId, ids);
 
-  if (supabase) {
-    try {
-      await supabase
-        .from("store_notifications")
-        .update({ is_read: true })
-        .in("id", ids);
-    } catch {
-      // local read state already persisted
-    }
-    return;
-  }
-
   try {
     await fetch("/api/notifications", {
       method: "PATCH",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids }),
+      body: JSON.stringify({ store_id: cleanStoreId, ids }),
     });
   } catch {
     // local read state already persisted
@@ -4288,30 +3950,11 @@ export async function deleteStoreNotificationsInSupabase(
     return { ok: true };
   }
 
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from("store_notifications")
-        .delete()
-        .eq("store_id", cleanStoreId)
-        .in("id", dbIds);
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to delete notifications.",
-      };
-    }
-  }
-
   try {
     const res = await fetch("/api/notifications", {
       method: "DELETE",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ store_id: cleanStoreId, ids: dbIds }),
     });
@@ -4335,11 +3978,11 @@ export async function cleanupExpiredReadNotificationsInSupabase(params: {
 }): Promise<{ deletedIds: string[] }> {
   const cleanStoreId = params.storeId.trim();
   const cleanPhone = normalizePhoneForMatch(params.customerPhone);
-  if (!cleanStoreId || typeof window === "undefined") {
+  if (!cleanStoreId || !cleanPhone || typeof window === "undefined") {
     return { deletedIds: [] };
   }
 
-  const stampKey = `vexiso_notif_cleanup_${cleanStoreId}_${cleanPhone || "guest"}`;
+  const stampKey = `mastar_notif_cleanup_${cleanStoreId}_${cleanPhone}`;
   const oneDayMs = 24 * 60 * 60 * 1000;
   try {
     const lastRunRaw = localStorage.getItem(stampKey);
@@ -4355,52 +3998,72 @@ export async function cleanupExpiredReadNotificationsInSupabase(params: {
   const localReadSet = readLocallyReadNotificationIds(cleanStoreId);
 
   try {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("store_notifications")
-        .select("*")
-        .eq("store_id", cleanStoreId);
+    const query = new URLSearchParams({
+      store_id: cleanStoreId,
+      _t: String(Date.now()),
+    });
+    const res = await fetch(`/api/notifications?${query.toString()}`, {
+      cache: "no-store",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      return { deletedIds: [] };
+    }
+    const payload = (await res.json().catch(() => ({}))) as {
+      notifications?: Record<string, unknown>[];
+      errorMessage?: string | null;
+    };
+    if (payload.errorMessage || !Array.isArray(payload.notifications)) {
+      return { deletedIds: [] };
+    }
 
-      if (!error && Array.isArray(data)) {
-        const expiredIds = (data as Record<string, unknown>[])
-          .filter((row) => {
-            if (isChatLikeNotificationRow(row)) return false;
-            // Only silently delete customer-specific read alerts (not store-wide broadcasts)
-            const rawPhone = pickString(row.customer_phone, row.phone, row.target_phone);
-            if (!rawPhone || row.is_broadcast === true) return false;
-            if (!cleanPhone) return false;
-            const rowPhone = normalizePhoneForMatch(rawPhone);
-            const belongsToCustomer =
-              Boolean(rowPhone) &&
-              (rowPhone === cleanPhone || rowPhone.slice(-10) === cleanPhone.slice(-10));
-            if (!belongsToCustomer) return false;
+    const expiredIds = payload.notifications
+      .filter((row) => {
+        if (isChatLikeNotificationRow(row)) return false;
+        // Only silently delete customer-specific read alerts (not store-wide broadcasts)
+        const rawPhone = pickString(row.customer_phone, row.phone, row.target_phone);
+        if (!rawPhone || row.is_broadcast === true) return false;
+        const rowPhone = normalizePhoneForMatch(rawPhone);
+        const belongsToCustomer =
+          Boolean(rowPhone) &&
+          (rowPhone === cleanPhone || rowPhone.slice(-10) === cleanPhone.slice(-10));
+        if (!belongsToCustomer) return false;
 
-            const id = pickString(row.id);
-            const isRead = Boolean(row.is_read ?? row.read) || (id ? localReadSet.has(id) : false);
-            if (!isRead) return false;
+        const id = pickString(row.id);
+        const isRead = Boolean(row.is_read ?? row.read) || (id ? localReadSet.has(id) : false);
+        if (!isRead) return false;
 
-            const createdMs = Date.parse(pickString(row.created_at));
-            return !Number.isNaN(createdMs) && createdMs < cutoffMs;
-          })
-          .map((row) => pickString(row.id))
-          .filter(Boolean);
+        const createdMs = Date.parse(pickString(row.created_at));
+        return !Number.isNaN(createdMs) && createdMs < cutoffMs;
+      })
+      .map((row) => pickString(row.id))
+      .filter(Boolean);
 
-        if (expiredIds.length > 0) {
-          await supabase
-            .from("store_notifications")
-            .delete()
-            .eq("store_id", cleanStoreId)
-            .in("id", expiredIds);
-        }
-
-        try {
-          localStorage.setItem(stampKey, String(Date.now()));
-        } catch {
-          // ignore
-        }
-        return { deletedIds: expiredIds };
+    if (expiredIds.length > 0) {
+      const delRes = await fetch("/api/notifications", {
+        method: "DELETE",
+        cache: "no-store",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ store_id: cleanStoreId, ids: expiredIds }),
+      });
+      if (!delRes.ok) {
+        return { deletedIds: [] };
+      }
+      const delPayload = (await delRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+      };
+      if (!delPayload.ok) {
+        return { deletedIds: [] };
       }
     }
+
+    try {
+      localStorage.setItem(stampKey, String(Date.now()));
+    } catch {
+      // ignore
+    }
+    return { deletedIds: expiredIds };
   } catch {
     // silent auto-cleanup
   }
@@ -4428,39 +4091,33 @@ export async function createStoreNotificationInSupabase(input: {
     return { ok: false, errorMessage: "Missing store_id." };
   }
 
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from("store_notifications")
-        .insert([payload]);
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to insert notification.",
-      };
-    }
-  }
-
   try {
     const res = await fetch("/api/notifications", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    return { ok: res.ok };
-  } catch {
-    return { ok: false };
+    const resPayload = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+    };
+    return {
+      ok: Boolean(res.ok && resPayload.ok !== false),
+      errorMessage: resPayload.error,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      errorMessage:
+        err instanceof Error ? err.message : "Failed to create notification.",
+    };
   }
 }
 
 function getReadMessagesStorageKey(storeId: string): string {
-  return `vexiso_read_chat_msgs_${storeId || "default"}`;
+  return `mastar_read_chat_msgs_${storeId || "default"}`;
 }
 
 function readLocallyReadMessageIds(storeId: string): Set<string> {
@@ -4528,41 +4185,6 @@ export async function fetchStoreMessagesFromSupabase(params: {
   if (!storeId) return { messages: [], errorMessage: null };
   const localReadSet = readLocallyReadMessageIds(storeId);
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("store_messages")
-        .select("*")
-        .eq("store_id", storeId);
-
-      if (error) {
-        return {
-          messages: [],
-          errorMessage: formatSupabaseErrorMessage(error),
-        };
-      }
-
-      const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-      const matched = rows.filter((row) =>
-        notificationMatchesCustomer(row, params.customerPhone)
-      );
-      return {
-        messages: sortRowsNewestFirst(matched).map((row) =>
-          normalizeStoreMessageRow(row, localReadSet)
-        ),
-        errorMessage: null,
-      };
-    } catch (err) {
-      return {
-        messages: [],
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Failed to fetch store messages.",
-      };
-    }
-  }
-
   try {
     const query = new URLSearchParams({
       store_id: storeId,
@@ -4573,8 +4195,9 @@ export async function fetchStoreMessagesFromSupabase(params: {
     }
     const res = await fetch(`/api/messages?${query.toString()}`, {
       cache: "no-store",
+      credentials: "include",
     });
-    const payload = (await res.json()) as {
+    const payload = (await res.json().catch(() => ({}))) as {
       messages?: Record<string, unknown>[];
       errorMessage?: string | null;
     };
@@ -4604,23 +4227,11 @@ export async function markStoreMessagesReadInSupabase(
 
   persistLocallyReadMessageIds(cleanStoreId, ids);
 
-  if (supabase) {
-    try {
-      await supabase
-        .from("store_messages")
-        .update({ is_read: true })
-        .eq("store_id", cleanStoreId)
-        .in("id", ids);
-    } catch {
-      // local read state already persisted
-    }
-    return;
-  }
-
   try {
     await fetch("/api/messages", {
       method: "PATCH",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ store_id: cleanStoreId, ids }),
     });
@@ -4647,35 +4258,11 @@ export async function createStoreMessageInSupabase(input: {
     return { ok: false, errorMessage: "Missing store_id or message." };
   }
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("store_messages")
-        .insert([payload])
-        .select("*");
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      const row = Array.isArray(data) && data.length > 0
-        ? (data[0] as Record<string, unknown>)
-        : null;
-      return {
-        ok: true,
-        createdMessage: row ? normalizeStoreMessageRow(row) : undefined,
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to insert message.",
-      };
-    }
-  }
-
   try {
     const res = await fetch("/api/messages", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
@@ -4714,31 +4301,11 @@ export async function deleteStoreMessageInSupabase(
     return { ok: true };
   }
 
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from("store_messages")
-        .delete()
-        .eq("store_id", cleanStoreId)
-        .eq("id", cleanId)
-        .eq("sender_role", "customer");
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to delete message.",
-      };
-    }
-  }
-
   try {
     const res = await fetch(`/api/messages/${encodeURIComponent(cleanId)}`, {
       method: "DELETE",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ store_id: cleanStoreId }),
     });
@@ -4803,11 +4370,14 @@ export async function uploadReturnProofImageToSupabase(
         }
       }
     } catch {
-      // fall back cleanly to compressed 800px / 0.65 JPEG data URL
+      // Do not fall back to storing huge base64 image payloads in the database.
     }
   }
 
-  return { ok: true, url: processed.dataUrl };
+  return {
+    ok: false,
+    errorMessage: "Failed to upload proof image. Please try again.",
+  };
 }
 
 function normalizeReturnRequestRow(
@@ -4922,65 +4492,31 @@ export async function createReturnRequestInSupabase(
   let saved: ReturnRequestRecord | undefined;
   let errorMsg: string | undefined;
 
-  if (supabase) {
-    try {
-      let { data, error } = await supabase
-        .from("return_requests")
-        .insert([fullPayload])
-        .select("*");
-
-      if (error && isMissingColumnSchemaError(error.message)) {
-        const retry = await supabase
-          .from("return_requests")
-          .insert([basePayload])
-          .select("*");
-        data = retry.data;
-        error = retry.error;
-      }
-
-      if (error) {
-        errorMsg = formatSupabaseErrorMessage(error);
-      } else {
-        const row =
-          Array.isArray(data) && data.length > 0
-            ? (data[0] as Record<string, unknown>)
-            : null;
-        saved = row
-          ? normalizeReturnRequestRow(row, fallbackRecord)
-          : normalizeReturnRequestRow(fullPayload, fallbackRecord);
-      }
-    } catch (err) {
-      errorMsg =
-        err instanceof Error
-          ? err.message
-          : "Failed to submit return request.";
+  try {
+    const res = await fetch("/api/return-requests", {
+      method: "POST",
+      cache: "no-store",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fullPayload),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      request?: Record<string, unknown>;
+      error?: string;
+    };
+    if (!res.ok || body.ok === false) {
+      errorMsg = body.error || "Failed to submit return request.";
+    } else {
+      saved = body.request
+        ? normalizeReturnRequestRow(body.request, fallbackRecord)
+        : normalizeReturnRequestRow(fullPayload, fallbackRecord);
     }
-  } else {
-    try {
-      const res = await fetch("/api/return-requests", {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fullPayload),
-      });
-      const body = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        request?: Record<string, unknown>;
-        error?: string;
-      };
-      if (!res.ok || body.ok === false) {
-        errorMsg = body.error || "Failed to submit return request.";
-      } else {
-        saved = body.request
-          ? normalizeReturnRequestRow(body.request, fallbackRecord)
-          : normalizeReturnRequestRow(fullPayload, fallbackRecord);
-      }
-    } catch (err) {
-      errorMsg =
-        err instanceof Error
-          ? err.message
-          : "Failed to submit return request.";
-    }
+  } catch (err) {
+    errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Failed to submit return request.";
   }
 
   if (errorMsg) {
@@ -5062,76 +4598,36 @@ export async function updateReturnRequestInSupabase(
   let saved: ReturnRequestRecord | undefined;
   let errorMsg: string | undefined;
 
-  if (supabase) {
-    try {
-      const runUpdate = async (fields: Record<string, unknown>) => {
-        let query = supabase!
-          .from("return_requests")
-          .update(fields)
-          .eq("store_id", storeId);
-        if (requestId) {
-          query = query.eq("id", requestId);
-        } else {
-          query = query.eq("order_code", orderCode);
-        }
-        return query.select("*");
-      };
-
-      let { data, error } = await runUpdate(fullUpdates);
-      if (error && isMissingColumnSchemaError(error.message)) {
-        const retry = await runUpdate(baseUpdates);
-        data = retry.data;
-        error = retry.error;
-      }
-
-      if (error) {
-        errorMsg = formatSupabaseErrorMessage(error);
-      } else {
-        const row =
-          Array.isArray(data) && data.length > 0
-            ? (data[0] as Record<string, unknown>)
-            : null;
-        saved = row
-          ? normalizeReturnRequestRow(row, fallbackRecord)
-          : normalizeReturnRequestRow(fullUpdates, fallbackRecord);
-      }
-    } catch (err) {
-      errorMsg =
-        err instanceof Error
-          ? err.message
-          : "Failed to update return request.";
+  try {
+    const res = await fetch("/api/return-requests", {
+      method: "PATCH",
+      cache: "no-store",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: requestId || undefined,
+        store_id: storeId,
+        order_code: orderCode,
+        ...fullUpdates,
+      }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      request?: Record<string, unknown>;
+      error?: string;
+    };
+    if (!res.ok || body.ok === false) {
+      errorMsg = body.error || "Failed to update return request.";
+    } else {
+      saved = body.request
+        ? normalizeReturnRequestRow(body.request, fallbackRecord)
+        : normalizeReturnRequestRow(fullUpdates, fallbackRecord);
     }
-  } else {
-    try {
-      const res = await fetch("/api/return-requests", {
-        method: "PATCH",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: requestId || undefined,
-          store_id: storeId,
-          order_code: orderCode,
-          ...fullUpdates,
-        }),
-      });
-      const body = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        request?: Record<string, unknown>;
-        error?: string;
-      };
-      if (!res.ok || body.ok === false) {
-        errorMsg = body.error || "Failed to update return request.";
-      } else {
-        saved = body.request
-          ? normalizeReturnRequestRow(body.request, fallbackRecord)
-          : normalizeReturnRequestRow(fullUpdates, fallbackRecord);
-      }
-    } catch (err) {
-      errorMsg =
-        err instanceof Error
-          ? err.message
-          : "Failed to update return request.";
-    }
+  } catch (err) {
+    errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Failed to update return request.";
   }
 
   if (errorMsg) {
@@ -5172,28 +4668,6 @@ export async function fetchReturnRequestsFromSupabase(params: {
       .filter((row) => notificationMatchesCustomer(row, params.customerPhone))
       .map((row) => normalizeReturnRequestRow(row));
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("return_requests")
-        .select("*")
-        .eq("store_id", storeId);
-      if (error) {
-        return { requests: [], errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-      return { requests: mapRows(rows), errorMessage: null };
-    } catch (err) {
-      return {
-        requests: [],
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Failed to fetch return requests.",
-      };
-    }
-  }
-
   try {
     const query = new URLSearchParams({
       store_id: storeId,
@@ -5204,8 +4678,9 @@ export async function fetchReturnRequestsFromSupabase(params: {
     }
     const res = await fetch(`/api/return-requests?${query.toString()}`, {
       cache: "no-store",
+      credentials: "include",
     });
-    const payload = (await res.json()) as {
+    const payload = (await res.json().catch(() => ({}))) as {
       requests?: Record<string, unknown>[];
       errorMessage?: string | null;
     };
@@ -5230,48 +4705,11 @@ export async function deleteReturnRequestInSupabase(
     return { ok: false, errorMessage: "Missing return request identifier." };
   }
 
-  const proofImages = Array.isArray(request.proof_images)
-    ? request.proof_images
-    : [];
-  if (proofImages.length > 0) {
-    const storageRes = await deleteStorageFilesByUrls(proofImages);
-    if (!storageRes.ok && storageRes.errorMessage) {
-      return {
-        ok: false,
-        errorMessage: `Failed to delete return proof photos: ${storageRes.errorMessage}`,
-      };
-    }
-  }
-
-  if (supabase) {
-    try {
-      let query = supabase
-        .from("return_requests")
-        .delete()
-        .eq("store_id", cleanStoreId);
-      if (cleanId) {
-        query = query.eq("id", cleanId);
-      } else {
-        query = query.eq("order_code", cleanCode);
-      }
-      const { error } = await query;
-      if (error) {
-        return { ok: false, errorMessage: formatSupabaseErrorMessage(error) };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to cancel return request.",
-      };
-    }
-  }
-
   try {
     const res = await fetch("/api/return-requests", {
       method: "DELETE",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: cleanId || undefined,
@@ -5602,30 +5040,17 @@ export async function fetchLandingPageFromSupabase(params: {
 
 export async function incrementLandingPageViewsInSupabase(
   landingPageId: string,
-  currentViewsCount: number
+  _currentViewsCount: number
 ): Promise<void> {
   const cleanId = landingPageId.trim();
   if (!cleanId) return;
-  const nextCount = Math.max(0, Math.round(Number(currentViewsCount) || 0)) + 1;
-
-  if (supabase) {
-    try {
-      await supabase
-        .from("landing_pages")
-        .update({ views_count: nextCount })
-        .eq("id", cleanId);
-    } catch {
-      // non-fatal analytics failure
-    }
-    return;
-  }
 
   try {
     await fetch("/api/landing-page/view", {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: cleanId, currentViewsCount }),
+      body: JSON.stringify({ id: cleanId }),
     });
   } catch {
     // non-fatal analytics failure
@@ -5639,6 +5064,7 @@ export async function upsertStoreCustomerInSupabase(
   const normalizedPhone = normalizePhoneForMatch(input.phone);
   const cleanName = input.name.trim() || "Customer";
   const cleanAddress = input.address.trim();
+  const cleanDistrict = input.district?.trim() || "";
 
   if (!storeId || !normalizedPhone) {
     return {
@@ -5647,81 +5073,23 @@ export async function upsertStoreCustomerInSupabase(
     };
   }
 
-  if (supabase) {
-    try {
-      const { data: existingRows, error: fetchError } = await supabase
-        .from("store_customers")
-        .select("*")
-        .eq("store_id", storeId);
-
-      if (!fetchError && Array.isArray(existingRows)) {
-        const matchedRow = (existingRows as Record<string, unknown>[]).find(
-          (row) => {
-            const rowPhone = normalizePhoneForMatch(
-              pickString(row.phone, row.mobile, row.customer_phone)
-            );
-            return (
-              Boolean(rowPhone) &&
-              (rowPhone === normalizedPhone ||
-                rowPhone.slice(-10) === normalizedPhone.slice(-10))
-            );
-          }
-        );
-
-        if (matchedRow && matchedRow.id) {
-          const updatePayload: Record<string, unknown> = {
-            name: cleanName,
-            phone: normalizedPhone,
-            address: cleanAddress,
-          };
-          const { error: updateErr } = await supabase
-            .from("store_customers")
-            .update(updatePayload)
-            .eq("id", String(matchedRow.id));
-
-          if (!updateErr) {
-            return { ok: true };
-          }
-        }
-      }
-
-      const insertPayload: Record<string, unknown> = {
-        store_id: storeId,
-        name: cleanName,
-        phone: normalizedPhone,
-        address: cleanAddress,
-      };
-      const { error: insertErr } = await supabase
-        .from("store_customers")
-        .insert([insertPayload]);
-
-      if (insertErr) {
-        return {
-          ok: false,
-          errorMessage: formatSupabaseErrorMessage(insertErr),
-        };
-      }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to save store customer.",
-      };
-    }
-  }
-
   try {
+    const payload: Record<string, string> = {
+      store_id: storeId,
+      name: cleanName,
+      phone: normalizedPhone,
+      address: cleanAddress,
+    };
+    if (cleanDistrict) {
+      payload.district = cleanDistrict;
+    }
+
     const res = await fetch("/api/store-customers", {
       method: "POST",
       cache: "no-store",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        store_id: storeId,
-        name: cleanName,
-        phone: normalizedPhone,
-        address: cleanAddress,
-      }),
+      body: JSON.stringify(payload),
     });
     const body = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -5750,171 +5118,41 @@ export async function deleteCustomerAccountAndDataInSupabase(params: {
     return { ok: true };
   }
 
-  if (avatarUrl) {
-    const storageRes = await deleteStorageFilesByUrls([avatarUrl]);
-    if (!storageRes.ok && storageRes.errorMessage) {
+  // Prefer authenticated server DELETE /api/store-customers (deletes DB + server auth + clears cookie)
+  if (storeId && normalizedPhone) {
+    try {
+      const res = await fetch("/api/store-customers", {
+        method: "DELETE",
+        cache: "no-store",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_id: storeId,
+          phone: normalizedPhone,
+        }),
+      });
+      if (res.ok) {
+        // Server DELETE /api/store-customers removes the customer's stored avatar before clearing the session cookie.
+        return { ok: true };
+      }
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         ok: false,
-        errorMessage: `Failed to delete profile photo: ${storageRes.errorMessage}`,
+        errorMessage: payload.error || "Failed to delete account data.",
       };
-    }
-  }
-
-  if (!storeId || !normalizedPhone) {
-    return { ok: true };
-  }
-
-  const matchesTargetPhone = (rawPhone: unknown): boolean => {
-    const rowNorm = normalizePhoneForMatch(pickString(rawPhone));
-    if (!rowNorm) return false;
-    return (
-      rowNorm === normalizedPhone ||
-      rowNorm.slice(-10) === normalizedPhone.slice(-10)
-    );
-  };
-
-  if (supabase) {
-    try {
-      // 1. Delete customer row(s) from store_customers
-      const { data: customerRows, error: custFetchErr } = await supabase
-        .from("store_customers")
-        .select("*")
-        .eq("store_id", storeId);
-      if (custFetchErr) {
-        return {
-          ok: false,
-          errorMessage: formatSupabaseErrorMessage(custFetchErr),
-        };
-      }
-      const customerIdsToDelete = (
-        Array.isArray(customerRows) ? (customerRows as Record<string, unknown>[]) : []
-      )
-        .filter((row) =>
-          matchesTargetPhone(row.phone ?? row.mobile ?? row.customer_phone)
-        )
-        .map((row) => pickString(row.id))
-        .filter(Boolean);
-
-      if (customerIdsToDelete.length > 0) {
-        const { error: custDelErr } = await supabase
-          .from("store_customers")
-          .delete()
-          .eq("store_id", storeId)
-          .in("id", customerIdsToDelete);
-        if (custDelErr) {
-          return {
-            ok: false,
-            errorMessage: formatSupabaseErrorMessage(custDelErr),
-          };
-        }
-      }
-
-      // 2. Delete customer messages from store_messages
-      const { data: msgRows, error: msgFetchErr } = await supabase
-        .from("store_messages")
-        .select("*")
-        .eq("store_id", storeId);
-      if (msgFetchErr) {
-        return {
-          ok: false,
-          errorMessage: formatSupabaseErrorMessage(msgFetchErr),
-        };
-      }
-      const msgIdsToDelete = (
-        Array.isArray(msgRows) ? (msgRows as Record<string, unknown>[]) : []
-      )
-        .filter((row) => matchesTargetPhone(row.customer_phone ?? row.phone))
-        .map((row) => pickString(row.id))
-        .filter(Boolean);
-
-      if (msgIdsToDelete.length > 0) {
-        const { error: msgDelErr } = await supabase
-          .from("store_messages")
-          .delete()
-          .eq("store_id", storeId)
-          .in("id", msgIdsToDelete);
-        if (msgDelErr) {
-          return {
-            ok: false,
-            errorMessage: formatSupabaseErrorMessage(msgDelErr),
-          };
-        }
-      }
-
-      // 3. Delete customer-specific (non-broadcast) notifications from store_notifications
-      const { data: notifRows, error: notifFetchErr } = await supabase
-        .from("store_notifications")
-        .select("*")
-        .eq("store_id", storeId);
-      if (notifFetchErr) {
-        return {
-          ok: false,
-          errorMessage: formatSupabaseErrorMessage(notifFetchErr),
-        };
-      }
-      const notifIdsToDelete = (
-        Array.isArray(notifRows) ? (notifRows as Record<string, unknown>[]) : []
-      )
-        .filter(
-          (row) =>
-            row.is_broadcast !== true &&
-            matchesTargetPhone(
-              row.customer_phone ?? row.phone ?? row.target_phone
-            )
-        )
-        .map((row) => pickString(row.id))
-        .filter(Boolean);
-
-      if (notifIdsToDelete.length > 0) {
-        const { error: notifDelErr } = await supabase
-          .from("store_notifications")
-          .delete()
-          .eq("store_id", storeId)
-          .in("id", notifIdsToDelete);
-        if (notifDelErr) {
-          return {
-            ok: false,
-            errorMessage: formatSupabaseErrorMessage(notifDelErr),
-          };
-        }
-      }
-
-      return { ok: true };
     } catch (err) {
       return {
         ok: false,
         errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Failed to delete customer account data.",
+          err instanceof Error ? err.message : "Failed to delete account data.",
       };
     }
   }
 
-  try {
-    const res = await fetch("/api/store-customers", {
-      method: "DELETE",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        store_id: storeId,
-        phone: normalizedPhone,
-      }),
-    });
-    const payload = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      error?: string;
-    };
-    return { ok: Boolean(res.ok && payload.ok), errorMessage: payload.error };
-  } catch (err) {
-    return {
-      ok: false,
-      errorMessage:
-        err instanceof Error
-          ? err.message
-          : "Failed to delete customer account data.",
-    };
+  if (avatarUrl) {
+    await deleteStorageFilesByUrls([avatarUrl]);
   }
+  return { ok: true };
 }
 
 export interface PublicTrackOrderResult {
@@ -5940,63 +5178,47 @@ export async function fetchPublicTrackedOrderFromSupabase(params: {
   if (!normalizedTargetCode) {
     return { ok: false, order: null, errorMessage: "Order code is required." };
   }
-  if (params.requirePhoneMatch && !targetPhone) {
-    return { ok: false, order: null, errorMessage: "Mobile number is required." };
+  if (!targetPhone || targetPhone.length < 10) {
+    return {
+      ok: false,
+      order: null,
+      errorMessage: "A valid 11-digit mobile number is required to track your order.",
+    };
   }
 
-  const matchesOrderRow = (row: Record<string, unknown>): boolean => {
-    const candidateCodes = [row.order_code, row.order_id, row.id]
-      .filter((v) => v !== null && v !== undefined)
-      .map((v) => String(v).trim().replace(/^#+/, "").toUpperCase())
-      .filter(Boolean);
-
-    const codeMatched = candidateCodes.some((c) => c === normalizedTargetCode);
-    if (!codeMatched) return false;
-
-    if (params.requirePhoneMatch || targetPhone) {
-      return rowMatchesCustomer(row, targetPhone);
-    }
-    return true;
-  };
-
-  if (supabase) {
-    try {
-      let queryBuilder = supabase.from("orders").select("*");
-      if (storeId) {
-        queryBuilder = queryBuilder.eq("store_id", storeId);
-      }
-      const { data, error } = await queryBuilder;
-      if (error) {
-        return {
-          ok: false,
-          order: null,
-          errorMessage: formatSupabaseErrorMessage(error),
-        };
-      }
-      const rows = Array.isArray(data)
-        ? (data as Record<string, unknown>[])
-        : [];
-      const matched = rows.find(matchesOrderRow);
-      return {
-        ok: true,
-        order: matched ? normalizeSupabaseOrder(matched) : null,
+  // Always verify tracking via server endpoint so browser never downloads all store orders
+  try {
+    const res = await fetch("/api/orders/track", {
+      method: "POST",
+      cache: "no-store",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        store_id: storeId,
+        order_code: normalizedTargetCode,
+        phone: targetPhone,
+      }),
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        order?: Record<string, unknown> | null;
+        error?: string;
       };
-    } catch (err) {
       return {
-        ok: false,
-        order: null,
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Failed to track order from Supabase.",
+        ok: Boolean(payload.ok),
+        order: payload.order ? normalizeSupabaseOrder(payload.order) : null,
+        errorMessage: payload.error,
       };
     }
+  } catch {
+    // fall through if server unreachable
   }
 
   return {
     ok: false,
     order: null,
-    errorMessage: "Supabase client is unavailable.",
+    errorMessage: "Order tracking service is currently unavailable.",
   };
 }
 
@@ -6035,21 +5257,6 @@ export function calculatePromoDiscount(
   return Math.max(0, Math.min(Math.round(promo.discount_value), safeSubtotal));
 }
 
-function parsePromoExpiryMs(raw: unknown): number | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  if (dateOnlyMatch) {
-    const year = Number(dateOnlyMatch[1]);
-    const month = Number(dateOnlyMatch[2]);
-    const day = Number(dateOnlyMatch[3]);
-    return new Date(year, month - 1, day, 23, 59, 59, 999).getTime();
-  }
-  const parsed = Date.parse(trimmed);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
 export async function validatePromoCodeInSupabase(
   storeId: string,
   rawCode: string,
@@ -6060,133 +5267,74 @@ export async function validatePromoCodeInSupabase(
   if (!cleanStoreId || !cleanCode) {
     return { ok: false, reason: "invalid" };
   }
-  if (!supabase) {
-    return {
-      ok: false,
-      reason: "error",
-      errorMessage: "Supabase client is unavailable.",
-    };
-  }
 
   try {
-    const { data, error } = await supabase
-      .from("promo_codes")
-      .select("*")
-      .eq("store_id", cleanStoreId);
-
-    if (error) {
-      return {
-        ok: false,
-        reason: "error",
-        errorMessage: formatSupabaseErrorMessage(error),
+    const res = await fetch("/api/promo/validate", {
+      method: "POST",
+      cache: "no-store",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        store_id: cleanStoreId,
+        code: cleanCode,
+        subtotal: Math.max(0, Number(subtotal) || 0),
+        deliveryCharge: 0,
+      }),
+    });
+    const payload = (await res.json().catch(() => ({}))) as {
+      valid?: boolean;
+      error?: string;
+      discount?: number;
+      promo?: {
+        id?: string;
+        code?: string;
+        discount_type?: string;
+        discount_value?: number;
+        max_discount?: number | null;
+        min_order_amount?: number | null;
       };
+    };
+
+    if (!payload.valid || !payload.promo) {
+      const msg = (payload.error || "").toLowerCase();
+      if (msg.includes("expired")) return { ok: false, reason: "expired", errorMessage: payload.error };
+      if (msg.includes("usage limit") || msg.includes("limit")) return { ok: false, reason: "limit_reached", errorMessage: payload.error };
+      if (msg.includes("minimum")) {
+        const m = /(\d+)/.exec(payload.error || "");
+        return {
+          ok: false,
+          reason: "min_order",
+          minOrderAmount: m ? Number(m[1]) : undefined,
+          errorMessage: payload.error,
+        };
+      }
+      if (!res.ok) return { ok: false, reason: "error", errorMessage: payload.error };
+      return { ok: false, reason: "invalid", errorMessage: payload.error };
     }
 
-    const rows = Array.isArray(data)
-      ? (data as Record<string, unknown>[])
-      : [];
-    const matched = rows.find(
-      (row) =>
-        pickString(row.code, row.promo_code).trim().toUpperCase() === cleanCode
-    );
-
-    if (!matched) {
-      return { ok: false, reason: "invalid" };
-    }
-
-    const activeFlag = matched.is_active ?? matched.active;
-    const statusText =
-      typeof matched.status === "string"
-        ? matched.status.trim().toLowerCase()
-        : "";
-    const isInactive =
-      activeFlag === false ||
-      activeFlag === 0 ||
-      (typeof activeFlag === "string" &&
-        ["false", "0", "no", "inactive"].includes(activeFlag.trim().toLowerCase())) ||
-      ["inactive", "disabled", "expired", "deleted"].includes(statusText);
-    if (isInactive) {
-      return { ok: false, reason: "invalid" };
-    }
-
-    const expiresAtStr =
-      pickString(matched.expires_at, matched.expiry_date) || null;
-    const expiresAtMs = parsePromoExpiryMs(expiresAtStr);
-    if (expiresAtMs !== null && expiresAtMs < Date.now()) {
-      return { ok: false, reason: "expired" };
-    }
-
-    const rawLimit = matched.usage_limit ?? matched.max_uses;
-    const usageLimit =
-      rawLimit !== null &&
-      rawLimit !== undefined &&
-      rawLimit !== "" &&
-      Number.isFinite(Number(rawLimit)) &&
-      Number(rawLimit) > 0
-        ? Math.floor(Number(rawLimit))
-        : null;
-    const usedCount = Math.max(
-      0,
-      pickNumber(0, matched.used_count, matched.uses_count)
-    );
-    if (usageLimit !== null && usedCount >= usageLimit) {
-      return { ok: false, reason: "limit_reached" };
-    }
-
-    const minOrder = Math.max(
-      0,
-      pickNumber(
-        0,
-        matched.min_order_amount,
-        matched.min_order,
-        matched.min_spend
-      )
-    );
-    if (minOrder > 0 && subtotal < minOrder) {
-      return {
-        ok: false,
-        reason: "min_order",
-        minOrderAmount: minOrder,
-      };
-    }
-
-    const rawType = pickString(
-      matched.discount_type,
-      matched.type
-    ).toLowerCase();
+    const rawType = String(payload.promo.discount_type || "fixed").toLowerCase();
     const discountType: "percent" | "fixed" =
       rawType === "percent" || rawType === "percentage" || rawType === "%"
         ? "percent"
         : "fixed";
-    const discountValue = Math.max(
-      0,
-      pickNumber(0, matched.discount_value, matched.value, matched.amount)
-    );
-    const rawMax = matched.max_discount ?? matched.max_discount_amount;
-    const maxDiscount =
-      rawMax !== null &&
-      rawMax !== undefined &&
-      rawMax !== "" &&
-      Number.isFinite(Number(rawMax)) &&
-      Number(rawMax) > 0
-        ? Number(rawMax)
-        : null;
-
     const promo: PromoCodeRecord = {
-      id: pickString(matched.id, matched.promo_id) || cleanCode,
+      id: payload.promo.id || cleanCode,
       store_id: cleanStoreId,
-      code: cleanCode,
+      code: payload.promo.code || cleanCode,
       discount_type: discountType,
-      discount_value: discountValue,
-      min_order_amount: minOrder,
-      max_discount: maxDiscount,
-      expires_at: expiresAtStr,
-      usage_limit: usageLimit,
-      used_count: usedCount,
+      discount_value: Math.max(0, Number(payload.promo.discount_value) || 0),
+      min_order_amount: Math.max(0, Number(payload.promo.min_order_amount) || 0),
+      max_discount: payload.promo.max_discount ?? null,
+      expires_at: null,
+      usage_limit: null,
+      used_count: 0,
       is_active: true,
     };
 
-    const discount = calculatePromoDiscount(promo, subtotal);
+    const discount = Math.max(
+      0,
+      Number(payload.discount) || calculatePromoDiscount(promo, subtotal)
+    );
     return { ok: true, promo, discount };
   } catch (err) {
     return {
@@ -6202,49 +5350,13 @@ export async function incrementPromoCodeUsageInSupabase(
   storeId: string,
   promoCode: string
 ): Promise<void> {
-  const cleanStoreId = storeId.trim();
-  const cleanCode = promoCode.trim().toUpperCase();
-  if (!supabase || !cleanStoreId || !cleanCode) return;
-
-  try {
-    const { data, error } = await supabase
-      .from("promo_codes")
-      .select("*")
-      .eq("store_id", cleanStoreId);
-
-    if (error || !Array.isArray(data)) return;
-    const matched = (data as Record<string, unknown>[]).find(
-      (row) =>
-        pickString(row.code, row.promo_code).trim().toUpperCase() === cleanCode
-    );
-    if (!matched) return;
-
-    const hasUsedCountCol = Object.prototype.hasOwnProperty.call(
-      matched,
-      "used_count"
-    );
-    if (!hasUsedCountCol) return;
-
-    const currentUsed = Math.max(0, pickNumber(0, matched.used_count));
-    const rowId = pickString(matched.id);
-    if (rowId) {
-      await supabase
-        .from("promo_codes")
-        .update({ used_count: currentUsed + 1 })
-        .eq("id", rowId);
-    } else {
-      await supabase
-        .from("promo_codes")
-        .update({ used_count: currentUsed + 1 })
-        .eq("store_id", cleanStoreId)
-        .eq("code", pickString(matched.code));
-    }
-  } catch {
-    // Non-blocking: never fail checkout if used_count update is restricted
-  }
+  // Promo usage is now incremented server-side inside POST /api/orders.
+  // Keep this function as a safe no-op for legacy call sites so clients cannot forge counts.
+  void storeId;
+  void promoCode;
 }
 
-const PLATFORM_AI_LOGO_CACHE_KEY = "vexiso_platform_ai_logo_url";
+const PLATFORM_AI_LOGO_CACHE_KEY = "mastar_platform_ai_logo_url";
 
 export function readCachedPlatformAiLogoUrl(): string | null {
   try {

@@ -1,9 +1,9 @@
 export type StoreThemeMode = "light" | "dark" | "system";
 
-export const STORE_THEME_STORAGE_KEY = "vexiso_store_theme";
+export const STORE_THEME_STORAGE_KEY = "mastar_store_theme";
 
 export function readStoredThemeMode(): StoreThemeMode {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "system";
   try {
     const raw = window.localStorage.getItem(STORE_THEME_STORAGE_KEY);
     if (raw === "light" || raw === "dark" || raw === "system") {

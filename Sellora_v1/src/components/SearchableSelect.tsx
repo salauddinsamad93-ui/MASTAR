@@ -146,7 +146,16 @@ export default function SearchableSelect({
       if (e.key === "Escape") closeCleanly();
     };
 
-    const handleReposition = () => {
+    const handleReposition = (e?: Event) => {
+      if (
+        e &&
+        e.type === "scroll" &&
+        dropdownRef.current &&
+        e.target instanceof Node &&
+        dropdownRef.current.contains(e.target)
+      ) {
+        return;
+      }
       updatePosition();
     };
 

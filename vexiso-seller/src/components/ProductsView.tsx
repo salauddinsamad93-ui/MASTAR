@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import {
   COPY,
@@ -29,6 +29,7 @@ import {
   getCategoryLabel,
   getSubCategoriesForMainCategories,
   parseStoreCategories,
+  toBengaliDigits,
 } from '../lib/i18n';
 import { compressImageToWebP, uploadOrEncodeWebP } from '../lib/imageCompressor';
 import {
@@ -47,7 +48,7 @@ import {
   ProductExtraDetail,
   ProductRecord,
   ProductStatus,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
   createEmptyVariantsDraft,
@@ -176,6 +177,7 @@ export function ProductsView({
   const sessionUploadedUrlsRef = useRef<Set<string>>(new Set());
 
   useBackLayer(modalOpen, () => setModalOpen(false), { productEditorOpen: true });
+  useBodyScrollLock(modalOpen);
   useBackLayer(Boolean(deleteTarget), () => setDeleteTarget(null), {
     modalKey: 'delete-product',
   });
@@ -843,10 +845,10 @@ export function ProductsView({
                   <ArrowLeft className="w-4 h-4" />
                 </button>
                 <div className="min-w-0">
-                  <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate dark:text-slate-100">
+                  <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug dark:text-slate-100">
                     {editingId ? t.products.editProduct : t.products.addProduct}
                   </h2>
-                  <p className="text-xs text-slate-500 truncate dark:text-slate-400">
+                  <p className="text-xs text-slate-500 leading-snug mt-0.5 dark:text-slate-400">
                     {lang === 'bn'
                       ? 'ছবি, নাম ও দাম দিয়েই সাথে সাথে পণ্য পাবলিশ করতে পারবেন'
                       : 'Just add photos, a name, and price to publish right away'}
@@ -1005,7 +1007,7 @@ export function ProductsView({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="prod-sell"
-                      className="block text-xs sm:text-sm font-medium text-slate-700 truncate dark:text-slate-300"
+                      className="block text-xs sm:text-sm font-medium text-slate-700 leading-snug dark:text-slate-300"
                     >
                       {lang === 'bn' ? 'বিক্রয় মূল্য (৳)' : 'Selling Price (৳)'}{' '}
                       <span className="text-rose-600">*</span>
@@ -1025,10 +1027,10 @@ export function ProductsView({
                   <div className="col-span-2 sm:col-span-1 space-y-1.5">
                     <label
                       htmlFor="prod-orig"
-                      className="block text-xs sm:text-sm font-medium text-slate-700 truncate dark:text-slate-300"
+                      className="block text-xs sm:text-sm font-medium text-slate-700 leading-snug dark:text-slate-300"
                     >
                       {lang === 'bn' ? 'পূর্বের দাম (৳)' : 'Regular / Old Price'}{' '}
-                      <span className="text-[11px] text-slate-400 font-normal">
+                      <span className="text-[11px] text-slate-400 font-normal whitespace-nowrap">
                         ({lang === 'bn' ? 'ঐচ্ছিক' : 'Optional'})
                       </span>
                     </label>
@@ -1056,10 +1058,10 @@ export function ProductsView({
                     <span>
                       {estimatedProfit.diff >= 0
                         ? lang === 'bn'
-                          ? `প্রতি পিসে আনুমানিক লাভ: ${formatTaka(estimatedProfit.diff, lang)} (${estimatedProfit.pct}% মার্জিন)`
+                          ? `প্রতি পিসে আনুমানিক লাভ: ${formatTaka(estimatedProfit.diff, lang)} (${toBengaliDigits(estimatedProfit.pct)}% মার্জিন)`
                           : `Est. Profit per unit: ${formatTaka(estimatedProfit.diff, lang)} (${estimatedProfit.pct}% margin)`
                         : lang === 'bn'
-                          ? `প্রতি পিসে ক্ষতি: ${formatTaka(estimatedProfit.diff, lang)} (${estimatedProfit.pct}%)`
+                          ? `প্রতি পিসে ক্ষতি: ${formatTaka(estimatedProfit.diff, lang)} (${toBengaliDigits(estimatedProfit.pct)}%)`
                           : `Loss per unit: ${formatTaka(estimatedProfit.diff, lang)} (${estimatedProfit.pct}%)`}
                     </span>
                   </div>

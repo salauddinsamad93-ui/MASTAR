@@ -101,7 +101,7 @@ function resolveVideoEmbed(url: string): {
     };
   }
 
-  if (/facebook\.com|fb\.watch/i.test(clean)) {
+  if (/facebook\.com|fb\.watch|fb\.me/i.test(clean)) {
     return {
       kind: "facebook",
       embedUrl: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(
@@ -140,7 +140,7 @@ function getInitialCountdownTargetMs(lp: LandingPageRecord): number {
     : 12 * 3600 * 1000;
 
   const keyId = lp.id || lp.slug || "default";
-  const storageKey = `vexiso_lp_deadline_${keyId}_${totalMs}`;
+  const storageKey = `mastar_lp_deadline_${keyId}_${totalMs}`;
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw) {
@@ -468,8 +468,7 @@ export default function LandingPageView({
     store.mobileBankingEnabled === true && mobileAccounts.length > 0;
   const bankPaymentEnabled =
     store.bankPaymentEnabled === true && bankAccounts.length > 0;
-  const codEnabled =
-    store.codEnabled !== false || (!mobileBankingEnabled && !bankPaymentEnabled);
+  const codEnabled = store.codEnabled !== false;
 
   const initialGroup: PaymentGroup = codEnabled
     ? "cod"
@@ -485,7 +484,8 @@ export default function LandingPageView({
     bankAccounts[0]?.id || ""
   );
   const [senderPhone, setSenderPhone] = useState("");
-  const [trxId, setTrxId] = useState("");
+  const [mobileTrxId, setMobileTrxId] = useState("");
+  const [bankRefId, setBankRefId] = useState("");
   const [senderBank, setSenderBank] = useState("");
   const [senderAccountLast4, setSenderAccountLast4] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -722,7 +722,7 @@ export default function LandingPageView({
       0,
       nextSubtotal - nextPromoDiscount - nextAdvanceDiscount + nextDelivery
     );
-    fireInitiateCheckout(nextTotal, true);
+    fireInitiateCheckout(nextTotal);
   };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
@@ -775,6 +775,17 @@ export default function LandingPageView({
         ? normalizeBDPhone(senderPhone || cleanPhone)
         : cleanPhone;
 
+    if (linkedProduct && typeof linkedProduct.stock === "number" && linkedProduct.stock <= 0) {
+      setSubmitError(
+        language === "bn"
+          ? "দুঃখিত, এই পণ্যটি বর্তমানে স্টকে নেই।"
+          : "Sorry, this product is currently out of stock."
+      );
+      return;
+    }
+
+    const activeTrxId = paymentGroup === "mobile" ? mobileTrxId : bankRefId;
+
     if (paymentGroup === "mobile") {
       if (!selectedMobileAccount) {
         setSubmitError(
@@ -792,7 +803,7 @@ export default function LandingPageView({
         );
         return;
       }
-      if (trxId.trim().length < 4) {
+      if (mobileTrxId.trim().length < 4) {
         setSubmitError(
           language === "bn"
             ? "অনুগ্রহ করে সঠিক Transaction ID (TrxID) লিখুন।"
@@ -817,7 +828,7 @@ export default function LandingPageView({
         );
         return;
       }
-      if (trxId.trim().length < 4) {
+      if (bankRefId.trim().length < 4) {
         setSubmitError(
           language === "bn"
             ? "অনুগ্রহ করে ব্যাংক রেফারেন্স / TrxID লিখুন।"
@@ -897,7 +908,7 @@ export default function LandingPageView({
         exactAddress: cleanAddr,
         delivery_area: deliveryZoneName,
         delivery_zone_charge: deliveryCharge,
-        trx_id: isAdvance ? trxId.trim().toUpperCase() : undefined,
+        trx_id: isAdvance ? activeTrxId.trim().toUpperCase() : undefined,
         payment_provider:
           paymentGroup === "mobile"
             ? selectedMobileAccount?.provider
@@ -945,7 +956,7 @@ export default function LandingPageView({
           : undefined,
       advance_sender_phone:
         paymentGroup === "mobile" ? effectiveSenderPhone : undefined,
-      advance_trx_id: isAdvance ? trxId.trim().toUpperCase() : undefined,
+      advance_trx_id: isAdvance ? activeTrxId.trim().toUpperCase() : undefined,
       status: "Pending (12h Window)",
       created_at: now.toISOString(),
       pending_until: pendingUntil.toISOString(),
@@ -1095,12 +1106,12 @@ export default function LandingPageView({
                   <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
                     {[
                       {
-                        label: "দিন",
+                        label: language === "bn" ? "দিন" : "Days",
                         val: String(countdownParts.days).padStart(2, "0"),
                       },
-                      { label: "ঘণ্টা", val: countdownParts.hours },
-                      { label: "মিনিট", val: countdownParts.minutes },
-                      { label: "সেকেন্ড", val: countdownParts.seconds },
+                      { label: language === "bn" ? "ঘণ্টা" : "Hours", val: countdownParts.hours },
+                      { label: language === "bn" ? "মিনিট" : "Mins", val: countdownParts.minutes },
+                      { label: language === "bn" ? "সেকেন্ড" : "Secs", val: countdownParts.seconds },
                     ].map((unit) => (
                       <div
                         key={unit.label}
@@ -1583,12 +1594,18 @@ export default function LandingPageView({
                       <button
                         type="button"
                         aria-label="Increase quantity"
-                        onClick={() =>
-                          setQuantity((q) =>
-                            Math.min(linkedProduct?.stock || 99, q + 1)
-                          )
+                        disabled={
+                          typeof linkedProduct?.stock === "number" &&
+                          linkedProduct.stock <= quantity
                         }
-                        className="w-7 h-7 rounded-md bg-white border border-zinc-200 flex items-center justify-center hover:bg-zinc-100 cursor-pointer"
+                        onClick={() =>
+                          setQuantity((q) => {
+                            const maxStock = linkedProduct?.stock ?? 99;
+                            if (maxStock <= 0) return q;
+                            return Math.min(maxStock, q + 1);
+                          })
+                        }
+                        className="w-7 h-7 rounded-md bg-white border border-zinc-200 flex items-center justify-center hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -2073,8 +2090,8 @@ export default function LandingPageView({
                                     </label>
                                     <input
                                       type="text"
-                                      value={trxId}
-                                      onChange={(e) => setTrxId(e.target.value)}
+                                      value={mobileTrxId}
+                                      onChange={(e) => setMobileTrxId(e.target.value)}
                                       placeholder="e.g. BKS8492A1X"
                                       className="w-full h-10 px-3 rounded-lg border border-zinc-300 bg-white text-sm font-mono uppercase text-zinc-900 outline-none"
                                       required
@@ -2240,8 +2257,8 @@ export default function LandingPageView({
                                     </label>
                                     <input
                                       type="text"
-                                      value={trxId}
-                                      onChange={(e) => setTrxId(e.target.value)}
+                                      value={bankRefId}
+                                      onChange={(e) => setBankRefId(e.target.value)}
                                       placeholder="REF-12345"
                                       className="w-full h-10 px-3 rounded-lg border border-zinc-300 bg-white text-xs sm:text-sm font-mono uppercase text-zinc-900 outline-none"
                                       required
@@ -2390,6 +2407,7 @@ export default function LandingPageView({
       <ReviewMediaLightbox
         items={lightboxItems}
         currentIndex={lightboxIndex}
+        language={language}
         onChangeIndex={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
       />
@@ -2398,6 +2416,7 @@ export default function LandingPageView({
         <AllReviewsView
           product={allReviewsProduct}
           initialFilter="all"
+          language={language}
           onClose={closeAllReviewsLayer}
         />
       )}

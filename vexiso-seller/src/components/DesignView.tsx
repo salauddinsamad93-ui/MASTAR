@@ -35,7 +35,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { cacheLastStoreColor } from '../lib/branding';
 import {
   getContrastTextColor,
@@ -47,6 +47,7 @@ import {
   COPY,
   formatTaka,
   getCategoryLabel,
+  formatNumber,
   getSubCategoriesForMainCategories,
   parseStoreCategories,
   serializeStoreCategories,
@@ -86,7 +87,7 @@ import {
   ProductRecord,
   StoreRecord,
   SupportLinksConfig,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { AppearanceSelector } from './AppearanceSelector';
 import { CategoryMultiSelect } from './CategoryMultiSelect';
 import { MarketingPixelsCard, TrackingPixelsValue } from './MarketingPixelsCard';
@@ -139,9 +140,9 @@ const BUILTIN_SECTION_LABELS: Record<
 };
 
 const BRAND_PRESETS = [
-  '#0F766E', // Vexiso Teal
+  '#0F766E', // MASTAR Teal
   '#E11D48', // Crimson Commerce
-  '#EA580C', // Vexiso Tangerine
+  '#EA580C', // MASTAR Tangerine
   '#1D4ED8', // Royal Blue
   '#111827', // Monochrome Slate
   '#15803D', // Heritage Green
@@ -364,6 +365,7 @@ export function DesignView({
     setPickerSectionId(null);
     setPickerQuery('');
   }, { modalKey: 'custom-section-product-picker' });
+  useBodyScrollLock(Boolean(pickerSectionId));
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const savedLogoRef = useRef<string>(store.logo_url || '');
@@ -935,8 +937,8 @@ export function DesignView({
       setSectionOrder(cleanSectionOrder);
 
       try {
-        window.localStorage.removeItem('vexiso_store_slug');
-        window.localStorage.removeItem('vexiso_active_store_slug');
+        window.localStorage.removeItem('mastar_store_slug');
+        window.localStorage.removeItem('mastar_active_store_slug');
       } catch {
         // ignore storage restrictions
       }
@@ -1274,10 +1276,13 @@ export function DesignView({
             className="text-xs font-mono tabular-nums font-semibold"
             style={{ color: brandAccentText }}
           >
-            {selectedCategories.length} {lang === 'bn' ? 'টি ক্যাটাগরি' : 'categories'} ·{' '}
-            {getSubCategoriesForMainCategories(selectedCategories).reduce(
-              (sum, g) => sum + g.subCategories.length,
-              0
+            {formatNumber(selectedCategories.length, lang)} {lang === 'bn' ? 'টি ক্যাটাগরি' : 'categories'} ·{' '}
+            {formatNumber(
+              getSubCategoriesForMainCategories(selectedCategories).reduce(
+                (sum, g) => sum + g.subCategories.length,
+                0
+              ),
+              lang
             )}{' '}
             {lang === 'bn' ? 'সাব-ক্যাটাগরি' : 'sub-categories'}
           </span>
@@ -2151,7 +2156,7 @@ export function DesignView({
                       type="button"
                       onClick={() => handleRemoveCustomSection(sec.id)}
                       aria-label={lang === 'bn' ? 'সেকশন মুছুন' : 'Delete section'}
-                      className="w-8 h-8 rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 flex items-center justify-center cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

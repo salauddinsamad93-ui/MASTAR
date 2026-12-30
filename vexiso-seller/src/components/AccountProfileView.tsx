@@ -27,7 +27,7 @@ import {
   supabase,
   updateSellerStore,
 } from '../lib/supabase';
-import { Language, normalizePhoneDigits, StoreRecord } from '../types/vexiso';
+import { Language, normalizePhoneDigits, StoreRecord } from '../types/mastar';
 import { WhiteSelectOption, WhiteSelectSheet } from './WhiteSelectSheet';
 
 interface AccountProfileViewProps {
@@ -500,7 +500,7 @@ export function AccountProfileView({
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div
-              className="w-20 h-20 rounded-2xl border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 relative bg-slate-50"
+              className="w-20 h-20 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 relative bg-slate-50 dark:bg-slate-800"
               style={
                 !avatarUrl || avatarLoadFailed
                   ? { backgroundColor: brandColor, color: brandContrast }
@@ -541,7 +541,7 @@ export function AccountProfileView({
                 onClick={() => avatarInputRef.current?.click()}
                 className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
-                <Camera className="w-4 h-4 text-slate-600" />
+                <Camera className="w-4 h-4 text-slate-600 dark:text-slate-300" />
                 <span>
                   {avatarUrl
                     ? lang === 'bn'
@@ -558,7 +558,7 @@ export function AccountProfileView({
                   type="button"
                   disabled={avatarBusy}
                   onClick={handleRemoveAvatar}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'মুছে ফেলুন' : 'Remove'}</span>
@@ -849,7 +849,7 @@ export function AccountProfileView({
             <button
               type="button"
               onClick={onSignOut}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 text-xs font-semibold transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'সাইন আউট' : 'Sign Out'}</span>
@@ -859,7 +859,7 @@ export function AccountProfileView({
 
         {!hasAuthSession && (
           <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 flex items-start gap-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
             <span>
               {lang === 'bn'
                 ? 'বর্তমানে কোনো সক্রিয় Supabase Auth ইমেইল/পাসওয়ার্ড সেশন নেই (যেমন: ডেমো/ওয়ার্কস্পেস মোড)। পাসওয়ার্ড পরিবর্তন বা রিসেট ইমেইল পাঠাতে আপনার Supabase Auth অ্যাকাউন্ট দিয়ে সাইন ইন থাকতে হবে।'
@@ -870,7 +870,7 @@ export function AccountProfileView({
 
         {securityError && (
           <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
             <span>{securityError}</span>
           </div>
         )}
@@ -1004,7 +1004,7 @@ export function AccountProfileView({
             <button
               type="submit"
               disabled={!hasAuthSession || updatingPassword}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               {updatingPassword ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

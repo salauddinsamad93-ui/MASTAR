@@ -1,10 +1,10 @@
-# MASTAR — Vexiso Seller Admin Panel & Sellora Storefront
+# MASTAR — MASTAR WEB SELLER & MASTAR Storefront
 
-Full local setup combining the **Vexiso Seller Admin Panel** (`vexiso-seller`) and **Sellora Customer Storefront + Express/AI Server** (`Sellora_v1`), powered by a shared Supabase project (`svmmsqdthcalkuctnkbn`).
+Full local setup combining **MASTAR WEB SELLER** (`vexiso-seller`) and the **MASTAR Customer Storefront + Express/AI Server** (`Sellora_v1`), powered by a shared Supabase project (`svmmsqdthcalkuctnkbn`).
 
 ## Apps in this workspace
-- **`vexiso-seller/`** — Active Seller Admin Panel (Vite + React 19 + TypeScript + Tailwind v4, default port `3000`)
-- **`Sellora_v1/`** — Active Customer Storefront & Express/Gemini AI Server (Vite + React 19 + TypeScript + Express, port `3001` via `.env`)
+- **`vexiso-seller/`** — Active MASTAR WEB SELLER Admin Panel (Vite + React 19 + TypeScript + Tailwind v4, default port `3000`)
+- **`Sellora_v1/`** — Active MASTAR Customer Storefront & Express/Gemini AI Server (Vite + React 19 + TypeScript + Express, port `3001` via `.env`)
 - **`supabase/migrations/0001_initial_schema.sql`** — Full idempotent SQL schema (16 tables, indexes, RLS policies, 3 storage buckets, Realtime publications, seed data)
 
 ## Local Setup

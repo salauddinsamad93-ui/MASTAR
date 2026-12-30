@@ -34,13 +34,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useBodyScrollLock } from '../lib/backNavigation';
 import {
   getContrastTextColor,
   getReadableAccentText,
   hexToRgba,
   isLightHexColor,
 } from '../lib/colorUtils';
-import { COPY, formatDateTime, PLAN_META } from '../lib/i18n';
+import { COPY, formatDateTime, formatNumber, PLAN_META } from '../lib/i18n';
 import { formatStoreSubdomain, getSellerStorefrontUrl } from '../lib/storeUrl';
 import type { SellerThemeMode } from '../lib/theme';
 import {
@@ -49,7 +50,7 @@ import {
   Language,
   NotificationRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { AppearanceSelector } from './AppearanceSelector';
 
 interface AppShellProps {
@@ -153,6 +154,23 @@ export function AppShell({
   React.useEffect(() => {
     if (!bellOpen) setBellError(null);
   }, [bellOpen]);
+
+  useBodyScrollLock(mobileMoreOpen || bellOpen);
+
+  React.useEffect(() => {
+    if (!mobileMoreOpen && !bellOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const hasHigherDialog = Array.from(
+        document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+      ).some((el) => !el.hasAttribute('data-app-shell-overlay'));
+      if (hasHigherDialog) return;
+      if (bellOpen) onCloseBell();
+      else if (mobileMoreOpen) onCloseMobileMore();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMoreOpen, bellOpen, onCloseBell, onCloseMobileMore]);
 
   const readCount = notifications.filter((n) => n.is_read).length;
 
@@ -287,7 +305,7 @@ export function AppShell({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-[width] duration-200 ${
+        className={`hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden flex-col shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-[width] duration-200 ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
@@ -319,7 +337,7 @@ export function AppShell({
             </div>
             {!sidebarCollapsed && (
               <span className="font-display font-bold text-base text-slate-900 dark:text-slate-100 truncate">
-                Vexiso
+                MASTAR
               </span>
             )}
           </div>
@@ -354,7 +372,7 @@ export function AppShell({
         )}
 
         {/* Navigation Links */}
-        <nav className="flex-1 p-2.5 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 min-h-0 p-2.5 space-y-0.5 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -377,7 +395,7 @@ export function AppShell({
                 {!sidebarCollapsed && <span className="flex-1 text-left truncate">{item.label}</span>}
                 {!sidebarCollapsed && item.badge !== undefined && (
                   <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums font-bold bg-[#EF4444] text-white">
-                    {item.badge}
+                    {formatNumber(item.badge, lang)}
                   </span>
                 )}
               </button>
@@ -585,7 +603,7 @@ export function AppShell({
               <Headphones className="w-4 h-4" />
               {sidebarCollapsed && unreadSupportCount > 0 && (
                 <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#EF4444] text-white text-[9px] font-mono font-bold flex items-center justify-center">
-                  {unreadSupportCount > 9 ? '9+' : unreadSupportCount}
+                  {unreadSupportCount > 9 ? (lang === 'bn' ? '৯+' : '9+') : formatNumber(unreadSupportCount, lang)}
                 </span>
               )}
             </div>
@@ -596,7 +614,7 @@ export function AppShell({
                 </span>
                 {unreadSupportCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums font-bold bg-[#EF4444] text-white">
-                    {unreadSupportCount > 9 ? '9+' : unreadSupportCount}
+                    {unreadSupportCount > 9 ? (lang === 'bn' ? '৯+' : '9+') : formatNumber(unreadSupportCount, lang)}
                   </span>
                 )}
               </>
@@ -610,15 +628,15 @@ export function AppShell({
               title={
                 sidebarCollapsed
                   ? lang === 'bn'
-                    ? 'Vexiso প্ল্যাটফর্ম শর্তাবলী'
-                    : 'Vexiso Platform Terms'
+                    ? 'MASTAR প্ল্যাটফর্ম শর্তাবলী'
+                    : 'MASTAR Platform Terms'
                   : undefined
               }
               className="w-full min-h-[40px] px-3 py-2 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
             >
               <FileText className="w-4 h-4 shrink-0" />
               {!sidebarCollapsed && (
-                <span>{lang === 'bn' ? 'Vexiso প্ল্যাটফর্ম শর্তাবলী' : 'Vexiso Platform Terms'}</span>
+                <span>{lang === 'bn' ? 'MASTAR প্ল্যাটফর্ম শর্তাবলী' : 'MASTAR Platform Terms'}</span>
               )}
             </button>
           )}
@@ -638,15 +656,15 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Header Bar */}
-        <header className="sticky top-0 z-30 h-[52px] lg:h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-[52px] lg:h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left Zone: Universal Top-Left Back Arrow (on every non-Dashboard section) + Breadcrumb */}
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             {activeSection !== 'dashboard' || canGoBack ? (
               <button
                 type="button"
                 onClick={onGoBack}
                 aria-label={lang === 'bn' ? 'পেছনে যান' : 'Go back'}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 active:scale-[0.94] transition-all duration-150 ease-out shrink-0 cursor-pointer"
+                className="min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 active:scale-[0.94] transition-all duration-150 ease-out shrink-0 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -675,53 +693,55 @@ export function AppShell({
                 )}
               </div>
             )}
-            <div className="flex items-center gap-2 min-w-0 text-sm">
+            <div className="flex items-center gap-2 min-w-0 text-[13px] sm:text-sm">
               <span className="hidden sm:inline text-slate-400 dark:text-slate-500 truncate max-w-[160px]">
                 {store.name}
               </span>
               <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">
                 /
               </span>
-              <span className="font-display font-semibold text-slate-900 dark:text-slate-100 truncate">
+              <span className="font-display font-semibold text-slate-900 dark:text-slate-100 truncate leading-tight">
                 {activeNavLabel}
               </span>
             </div>
           </div>
 
-          {/* Right Zone: Language, Full-Screen Notifications Bell, View Store */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Right Zone: Language, AI, Notifications Bell, View Store */}
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onToggleLang}
               aria-label="Toggle language"
-              className="inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
+              title={lang === 'en' ? 'বাংলা ভাষায় পরিবর্তন করুন' : 'Switch to English'}
+              className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{lang === 'en' ? 'বাংলা' : 'EN'}</span>
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'en' ? 'বাংলা' : 'EN'}</span>
+              <span className="sm:hidden">{lang === 'en' ? 'বাং' : 'EN'}</span>
             </button>
 
-            {/* Vexiso Seller AI Assistant Shortcut */}
+            {/* MASTAR WEB SELLER AI Assistant Shortcut */}
             <button
               type="button"
               onClick={onOpenAiAssistant ?? onOpenSupport ?? (() => onSelectSection('support'))}
-              title={lang === 'bn' ? 'Vexiso সেলার AI' : 'Vexiso Seller AI'}
-              aria-label={lang === 'bn' ? 'Vexiso সেলার AI' : 'Vexiso Seller AI'}
-              className="relative min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              title={lang === 'bn' ? 'MASTAR WEB SELLER AI' : 'MASTAR WEB SELLER AI'}
+              aria-label={lang === 'bn' ? 'MASTAR WEB SELLER AI' : 'MASTAR WEB SELLER AI'}
+              className="relative min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center rounded-full active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               {aiLogoUrl && !aiLogoImgFailed ? (
                 <img
                   src={aiLogoUrl}
-                  alt="Vexiso Seller AI"
+                  alt="MASTAR WEB SELLER AI"
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded-full object-contain"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-contain"
                   onError={() => setAiLogoImgFailed(true)}
                 />
               ) : (
                 <span
                   style={{ color: brandColor }}
-                  className="w-7 h-7 rounded-full flex items-center justify-center"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center"
                 >
-                  <Sparkles className="w-4.5 h-4.5" />
+                  <Sparkles className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                 </span>
               )}
             </button>
@@ -733,7 +753,7 @@ export function AppShell({
               aria-label={t.header.notifications}
               aria-expanded={bellOpen}
               style={bellOpen || activeSection === 'notifications' ? activeTabStyle : undefined}
-              className={`relative min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer ${
+              className={`relative min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer ${
                 bellOpen || activeSection === 'notifications'
                   ? ''
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -741,27 +761,26 @@ export function AppShell({
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#EF4444] text-white text-[10px] font-mono tabular-nums font-bold flex items-center justify-center">
-                  {unreadCount > 9 ? '9+' : unreadCount}
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#EF4444] text-white text-[10px] font-mono tabular-nums font-bold flex items-center justify-center">
+                  {unreadCount > 9 ? (lang === 'bn' ? '৯+' : '9+') : formatNumber(unreadCount, lang)}
                 </span>
               )}
             </button>
 
-            {/* Prominent "View Store" Primary Action */}
+            {/* Prominent "View Store" Primary Action (icon-only on narrow mobile so page titles fit cleanly) */}
             <button
               type="button"
               onClick={() => {
                 window.location.href = sellerStorefrontUrl;
               }}
+              aria-label={lang === 'en' ? 'View My Store' : 'আমার দোকান দেখুন'}
+              title={lang === 'en' ? 'View My Store' : 'আমার দোকান দেখুন'}
               style={brandButtonStyle}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 sm:px-4 py-1.5 text-xs font-semibold rounded-lg hover:brightness-95 active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[34px] min-h-[34px] sm:min-w-0 sm:min-h-[38px] px-2 sm:px-4 py-1.5 text-xs font-semibold rounded-lg hover:brightness-95 active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">
                 {lang === 'en' ? 'View My Store' : 'আমার দোকান দেখুন'}
-              </span>
-              <span className="sm:hidden">
-                {lang === 'en' ? 'View Store' : 'আমার দোকান'}
               </span>
             </button>
           </div>
@@ -857,6 +876,7 @@ export function AppShell({
         <div
           role="dialog"
           aria-modal="true"
+          data-app-shell-overlay="true"
           aria-label={lang === 'bn' ? 'আরও মেনু' : 'More menu'}
           className="lg:hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-end"
           onClick={onCloseMobileMore}
@@ -880,9 +900,13 @@ export function AppShell({
                   <p className="font-display font-semibold text-base text-slate-900 dark:text-slate-100 truncate">
                     {store.name}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {subdomainPreview} · {vipAccount ? 'VIP' : lang === 'bn' ? planMeta.bn : planMeta.en}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="truncate max-w-[185px]">{subdomainPreview}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="shrink-0 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">
+                      {vipAccount ? 'VIP' : lang === 'bn' ? planMeta.bn : planMeta.en}
+                    </span>
+                  </div>
                 </div>
               </div>
               <button
@@ -1099,7 +1123,7 @@ export function AppShell({
                         ? `${unreadSupportCount}টি নতুন সাপোর্ট উত্তর`
                         : `${unreadSupportCount} unread reply`
                       : lang === 'bn'
-                        ? 'Vexiso ফাউন্ডার ও সরাসরি চ্যাট'
+                        ? 'MASTAR ফাউন্ডার ও সরাসরি চ্যাট'
                         : 'Founder contact & direct chat'}
                   </p>
                 </div>
@@ -1204,7 +1228,7 @@ export function AppShell({
                     <FileText className="w-4 h-4" />
                   </span>
                   <span>
-                    {lang === 'bn' ? 'Vexiso প্ল্যাটফর্ম শর্তাবলী' : 'Vexiso Platform Terms'}
+                    {lang === 'bn' ? 'MASTAR প্ল্যাটফর্ম শর্তাবলী' : 'MASTAR Platform Terms'}
                   </span>
                 </button>
               )}
@@ -1228,6 +1252,7 @@ export function AppShell({
           className="fixed inset-0 z-[70] bg-slate-950/40 backdrop-blur-[1px] sm:bg-slate-950/30 flex items-end sm:items-start sm:justify-end"
           role="dialog"
           aria-modal="true"
+          data-app-shell-overlay="true"
           aria-label={t.header.notifications}
           onClick={onCloseBell}
         >

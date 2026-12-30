@@ -41,7 +41,7 @@ import {
   StoreThemeId,
   SubscriptionPlanRecord,
   SubscriptionRequestRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { sanitizeStoreSlug, STORE_SUBDOMAIN_SUFFIX } from './storeUrl';
 
 // Initialized from Vite environment variables (.env)
@@ -3306,7 +3306,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettingsRecord | 
   const rawLogo = raw.platform_logo_url ?? raw.logo_url ?? raw.app_logo_url;
   const rawBrandColor = raw.platform_brand_color ?? raw.brand_color ?? raw.primary_color;
   const platformName =
-    String(raw.platform_name ?? raw.app_name ?? raw.brand_name ?? 'Vexiso').trim() || 'Vexiso';
+    String(raw.platform_name ?? raw.app_name ?? raw.brand_name ?? 'MASTAR').trim() || 'MASTAR';
   const platformLogoUrl =
     typeof rawLogo === 'string' && rawLogo.trim() ? rawLogo.trim() : null;
   const platformBrandColor =
@@ -3731,7 +3731,7 @@ export async function deleteStorePromoCode(
 
 export async function runDailyStorageAndDbCleanup(storeId: string): Promise<void> {
   if (!storeId || typeof window === 'undefined') return;
-  const cacheKey = `vexiso_last_cleanup_${storeId}`;
+  const cacheKey = `mastar_last_cleanup_${storeId}`;
   const now = Date.now();
   const twentyFourHoursMs = 24 * 60 * 60 * 1000;
 

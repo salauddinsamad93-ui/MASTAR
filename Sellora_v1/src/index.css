@@ -26,7 +26,7 @@
     scroll-behavior: smooth;
     background-color: #f5f5f5;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   html.dark,
@@ -63,8 +63,15 @@ html.dark .bg-zinc-50 {
 }
 
 html.dark .bg-\[\#f5f5f5\],
+html.dark .bg-\[\#f5f6f8\],
 html.dark .bg-zinc-100 {
   background-color: #0f1216;
+}
+
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85 {
+  background-color: rgba(20, 23, 28, 0.94);
 }
 
 html.dark .bg-zinc-200\/80 {
@@ -80,17 +87,47 @@ html.dark .hover\:bg-zinc-200\/60:hover {
 
 html.dark .border-zinc-100,
 html.dark .border-zinc-200,
+html.dark .border-zinc-200\/70,
 html.dark .border-zinc-200\/80,
 html.dark .border-zinc-200\/90,
 html.dark .border-zinc-300,
 html.dark .divide-zinc-100 > :not(:first-child),
-html.dark .divide-zinc-200 > :not(:first-child) {
+html.dark .divide-zinc-200 > :not(:first-child),
+html.dark .divide-zinc-100 > :not(:last-child),
+html.dark .divide-zinc-200 > :not(:last-child) {
   border-color: #272c36;
+}
+
+/* Protect white toggle knobs & white CTAs marked .keep-light */
+html.dark .keep-light {
+  background-color: #ffffff;
+}
+
+/* Improve brand accent contrast on dark surfaces */
+html.dark .text-brand {
+  color: color-mix(in srgb, var(--store-primary) 55%, #ffffff);
 }
 
 html.dark .text-zinc-950,
 html.dark .text-zinc-900 {
   color: #f4f4f5;
+}
+
+/* Keep dark text legible on bright amber/yellow CTAs in dark mode (must follow .text-zinc-950) */
+html.dark .bg-\[\#FFB000\],
+html.dark .bg-\[\#FFB000\].text-zinc-950,
+html.dark .bg-\[\#FFB000\].text-zinc-900,
+html.dark .bg-\[\#FFB000\] .text-zinc-950,
+html.dark .bg-\[\#FFB000\] .text-zinc-900,
+html.dark .bg-amber-400,
+html.dark .bg-amber-400.text-zinc-950,
+html.dark .bg-amber-400.text-zinc-900,
+html.dark .bg-amber-400 .text-zinc-950,
+html.dark .bg-yellow-400,
+html.dark .bg-yellow-400.text-zinc-950,
+html.dark .bg-yellow-400.text-zinc-900,
+html.dark .bg-yellow-400 .text-zinc-950 {
+  color: #09090b;
 }
 
 html.dark .text-zinc-800 {
@@ -127,7 +164,7 @@ html.dark .ring-white {
 }
 
 /* Smooth announcement marquee keyframes */
-@keyframes vexiso-marquee-rtl {
+@keyframes mastar-marquee-rtl {
   0% {
     transform: translate3d(0%, 0, 0);
   }
@@ -136,7 +173,7 @@ html.dark .ring-white {
   }
 }
 
-@keyframes vexiso-marquee-ltr {
+@keyframes mastar-marquee-ltr {
   0% {
     transform: translate3d(-50%, 0, 0);
   }
@@ -145,24 +182,24 @@ html.dark .ring-white {
   }
 }
 
-.vexiso-marquee-track {
+.mastar-marquee-track {
   display: inline-flex;
   align-items: center;
   width: max-content;
   will-change: transform;
 }
 
-.vexiso-marquee-rtl {
-  animation: vexiso-marquee-rtl 22s linear infinite;
+.mastar-marquee-rtl {
+  animation: mastar-marquee-rtl 22s linear infinite;
 }
 
-.vexiso-marquee-ltr {
-  animation: vexiso-marquee-ltr 22s linear infinite;
+.mastar-marquee-ltr {
+  animation: mastar-marquee-ltr 22s linear infinite;
 }
 
-.vexiso-marquee-container:hover .vexiso-marquee-track,
-.vexiso-marquee-container:active .vexiso-marquee-track,
-.vexiso-marquee-paused {
+.mastar-marquee-container:hover .mastar-marquee-track,
+.mastar-marquee-container:active .mastar-marquee-track,
+.mastar-marquee-paused {
   animation-play-state: paused !important;
 }
 

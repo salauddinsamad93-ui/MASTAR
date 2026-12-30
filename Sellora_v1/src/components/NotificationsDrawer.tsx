@@ -214,12 +214,14 @@ export default function NotificationsDrawer({
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
+  const forceCloseClearAllRef = React.useRef(false);
 
   const { closeLayer: closeClearAllLayer } = useModalHistoryLayer(
     "notifications-clear-all-confirm",
     isOpen && confirmClearAllOpen,
     () => {
-      if (!isBulkDeleting) {
+      if (forceCloseClearAllRef.current || !isBulkDeleting) {
+        forceCloseClearAllRef.current = false;
         setConfirmClearAllOpen(false);
       }
     },
@@ -339,6 +341,7 @@ export default function NotificationsDrawer({
     try {
       const res = await onDeleteNotifications(allIds);
       if (res.ok) {
+        forceCloseClearAllRef.current = true;
         closeClearAllLayer();
         exitSelectMode();
       }

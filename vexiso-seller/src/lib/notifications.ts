@@ -2,7 +2,7 @@ import {
   DEFAULT_NOTIFICATION_PREFS,
   NotificationCategory,
   NotificationPreferences,
-} from '../types/vexiso';
+} from '../types/mastar';
 
 export type BrowserNotificationState = 'unsupported' | 'default' | 'granted' | 'denied';
 
@@ -26,7 +26,7 @@ export async function requestBrowserNotificationPermission(): Promise<BrowserNot
 }
 
 export function loadNotificationPrefs(storeId?: string): NotificationPreferences {
-  const key = storeId ? `vexiso_notif_prefs_${storeId}` : 'vexiso_notif_prefs';
+  const key = storeId ? `mastar_notif_prefs_${storeId}` : 'mastar_notif_prefs';
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return DEFAULT_NOTIFICATION_PREFS;
@@ -44,7 +44,7 @@ export function loadNotificationPrefs(storeId?: string): NotificationPreferences
 }
 
 export function saveNotificationPrefs(prefs: NotificationPreferences, storeId?: string): void {
-  const key = storeId ? `vexiso_notif_prefs_${storeId}` : 'vexiso_notif_prefs';
+  const key = storeId ? `mastar_notif_prefs_${storeId}` : 'mastar_notif_prefs';
   try {
     localStorage.setItem(key, JSON.stringify(prefs));
   } catch {
@@ -142,7 +142,7 @@ export function triggerOrderPushNotification(title: string, body: string, playSo
     try {
       new Notification(title, {
         body,
-        tag: `vexiso-alert-${Date.now()}`,
+        tag: `mastar-alert-${Date.now()}`,
       });
     } catch {
       // Embedded iframes may block Notification constructor; chime & in-app toast already work

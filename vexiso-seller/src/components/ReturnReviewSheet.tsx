@@ -12,7 +12,7 @@ import {
   XCircle,
   ZoomIn,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { formatTaka } from '../lib/i18n';
 import {
   Language,
@@ -20,7 +20,7 @@ import {
   ReturnRequestRecord,
   ReturnRequestStatus,
   ReturnRequestType,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ResilientProductImage } from './ResilientProductImage';
 import { WhiteSelectOption, WhiteSelectSheet } from './WhiteSelectSheet';
 
@@ -152,6 +152,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
 }) => {
   const { goBack } = useBackNav();
   useBackLayer(open, onClose, { modalKey: 'return-review-sheet' });
+  useBodyScrollLock(open);
 
   const [decision, setDecision] = useState<ReturnReviewDecision>('approved');
   const [note, setNote] = useState('');
@@ -509,7 +510,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                     className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
                       isActive
                         ? `${item.activeClass} shadow-2xs`
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
                     }`}
                   >
                     {item.icon}

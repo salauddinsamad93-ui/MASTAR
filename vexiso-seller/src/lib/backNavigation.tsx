@@ -153,9 +153,9 @@ export function BackNavProvider({ children }: { children: React.ReactNode }) {
       try {
         window.history.pushState(
           {
-            vexisoNav: true,
-            vexisoToken: token,
-            vexisoSellerDepth: newDepth,
+            mastarNav: true,
+            mastarToken: token,
+            mastarSellerDepth: newDepth,
             ...buildCombinedSnapshot(),
           },
           ''
@@ -176,9 +176,9 @@ export function BackNavProvider({ children }: { children: React.ReactNode }) {
         try {
           window.history.replaceState(
             {
-              vexisoNav: true,
-              vexisoToken: token,
-              vexisoSellerDepth: stackRef.current.length,
+              mastarNav: true,
+              mastarToken: token,
+              mastarSellerDepth: stackRef.current.length,
               ...buildCombinedSnapshot(),
             },
             ''
@@ -342,4 +342,32 @@ export function useBackLayer(
       removeLayer(token);
     };
   }, [active, pushLayer, removeLayer]);
+}
+
+let bodyScrollLockCount = 0;
+let prevBodyOverflow = '';
+let prevHtmlOverflow = '';
+
+/**
+ * Reference-counted scroll lock for full-screen modals, sheets, and drawers.
+ * Prevents the background document scrollbar from appearing alongside modal scrollbars.
+ */
+export function useBodyScrollLock(locked: boolean): void {
+  useEffect(() => {
+    if (!locked || typeof document === 'undefined') return;
+    if (bodyScrollLockCount === 0) {
+      prevBodyOverflow = document.body.style.overflow;
+      prevHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    }
+    bodyScrollLockCount += 1;
+    return () => {
+      bodyScrollLockCount = Math.max(0, bodyScrollLockCount - 1);
+      if (bodyScrollLockCount === 0) {
+        document.body.style.overflow = prevBodyOverflow;
+        document.documentElement.style.overflow = prevHtmlOverflow;
+      }
+    };
+  }, [locked]);
 }

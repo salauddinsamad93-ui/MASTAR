@@ -174,6 +174,19 @@ const STORAGE_KEYS = {
   wishlist: "storefront_wishlist",
 };
 
+function getTenantStorageKey(baseKey: string, tenantKey: string): string {
+  const safe = (tenantKey || "default")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "_");
+  return `${baseKey}::${safe}`;
+}
+
+export function getGuestChatStorageKey(storeSlugOrId: string): string {
+  const safe = (storeSlugOrId || "default").trim().toLowerCase();
+  return `mastar_chat_guest_${safe}`;
+}
+
 const LEGACY_SEEDED_NOTIF_IDS = new Set([
   "notif-flash-1",
   "notif-adv-2",
@@ -245,10 +258,12 @@ function normalizeMailtoSupportHref(raw: string | undefined): string | null {
   return `mailto:${trimmed}`;
 }
 
-function loadAndPurgeRecentlyViewed(): RecentlyViewedEntry[] {
+function loadAndPurgeRecentlyViewed(tenantKey: string): RecentlyViewedEntry[] {
   const cutoff = Date.now() - THIRTY_DAYS_MS;
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.recentlyViewed);
+    const raw = localStorage.getItem(
+      getTenantStorageKey(STORAGE_KEYS.recentlyViewed, tenantKey)
+    );
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -275,10 +290,12 @@ function loadAndPurgeRecentlyViewed(): RecentlyViewedEntry[] {
   }
 }
 
-function loadAndPurgeNotifications(): StoreNotification[] {
+function loadAndPurgeNotifications(tenantKey: string): StoreNotification[] {
   const cutoff = Date.now() - THIRTY_DAYS_MS;
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.notifications);
+    const raw = localStorage.getItem(
+      getTenantStorageKey(STORAGE_KEYS.notifications, tenantKey)
+    );
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -317,7 +334,7 @@ function readStorage<T>(key: string, fallback: T): T {
 
 function getSearchHistoryStorageKey(storeKey: string): string {
   const clean = storeKey.trim().toLowerCase() || "default";
-  return `vexiso_search_history_${clean}`;
+  return `mastar_search_history_${clean}`;
 }
 
 interface NavSnapshot {
@@ -368,9 +385,33 @@ function areSnapshotsEqual(a: NavSnapshot, b: NavSnapshot): boolean {
   );
 }
 
+function isUnknownStorefrontPath(pathname: string): boolean {
+  const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+  return clean !== "/" && clean !== "/index.html";
+}
+
 function StorefrontApp() {
   const nav = useNavigationStack()!;
   const [tenantSlugKey] = useState<string>(() => resolveCurrentTenantSlugKey());
+  const [unknownRoutePath, setUnknownRoutePath] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return isUnknownStorefrontPath(window.location.pathname)
+      ? window.location.pathname
+      : null;
+  });
+
+  useEffect(() => {
+    const syncRoutePath = () => {
+      if (typeof window === "undefined") return;
+      setUnknownRoutePath(
+        isUnknownStorefrontPath(window.location.pathname)
+          ? window.location.pathname
+          : null
+      );
+    };
+    window.addEventListener("popstate", syncRoutePath);
+    return () => window.removeEventListener("popstate", syncRoutePath);
+  }, []);
   const [lpSlug, setLpSlug] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     return (new URLSearchParams(window.location.search).get("lp") || "").trim();
@@ -417,7 +458,10 @@ function StorefrontApp() {
   const [trackOrderPhone, setTrackOrderPhone] = useState<string>("");
 
   const [cart, setCart] = useState<CartItem[]>(() =>
-    readStorage<CartItem[]>(STORAGE_KEYS.cart, [])
+    readStorage<CartItem[]>(
+      getTenantStorageKey(STORAGE_KEYS.cart, tenantSlugKey),
+      []
+    )
   );
   const [directCheckoutItem, setDirectCheckoutItem] = useState<CartItem | null>(
     null
@@ -431,13 +475,22 @@ function StorefrontApp() {
   const [cartDistrict, setCartDistrict] = useState("Dhaka");
 
   const [users, setUsers] = useState<CustomerUser[]>(() =>
-    readStorage<CustomerUser[]>(STORAGE_KEYS.users, [])
+    readStorage<CustomerUser[]>(
+      getTenantStorageKey(STORAGE_KEYS.users, tenantSlugKey),
+      []
+    ).map((u) => ({ ...u, passwordHash: "" }))
   );
   const [activeUserId, setActiveUserId] = useState<string | null>(() =>
-    readStorage<string | null>(STORAGE_KEYS.activeUser, null)
+    readStorage<string | null>(
+      getTenantStorageKey(STORAGE_KEYS.activeUser, tenantSlugKey),
+      null
+    )
   );
   const [guestAvatar, setGuestAvatar] = useState<string | null>(() =>
-    readStorage<string | null>(STORAGE_KEYS.guestAvatar, null)
+    readStorage<string | null>(
+      getTenantStorageKey(STORAGE_KEYS.guestAvatar, tenantSlugKey),
+      null
+    )
   );
 
   // Live Supabase Active Store, Catalog & Banners (Theme cached per store slug to prevent color flash)
@@ -512,7 +565,7 @@ function StorefrontApp() {
   const [guestChatPhone, setGuestChatPhone] = useState<string>(() => {
     try {
       const slug = resolveCurrentTenantSlugKey();
-      const raw = localStorage.getItem(`vexiso_chat_guest_${slug || "default"}`);
+      const raw = localStorage.getItem(`mastar_chat_guest_${slug || "default"}`);
       if (raw) {
         const parsed = JSON.parse(raw) as { phone?: string };
         return parsed.phone || "";
@@ -529,9 +582,9 @@ function StorefrontApp() {
     useState(false);
   const [recentlyViewedEntries, setRecentlyViewedEntries] = useState<
     RecentlyViewedEntry[]
-  >(() => loadAndPurgeRecentlyViewed());
+  >(() => loadAndPurgeRecentlyViewed(tenantSlugKey));
   const [notifications, setNotifications] = useState<StoreNotification[]>(() =>
-    loadAndPurgeNotifications()
+    loadAndPurgeNotifications(tenantSlugKey)
   );
   const [language, setLanguage] = useState<AppLanguage>(() =>
     readStorage<AppLanguage>(STORAGE_KEYS.language, "en")
@@ -563,11 +616,19 @@ function StorefrontApp() {
   });
   const [categoryAffinity, setCategoryAffinity] = useState<
     Record<string, number>
-  >(() => readStorage<Record<string, number>>(STORAGE_KEYS.categoryAffinity, {}));
+  >(() =>
+    readStorage<Record<string, number>>(
+      getTenantStorageKey(STORAGE_KEYS.categoryAffinity, tenantSlugKey),
+      {}
+    )
+  );
 
   // Real Persisted Wishlist State
   const [wishlistIds, setWishlistIds] = useState<string[]>(() =>
-    readStorage<string[]>(STORAGE_KEYS.wishlist, [])
+    readStorage<string[]>(
+      getTenantStorageKey(STORAGE_KEYS.wishlist, tenantSlugKey),
+      []
+    )
   );
 
   useEffect(() => {
@@ -792,7 +853,7 @@ function StorefrontApp() {
 
         if (res.landingPage.id && !viewedLpIdsRef.current.has(res.landingPage.id)) {
           viewedLpIdsRef.current.add(res.landingPage.id);
-          const sessionKey = `vexiso_lp_viewed_${res.landingPage.id}`;
+          const sessionKey = `mastar_lp_viewed_${res.landingPage.id}`;
           let alreadyViewedInSession = false;
           try {
             alreadyViewedInSession = sessionStorage.getItem(sessionKey) === "1";
@@ -1260,15 +1321,21 @@ function StorefrontApp() {
       nav.clearToRoot(targetRoot, {
         scrollTop: options?.scrollTop,
         urlUpdater: (cleanUrl) => {
+          const hadUnknownPath = isUnknownStorefrontPath(cleanUrl.pathname);
           const hadProductParam = cleanUrl.searchParams.has("product");
           const hadTrackParam =
             targetRoot.view !== "track_order" &&
             cleanUrl.searchParams.has("track");
-          if (hadProductParam || hadTrackParam) {
-            cleanUrl.searchParams.delete("product");
-            if (targetRoot.view !== "track_order") {
-              cleanUrl.searchParams.delete("track");
-              cleanUrl.searchParams.delete("phone");
+          if (hadUnknownPath || hadProductParam || hadTrackParam) {
+            if (hadUnknownPath) {
+              cleanUrl.pathname = "/";
+            }
+            if (hadProductParam || hadTrackParam) {
+              cleanUrl.searchParams.delete("product");
+              if (targetRoot.view !== "track_order") {
+                cleanUrl.searchParams.delete("track");
+                cleanUrl.searchParams.delete("phone");
+              }
             }
             return true;
           }
@@ -1359,63 +1426,70 @@ function StorefrontApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
+      localStorage.setItem(
+        getTenantStorageKey(STORAGE_KEYS.cart, tenantSlugKey),
+        JSON.stringify(cart)
+      );
     } catch {
       // ignore storage quota issues
     }
-  }, [cart]);
+  }, [cart, tenantSlugKey]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+      const sanitizedUsers = users.map((u) => ({ ...u, passwordHash: "" }));
+      localStorage.setItem(
+        getTenantStorageKey(STORAGE_KEYS.users, tenantSlugKey),
+        JSON.stringify(sanitizedUsers)
+      );
     } catch {
       // ignore
     }
-  }, [users]);
+  }, [users, tenantSlugKey]);
 
   useEffect(() => {
     try {
       localStorage.setItem(
-        STORAGE_KEYS.activeUser,
+        getTenantStorageKey(STORAGE_KEYS.activeUser, tenantSlugKey),
         JSON.stringify(activeUserId)
       );
     } catch {
       // ignore
     }
-  }, [activeUserId]);
+  }, [activeUserId, tenantSlugKey]);
 
   useEffect(() => {
     try {
       localStorage.setItem(
-        STORAGE_KEYS.guestAvatar,
+        getTenantStorageKey(STORAGE_KEYS.guestAvatar, tenantSlugKey),
         JSON.stringify(guestAvatar)
       );
     } catch {
       // ignore
     }
-  }, [guestAvatar]);
+  }, [guestAvatar, tenantSlugKey]);
 
   useEffect(() => {
     try {
       localStorage.setItem(
-        STORAGE_KEYS.recentlyViewed,
+        getTenantStorageKey(STORAGE_KEYS.recentlyViewed, tenantSlugKey),
         JSON.stringify(recentlyViewedEntries)
       );
     } catch {
       // ignore
     }
-  }, [recentlyViewedEntries]);
+  }, [recentlyViewedEntries, tenantSlugKey]);
 
   useEffect(() => {
     try {
       localStorage.setItem(
-        STORAGE_KEYS.notifications,
+        getTenantStorageKey(STORAGE_KEYS.notifications, tenantSlugKey),
         JSON.stringify(notifications)
       );
     } catch {
       // ignore
     }
-  }, [notifications]);
+  }, [notifications, tenantSlugKey]);
 
   useEffect(() => {
     try {
@@ -1443,6 +1517,44 @@ function StorefrontApp() {
     }
   }, [activeStoreHistoryKey]);
 
+  // Hydrate server-verified HttpOnly customer session cookie
+  useEffect(() => {
+    const storeId = (activeStore.id || "").trim();
+    if (!storeId) return;
+    let cancelled = false;
+    fetch(`/api/auth/session?store_id=${encodeURIComponent(storeId)}`, {
+      cache: "no-store",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          payload: { authenticated?: boolean; user?: CustomerUser } | null
+        ) => {
+          if (cancelled || !payload) return;
+          if (payload.authenticated && payload.user) {
+            const safeUser: CustomerUser = {
+              ...payload.user,
+              passwordHash: "",
+            };
+            setUsers((prev) => [
+              safeUser,
+              ...prev.filter((u) => u.id !== safeUser.id),
+            ]);
+            setActiveUserId(safeUser.id);
+          } else {
+            setActiveUserId(null);
+          }
+        }
+      )
+      .catch(() => {
+        // Keep current state cleanly on transient network error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStore.id]);
+
   const updateStoreSearchHistory = useCallback(
     (updater: (prev: string[]) => string[]) => {
       setSearchHistory((prev) => {
@@ -1461,21 +1573,24 @@ function StorefrontApp() {
   useEffect(() => {
     try {
       localStorage.setItem(
-        STORAGE_KEYS.categoryAffinity,
+        getTenantStorageKey(STORAGE_KEYS.categoryAffinity, tenantSlugKey),
         JSON.stringify(categoryAffinity)
       );
     } catch {
       // ignore
     }
-  }, [categoryAffinity]);
+  }, [categoryAffinity, tenantSlugKey]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.wishlist, JSON.stringify(wishlistIds));
+      localStorage.setItem(
+        getTenantStorageKey(STORAGE_KEYS.wishlist, tenantSlugKey),
+        JSON.stringify(wishlistIds)
+      );
     } catch {
       // ignore
     }
-  }, [wishlistIds]);
+  }, [wishlistIds, tenantSlugKey]);
 
   useEffect(() => {
     if (currentUser?.address?.district) {
@@ -1557,14 +1672,14 @@ function StorefrontApp() {
   );
 
   const dismissedMsgStorageKey = useMemo(
-    () => `vexiso_dismissed_msgs_${activeStore.id || tenantSlugKey}`,
+    () => `mastar_dismissed_msgs_${activeStore.id || tenantSlugKey}`,
     [activeStore.id, tenantSlugKey]
   );
 
   const [dismissedDbMessageIds, setDismissedDbMessageIds] = useState<string[]>(
     () =>
       readStorage<string[]>(
-        `vexiso_dismissed_msgs_${initialCachedTheme?.id || tenantSlugKey}`,
+        `mastar_dismissed_msgs_${initialCachedTheme?.id || tenantSlugKey}`,
         []
       )
   );
@@ -1878,6 +1993,7 @@ function StorefrontApp() {
   );
 
   const goHome = useCallback(() => {
+    setUnknownRoutePath(null);
     clearStackToRoot({}, { scrollTop: true });
   }, [clearStackToRoot]);
 
@@ -2273,12 +2389,17 @@ function StorefrontApp() {
   };
 
   const handleLoginSuccess = (user: CustomerUser) => {
-    setActiveUserId(user.id);
+    const safeUser: CustomerUser = { ...user, passwordHash: "" };
+    setUsers((prev) => [
+      safeUser,
+      ...prev.filter((u) => u.id !== safeUser.id),
+    ]);
+    setActiveUserId(safeUser.id);
     setCheckoutAuthNotice(false);
     showToast(
       language === "bn"
-        ? `স্বাগতম, ${user.fullName.split(" ")[0]}`
-        : `Welcome back, ${user.fullName.split(" ")[0]}`
+        ? `স্বাগতম, ${safeUser.fullName.split(" ")[0]}`
+        : `Welcome back, ${safeUser.fullName.split(" ")[0]}`
     );
     if (pendingCheckoutIntent) {
       setPendingCheckoutIntent(false);
@@ -2294,11 +2415,23 @@ function StorefrontApp() {
   };
 
   const handleRegisterSuccess = (newUser: CustomerUser) => {
+    const safeNewUser: CustomerUser = { ...newUser, passwordHash: "" };
     const userWithAvatar: CustomerUser = guestAvatar
-      ? { ...newUser, avatar: guestAvatar }
-      : newUser;
-    setUsers((prev) => [...prev, userWithAvatar]);
+      ? { ...safeNewUser, avatar: guestAvatar }
+      : safeNewUser;
+    setUsers((prev) => [
+      userWithAvatar,
+      ...prev.filter((u) => u.id !== userWithAvatar.id),
+    ]);
     setActiveUserId(userWithAvatar.id);
+    if (guestAvatar) {
+      fetch("/api/auth/profile", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: guestAvatar }),
+      }).catch(() => {});
+    }
     setCheckoutAuthNotice(false);
     showToast(
       language === "bn"
@@ -2320,13 +2453,20 @@ function StorefrontApp() {
 
   const handleUpdateAvatar = (nextUrl: string) => {
     const prevAvatar = activeAvatarUrl;
-    setGuestAvatar(nextUrl);
     if (activeUserId) {
       setUsers((prev) =>
         prev.map((u) =>
           u.id === activeUserId ? { ...u, avatar: nextUrl } : u
         )
       );
+      fetch("/api/auth/profile", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: nextUrl }),
+      }).catch(() => {});
+    } else {
+      setGuestAvatar(nextUrl);
     }
     if (prevAvatar && prevAvatar !== nextUrl) {
       void deleteStorageFilesByUrls([prevAvatar]).then((res) => {
@@ -2348,6 +2488,7 @@ function StorefrontApp() {
     email: string;
   }) => {
     if (!activeUserId) return;
+    const prevUsers = users;
     setUsers((prev) =>
       prev.map((u) =>
         u.id === activeUserId
@@ -2360,34 +2501,116 @@ function StorefrontApp() {
           : u
       )
     );
-    showToast(
-      language === "bn" ? "প্রোফাইল আপডেট হয়েছে" : "Profile details updated"
-    );
+    fetch("/api/auth/profile", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          user?: CustomerUser;
+        };
+        if (!res.ok || !data.ok) {
+          setUsers(prevUsers);
+          showToast(
+            data.error ||
+              (language === "bn"
+                ? "প্রোফাইল আপডেট করা যায়নি"
+                : "Could not update profile")
+          );
+          return;
+        }
+        if (data.user) {
+          const safeUser: CustomerUser = { ...data.user, passwordHash: "" };
+          setUsers((prev) =>
+            prev.map((u) => (u.id === activeUserId ? safeUser : u))
+          );
+        }
+        showToast(
+          language === "bn" ? "প্রোফাইল আপডেট হয়েছে" : "Profile details updated"
+        );
+      })
+      .catch(() => {
+        setUsers(prevUsers);
+        showToast(
+          language === "bn"
+            ? "নেটওয়ার্ক সমস্যার কারণে প্রোফাইল আপডেট হয়নি"
+            : "Network error updating profile"
+        );
+      });
   };
 
   const handleUpdateUserAddress = (nextAddress: CustomerAddress) => {
     if (!activeUserId) return;
+    const prevUsers = users;
+    const prevDistrict = cartDistrict;
     setUsers((prev) =>
       prev.map((u) =>
         u.id === activeUserId ? { ...u, address: nextAddress } : u
       )
     );
     setCartDistrict(nextAddress.district);
+    fetch("/api/auth/profile", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: nextAddress }),
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          setUsers(prevUsers);
+          setCartDistrict(prevDistrict);
+          showToast(
+            data.error ||
+              (language === "bn"
+                ? "ঠিকানা আপডেট করা যায়নি"
+                : "Could not update address")
+          );
+        }
+      })
+      .catch(() => {
+        setUsers(prevUsers);
+        setCartDistrict(prevDistrict);
+      });
   };
 
-  const handleChangePassword = (currentPw: string, nextPw: string): boolean => {
-    if (!currentUser || currentUser.passwordHash !== currentPw) {
-      return false;
+  const handleChangePassword = async (
+    currentPw: string,
+    nextPw: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: currentPw, newPassword: nextPw }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: data.error || "Unable to update password." };
+      }
+      showToast(
+        language === "bn" ? "পাসওয়ার্ড আপডেট হয়েছে" : "Password updated"
+      );
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error:
+          language === "bn"
+            ? "নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।"
+            : "Network error. Please try again.",
+      };
     }
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === currentUser.id ? { ...u, passwordHash: nextPw } : u
-      )
-    );
-    showToast(
-      language === "bn" ? "পাসওয়ার্ড আপডেট হয়েছে" : "Password updated"
-    );
-    return true;
   };
 
   const handlePlaceOrder = async (
@@ -2867,8 +3090,30 @@ function StorefrontApp() {
   );
 
   const handleLogout = () => {
+    fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => {});
     setActiveUserId(null);
+    setCart([]);
+    setGuestAvatar(null);
+    setGuestChatPhone("");
+    setStoreMessages([]);
+    setStoreNotifications((prev) =>
+      prev.filter((n) => n.is_broadcast === true)
+    );
+    setOrders([]);
+    setReturnRequests([]);
+    try {
+      const slugKey = activeStore.slug || tenantSlugKey || "default";
+      localStorage.removeItem(getGuestChatStorageKey(slugKey));
+      localStorage.removeItem(getGuestChatStorageKey(tenantSlugKey || "default"));
+    } catch {
+      // ignore
+    }
+    setDirectCheckoutItem(null);
     setPendingCheckoutIntent(false);
+    setCheckoutAuthNotice(false);
     clearStackToRoot({}, { scrollTop: true });
     showToast(
       language === "bn" ? "সফলভাবে লগ আউট হয়েছে" : "Logged out successfully"
@@ -2905,7 +3150,7 @@ function StorefrontApp() {
     setCheckoutAuthNotice(false);
     setStoreMessages([]);
     setStoreNotifications((prev) =>
-      prev.filter((n) => n.is_broadcast === true || !n.customer_phone)
+      prev.filter((n) => n.is_broadcast === true)
     );
     setOrders([]);
     setReturnRequests([]);
@@ -2913,13 +3158,13 @@ function StorefrontApp() {
 
     try {
       const slugKey = activeStore.slug || tenantSlugKey || "default";
-      localStorage.removeItem(`vexiso_chat_guest_${slugKey}`);
-      localStorage.removeItem(`vexiso_chat_guest_${tenantSlugKey || "default"}`);
+      localStorage.removeItem(`mastar_chat_guest_${slugKey}`);
+      localStorage.removeItem(`mastar_chat_guest_${tenantSlugKey || "default"}`);
       localStorage.removeItem(
-        `vexiso_read_chat_msgs_${activeStore.id || "default"}`
+        `mastar_read_chat_msgs_${activeStore.id || "default"}`
       );
       localStorage.removeItem(
-        `vexiso_read_notifs_${activeStore.id || "default"}`
+        `mastar_read_notifs_${activeStore.id || "default"}`
       );
     } catch {
       // ignore storage cleanup issues
@@ -3336,10 +3581,46 @@ function StorefrontApp() {
     );
   }
 
+  // Explicit 404 / Not Found UI for unknown SPA paths (e.g. /nonexistent-page)
+  if (unknownRoutePath && !lpSlug) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0f1216] flex flex-col items-center justify-center p-6 text-center">
+        <main className="max-w-md w-full bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-7 space-y-4 shadow-xs">
+          <div className="w-12 h-12 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-mono font-bold tracking-widest uppercase text-brand">
+              404
+            </p>
+            <h1 className="font-display text-xl font-extrabold text-zinc-950 dark:text-zinc-50">
+              {language === "bn" ? "পৃষ্ঠাটি পাওয়া যায়নি" : "Page Not Found"}
+            </h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {language === "bn"
+                ? "আপনি যে লিংকটি খুঁজছেন তা এই স্টোরে নেই বা সরিয়ে ফেলা হয়েছে।"
+                : "The page you are looking for does not exist or may have been moved."}
+            </p>
+            <p className="text-xs font-mono text-zinc-400 dark:text-zinc-500 break-all pt-1">
+              {unknownRoutePath}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={goHome}
+            className="w-full h-11 rounded-xl bg-brand hover:bg-brand-hover text-brand-fg font-bold text-sm transition-colors cursor-pointer"
+          >
+            {language === "bn" ? "স্টোরে ফিরে যান" : "Back to Store"}
+          </button>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#f5f5f5] text-zinc-900 ${
-        showBottomNav ? "pb-18 sm:pb-20" : ""
+      className={`min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#f5f5f5] dark:bg-[#0f1216] text-zinc-900 dark:text-zinc-100 ${
+        showBottomNav ? "pb-18 md:pb-0" : ""
       }`}
     >
       <Header
@@ -3348,6 +3629,53 @@ function StorefrontApp() {
         searchQuery={searchQuery}
         aiLogoUrl={aiLogoUrl}
         language={language}
+        activeTab={activeBottomTab}
+        cartCount={cartCount}
+        unreadMessagesCount={unreadMessagesCount}
+        onSelectHome={goHome}
+        onSelectMessages={() => {
+          if (unreadAlertsCount > 0) handleMarkAllStoreNotificationsRead();
+          pushNavState(
+            {
+              view: "messages",
+              messagesSurface: "alerts",
+              cartOpen: false,
+              notificationsOpen: false,
+              searchPageOpen: false,
+              imageSearchOpen: false,
+              similarSourceProductId: null,
+              policyKey: null,
+              authModalOpen: false,
+            },
+            { scrollTop: true }
+          );
+        }}
+        onSelectCart={() => {
+          pushNavState({
+            cartOpen: true,
+            notificationsOpen: false,
+            searchPageOpen: false,
+            imageSearchOpen: false,
+            similarSourceProductId: null,
+            policyKey: null,
+            authModalOpen: false,
+          });
+        }}
+        onSelectAccount={() => {
+          pushNavState(
+            {
+              view: "account",
+              cartOpen: false,
+              notificationsOpen: false,
+              searchPageOpen: false,
+              imageSearchOpen: false,
+              similarSourceProductId: null,
+              policyKey: null,
+              authModalOpen: false,
+            },
+            { scrollTop: true }
+          );
+        }}
         onOpenSearchPage={handleOpenSearchPage}
         onOpenAssistant={() => setAssistantOpen(true)}
         onGoHome={goHome}
@@ -3358,7 +3686,7 @@ function StorefrontApp() {
       />
 
       <div className="flex-1 min-w-0 min-h-[65dvh]">
-        {/* Small Supabase Connection Diagnostic Box (Visible ONLY when URL is missing, query errors, or 0 stores returned) */}
+        {/* Store data availability banner (sanitized, no internal env/table details) */}
         {!isLoadingStore &&
           !diagnosticDismissed &&
           supabaseDiagnostics &&
@@ -3369,28 +3697,20 @@ function StorefrontApp() {
             <div className="max-w-7xl mx-auto px-3 sm:px-5 pt-3">
               <div
                 role="alert"
-                className="rounded-lg border border-amber-300 bg-amber-50/95 px-3.5 py-2.5 text-xs text-amber-950 shadow-xs flex items-start justify-between gap-3"
+                className="rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50/95 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-100 shadow-xs flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5 min-w-0">
-                    <p className="font-bold text-amber-950">
-                      Supabase Connection Diagnostic
+                    <p className="font-bold">
+                      {language === "bn"
+                        ? "স্টোর ডেটা লোড করতে সমস্যা হচ্ছে"
+                        : "Store data is temporarily unavailable"}
                     </p>
-                    <p className="font-mono text-[11px] text-amber-900 break-all">
-                      VITE_SUPABASE_URL (25 chars):{" "}
-                      <span className="font-semibold">
-                        {supabaseDiagnostics.urlPreview}
-                      </span>{" "}
-                      | Stores: {supabaseDiagnostics.storeCount} | Products:{" "}
-                      {supabaseDiagnostics.productCount}
-                    </p>
-                    <p className="font-mono text-[11px] text-rose-800 break-words">
-                      Error:{" "}
-                      {supabaseDiagnostics.errorMessage ||
-                        (supabaseDiagnostics.storeCount === 0
-                          ? "0 stores returned from stores table."
-                          : "Connection issue.")}
+                    <p className="text-[11px] opacity-90">
+                      {language === "bn"
+                        ? "অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।"
+                        : "Please refresh or try again in a moment."}
                     </p>
                   </div>
                 </div>
@@ -3484,12 +3804,67 @@ function StorefrontApp() {
           />
         )}
 
+        {view === "checkout" && !currentUser && (
+          <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+              {language === "bn"
+                ? "চেকআউটের জন্য সাইন ইন করুন"
+                : "Sign in to continue checkout"}
+            </h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              {language === "bn"
+                ? "আপনার অর্ডার সম্পন্ন করতে অনুগ্রহ করে সাইন ইন করুন।"
+                : "Please sign in or create an account to complete your order."}
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingCheckoutIntent(true);
+                  setCheckoutAuthNotice(true);
+                  setAuthInitialTab("login");
+                  pushNavState({ authModalOpen: true });
+                }}
+                className="px-5 py-2.5 rounded-lg bg-brand text-brand-fg font-semibold text-sm cursor-pointer"
+              >
+                {language === "bn" ? "সাইন ইন" : "Sign In"}
+              </button>
+              <button
+                type="button"
+                onClick={goHome}
+                className="px-5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm font-semibold cursor-pointer"
+              >
+                {language === "bn" ? "হোমে ফিরুন" : "Back Home"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {view === "product" && !activeProduct && !isLoadingProducts && (
+          <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+              {language === "bn" ? "পণ্যটি পাওয়া যায়নি" : "Product not found"}
+            </h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              {language === "bn"
+                ? "এই পণ্যটি হয়তো সরিয়ে নেওয়া হয়েছে বা লিংকটি সঠিক নয়।"
+                : "This product may no longer be available or the link is invalid."}
+            </p>
+            <button
+              type="button"
+              onClick={goHome}
+              className="px-5 py-2.5 rounded-lg bg-brand text-brand-fg font-semibold text-sm cursor-pointer"
+            >
+              {language === "bn" ? "হোমে ফিরুন" : "Back to Store"}
+            </button>
+          </div>
+        )}
+
         {view === "checkout" && currentUser && (
           <CheckoutPage
             store={activeStore}
             currentUser={currentUser}
             items={directCheckoutItem ? [directCheckoutItem] : cart}
-            initialAdvancePayment={false}
             language={language}
             onUpdateUserAddress={handleUpdateUserAddress}
             onRemoveItems={handleRemoveCheckoutItems}

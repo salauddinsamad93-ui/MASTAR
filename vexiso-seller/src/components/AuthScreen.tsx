@@ -2,10 +2,17 @@ import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Globe, Lock, Mail, Moon, Store, Sun } from 'lucide-react';
 import { COPY } from '../lib/i18n';
 import { formatSupabaseError, supabase } from '../lib/supabase';
-import { Language } from '../types/vexiso';
-import { VexisoTermsModal } from './VexisoTermsModal';
+import { Language } from '../types/mastar';
+import mastarSellerStudioImg from '../assets/images/mastar_seller_studio_1796274737846.jpg';
+import { MastarTermsModal } from './MastarTermsModal';
 
-type AuthError = 'passwordMismatch' | 'passwordTooShort' | 'termsRequired' | { raw: string };
+type AuthError =
+  | 'emailRequired'
+  | 'emailInvalid'
+  | 'passwordMismatch'
+  | 'passwordTooShort'
+  | 'termsRequired'
+  | { raw: string };
 
 interface AuthScreenProps {
   lang: Language;
@@ -30,12 +37,22 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
 
   const errorMsg = (() => {
     if (!errorKey) return null;
+    if (errorKey === 'emailRequired') {
+      return lang === 'bn'
+        ? 'অনুগ্রহ করে আপনার ইমেইল অ্যাড্রেস লিখুন।'
+        : 'Please enter your email address.';
+    }
+    if (errorKey === 'emailInvalid') {
+      return lang === 'bn'
+        ? 'অনুগ্রহ করে একটি সঠিক ইমেইল অ্যাড্রেস লিখুন (যেমন: seller@yourshop.com)।'
+        : 'Please enter a valid email address (e.g., seller@yourshop.com).';
+    }
     if (errorKey === 'passwordTooShort') return t.auth.passwordTooShort;
     if (errorKey === 'passwordMismatch') return t.auth.passwordMismatch;
     if (errorKey === 'termsRequired') {
       return lang === 'bn'
-        ? 'অ্যাকাউন্ট তৈরি করতে অবশ্যই Vexiso সেলার শর্তাবলী ও নীতিমালায় সম্মত হতে হবে।'
-        : 'Please agree to the Vexiso Seller Terms & Conditions, Prohibited Items Policy & Privacy Policy to create an account.';
+        ? 'অ্যাকাউন্ট তৈরি করতে অবশ্যই MASTAR WEB SELLER শর্তাবলী ও নীতিমালায় সম্মত হতে হবে।'
+        : 'Please agree to the MASTAR WEB SELLER Terms & Conditions, Prohibited Items Policy & Privacy Policy to create an account.';
     }
     return errorKey.raw;
   })();
@@ -46,6 +63,16 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
     e.preventDefault();
     setErrorKey(null);
     setSuccessKey(null);
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setErrorKey('emailRequired');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorKey('emailInvalid');
+      return;
+    }
 
     if (password.length < 6) {
       setErrorKey('passwordTooShort');
@@ -66,13 +93,13 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
     try {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
         if (error) throw error;
       } else {
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
         if (error) throw error;
@@ -88,12 +115,16 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 grid grid-cols-1 lg:grid-cols-12 items-stretch dark:bg-slate-950">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 grid grid-cols-1 lg:grid-cols-12 items-stretch dark:bg-slate-950">
       {/* Left: Editorial Commerce Studio Panel (Desktop) */}
       <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden bg-slate-900">
         <img
-          src="/src/assets/images/vexiso_seller_studio_1796274737846.jpg"
-          alt="Vexiso modern Bangladeshi e-commerce merchant workspace"
+          src={mastarSellerStudioImg}
+          alt={
+            lang === 'bn'
+              ? 'MASTAR আধুনিক বাংলাদেশি ই-কমার্স মার্চেন্ট ওয়ার্কস্পেস'
+              : 'MASTAR modern Bangladeshi e-commerce merchant workspace'
+          }
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -104,7 +135,7 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
             <div className="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center">
               <Store className="w-5 h-5 text-white" />
             </div>
-            <span className="font-display text-xl font-bold tracking-tight">Vexiso</span>
+            <span className="font-display text-xl font-bold tracking-tight">MASTAR</span>
           </div>
 
           <div className="max-w-lg space-y-4">
@@ -136,7 +167,7 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
             <div className="w-8 h-8 rounded-lg bg-teal-700 flex items-center justify-center">
               <Store className="w-4 h-4 text-white" />
             </div>
-            <span className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">Vexiso</span>
+            <span className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">MASTAR</span>
           </div>
           <div className="hidden lg:block text-sm text-slate-500 dark:text-slate-400">
             {t.sellerPanel}
@@ -192,8 +223,8 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {lang === 'bn'
-                ? 'Vexiso সেলার অ্যাডমিন প্যানেলে প্রবেশ করুন'
-                : 'Access your white-label Vexiso Seller workspace'}
+                ? 'MASTAR WEB SELLER প্যানেলে প্রবেশ করুন'
+                : 'Access your white-label MASTAR WEB SELLER workspace'}
             </p>
           </div>
 
@@ -246,7 +277,7 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className={mode === 'signup' ? 'space-y-3' : 'space-y-4'}>
+          <form onSubmit={handleSubmit} noValidate className={mode === 'signup' ? 'space-y-3' : 'space-y-4'}>
             <div className="space-y-1.5">
               <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                 {t.auth.email}
@@ -358,8 +389,8 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
                 <div className="text-xs text-slate-700 leading-relaxed dark:text-slate-300">
                   <label htmlFor="auth-agree-terms" className="cursor-pointer select-none">
                     {lang === 'bn'
-                      ? 'আমি Vexiso সেলার শর্তাবলী ও নীতিমালায় সম্মত হচ্ছি।'
-                      : 'I agree to the Vexiso Seller Terms, Prohibited Items & Privacy Policy.'}
+                      ? 'আমি MASTAR WEB SELLER শর্তাবলী ও নীতিমালায় সম্মত হচ্ছি।'
+                      : 'I agree to the MASTAR WEB SELLER Terms, Prohibited Items & Privacy Policy.'}
                   </label>{' '}
                   <button
                     type="button"
@@ -389,19 +420,23 @@ export function AuthScreen({ lang, onToggleLang, isDark = false, onToggleTheme }
         </div>
 
         <div className="text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-          <span>© {new Date().getFullYear()} Vexiso Commerce Bangladesh</span>
+          <span>
+            {lang === 'bn'
+              ? `© ${new Intl.NumberFormat('bn-BD', { useGrouping: false }).format(new Date().getFullYear())} MASTAR কমার্স বাংলাদেশ`
+              : `© ${new Date().getFullYear()} MASTAR Commerce Bangladesh`}
+          </span>
           <span aria-hidden="true" className="hidden sm:inline">·</span>
           <button
             type="button"
             onClick={() => setTermsOpen(true)}
             className="text-slate-500 hover:text-teal-700 underline cursor-pointer dark:text-slate-400 dark:hover:text-teal-300"
           >
-            {lang === 'bn' ? 'Vexiso সেলার শর্তাবলী ও নীতিমালা' : 'Vexiso Platform Terms'}
+            {lang === 'bn' ? 'MASTAR WEB SELLER শর্তাবলী ও নীতিমালা' : 'MASTAR Platform Terms'}
           </button>
         </div>
       </div>
 
-      <VexisoTermsModal
+      <MastarTermsModal
         open={termsOpen}
         lang={lang}
         onClose={() => setTermsOpen(false)}

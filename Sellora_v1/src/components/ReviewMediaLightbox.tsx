@@ -9,6 +9,7 @@ import {
 import ProductVisual from "./ProductVisual";
 import ProductVideoPlayer from "./ProductVideoPlayer";
 import { useModalHistoryLayer } from "../lib/navigationStack";
+import { AppLanguage } from "../utils/i18n";
 
 export interface LightboxMediaItem {
   id: string;
@@ -30,6 +31,7 @@ export interface LightboxMediaItem {
 interface ReviewMediaLightboxProps {
   items: LightboxMediaItem[];
   currentIndex: number | null;
+  language?: AppLanguage;
   onChangeIndex: (nextIndex: number) => void;
   onClose: () => void;
 }
@@ -37,9 +39,11 @@ interface ReviewMediaLightboxProps {
 export default function ReviewMediaLightbox({
   items,
   currentIndex,
+  language = "en",
   onChangeIndex,
   onClose,
 }: ReviewMediaLightboxProps) {
+  const isBn = language === "bn";
   const touchStartX = useRef<number | null>(null);
   const [expandedComment, setExpandedComment] = useState(false);
   const instanceId = useId();
@@ -92,7 +96,7 @@ export default function ReviewMediaLightbox({
       className="fixed inset-0 z-[70] bg-black text-white flex flex-col select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
-      aria-label="Customer review media viewer"
+      aria-label={isBn ? "ক্রেতা রিভিউ মিডিয়া ভিউয়ার" : "Customer review media viewer"}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0].clientX;
       }}
@@ -112,7 +116,7 @@ export default function ReviewMediaLightbox({
         <button
           type="button"
           onClick={closeLayer}
-          aria-label="Close media viewer"
+          aria-label={isBn ? "মিডিয়া ভিউয়ার বন্ধ করুন" : "Close media viewer"}
           className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
         >
           <X className="w-5 h-5" />
@@ -143,7 +147,11 @@ export default function ReviewMediaLightbox({
             <div className="w-full max-w-2xl aspect-[4/3] max-h-full rounded-lg overflow-hidden bg-zinc-950">
               <ProductVideoPlayer
                 key={activeItem.id}
-                title={`Review by ${activeItem.author}`}
+                title={
+                  isBn
+                    ? `${activeItem.author}-এর রিভিউ`
+                    : `Review by ${activeItem.author}`
+                }
                 poster={activeItem.src}
                 fbVideoUrl={activeItem.fbVideoUrl}
                 durationLabel={activeItem.duration || "0:12"}
@@ -160,7 +168,11 @@ export default function ReviewMediaLightbox({
           <div className="w-full h-full max-w-4xl flex items-center justify-center">
             <ProductVisual
               src={activeItem.src}
-              alt={`Review photo by ${activeItem.author}`}
+              alt={
+                isBn
+                  ? `${activeItem.author}-এর রিভিউ ছবি`
+                  : `Review photo by ${activeItem.author}`
+              }
               className="max-w-full max-h-full w-auto h-auto object-contain"
             />
           </div>
@@ -172,7 +184,7 @@ export default function ReviewMediaLightbox({
             <button
               type="button"
               onClick={handlePrev}
-              aria-label="Previous review media"
+              aria-label={isBn ? "পূর্ববর্তী রিভিউ মিডিয়া" : "Previous review media"}
               className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center transition-colors z-30"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -180,7 +192,7 @@ export default function ReviewMediaLightbox({
             <button
               type="button"
               onClick={handleNext}
-              aria-label="Next review media"
+              aria-label={isBn ? "পরবর্তী রিভিউ মিডিয়া" : "Next review media"}
               className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center transition-colors z-30"
             >
               <ChevronRight className="w-6 h-6" />
@@ -200,7 +212,7 @@ export default function ReviewMediaLightbox({
               {activeItem.verified && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  Verified
+                  {isBn ? "যাচাইকৃত" : "Verified"}
                 </span>
               )}
               <span className="text-xs text-zinc-400">· {activeItem.date}</span>
@@ -222,7 +234,8 @@ export default function ReviewMediaLightbox({
 
           {activeItem.variant && (
             <p className="text-[11px] text-zinc-400">
-              Variant: <span className="text-zinc-200">{activeItem.variant}</span>
+              {isBn ? "ভ্যারিয়েন্ট: " : "Variant: "}
+              <span className="text-zinc-200">{activeItem.variant}</span>
             </p>
           )}
 

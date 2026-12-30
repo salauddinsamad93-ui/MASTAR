@@ -402,7 +402,12 @@ function OrderHistoryCard({
   const isCancelled = order.status === "Cancelled";
   const isReturned = order.status === "Returned";
   const createdMs = new Date(order.created_at).getTime();
-  const pendingEndMs = Number.isNaN(createdMs)
+  const explicitPendingUntilMs = order.pending_until
+    ? new Date(order.pending_until).getTime()
+    : NaN;
+  const pendingEndMs = !Number.isNaN(explicitPendingUntilMs)
+    ? explicitPendingUntilMs
+    : Number.isNaN(createdMs)
     ? nowMs
     : createdMs + 12 * 60 * 60 * 1000;
   const remainingMs = Math.max(0, pendingEndMs - nowMs);
@@ -418,6 +423,24 @@ function OrderHistoryCard({
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
+  const originalReviewMediaUrlsRef = useRef<string[]>([]);
+  const uploadedDraftReviewMediaUrlsRef = useRef<string[]>([]);
+
+  const discardDraftReviewMedia = () => {
+    if (uploadedDraftReviewMediaUrlsRef.current.length > 0) {
+      void deleteStorageFilesByUrls(uploadedDraftReviewMediaUrlsRef.current);
+      uploadedDraftReviewMediaUrlsRef.current = [];
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (uploadedDraftReviewMediaUrlsRef.current.length > 0) {
+        void deleteStorageFilesByUrls(uploadedDraftReviewMediaUrlsRef.current);
+        uploadedDraftReviewMediaUrlsRef.current = [];
+      }
+    };
+  }, []);
 
   // Only Delivered, Cancelled, or Returned orders respond to 450ms long-press to enter Select Mode
   const { handlers, consumeLongPress } = useLongPress({
@@ -970,6 +993,10 @@ function OrderHistoryCard({
                     }
                   }
                   if (uploaded.length > 0) {
+                    uploadedDraftReviewMediaUrlsRef.current = [
+                      ...uploadedDraftReviewMediaUrlsRef.current,
+                      ...uploaded,
+                    ];
                     setReviewMediaUrls((prev) =>
                       [...prev, ...uploaded].slice(0, 6)
                     );
@@ -1022,6 +1049,19 @@ function OrderHistoryCard({
                       return;
                     }
                   }
+                  const urlsToDeleteAfterSave = [
+                    ...originalReviewMediaUrlsRef.current.filter(
+                      (u) => !reviewMediaUrls.includes(u)
+                    ),
+                    ...uploadedDraftReviewMediaUrlsRef.current.filter(
+                      (u) => !reviewMediaUrls.includes(u)
+                    ),
+                  ];
+                  if (urlsToDeleteAfterSave.length > 0) {
+                    void deleteStorageFilesByUrls(urlsToDeleteAfterSave);
+                  }
+                  originalReviewMediaUrlsRef.current = [];
+                  uploadedDraftReviewMediaUrlsRef.current = [];
                   setOpenReviewKey(null);
                   setEditingReviewId(null);
                   setReviewComment("");
@@ -1235,48 +1275,12 @@ function OrderHistoryCard({
                                       )}
                                       <button
                                         type="button"
-                                        onClick={async () => {
+                                        onClick={() => {
+                                          // Defer storage & DB deletion until the user clicks Save/Update
                                           setReviewError(null);
-                                          const delRes =
-                                            await deleteStorageFilesByUrls([
-                                              url,
-                                            ]);
-                                          if (!delRes.ok) {
-                                            setReviewError(
-                                              delRes.errorMessage ||
-                                                "Failed to delete media from storage."
-                                            );
-                                            return;
-                                          }
-                                          const nextUrls =
-                                            reviewMediaUrls.filter(
-                                              (_, i) => i !== mIdx
-                                            );
-                                          setReviewMediaUrls(nextUrls);
-                                          if (
-                                            editingReviewId &&
-                                            existingReview &&
-                                            onUpdateReview
-                                          ) {
-                                            const syncRes =
-                                              await onUpdateReview({
-                                                reviewId: editingReviewId,
-                                                rating:
-                                                  existingReview.rating,
-                                                comment:
-                                                  existingReview.comment ||
-                                                  reviewComment.trim(),
-                                                mediaUrls: nextUrls,
-                                              });
-                                            if (
-                                              !syncRes.ok &&
-                                              syncRes.errorMessage
-                                            ) {
-                                              setReviewError(
-                                                syncRes.errorMessage
-                                              );
-                                            }
-                                          }
+                                          setReviewMediaUrls((prev) =>
+                                            prev.filter((_, i) => i !== mIdx)
+                                          );
                                         }}
                                         aria-label="Remove attachment"
                                         className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-zinc-950/80 hover:bg-rose-600 text-white flex items-center justify-center transition-colors"
@@ -1300,6 +1304,18 @@ function OrderHistoryCard({
                             <button
                               type="button"
                               onClick={() => {
+                                // Only remove newly uploaded uncommitted draft files on Cancel;
+                                // keep existing saved review media intact.
+                                if (
+                                  uploadedDraftReviewMediaUrlsRef.current
+                                    .length > 0
+                                ) {
+                                  void deleteStorageFilesByUrls(
+                                    uploadedDraftReviewMediaUrlsRef.current
+                                  );
+                                }
+                                originalReviewMediaUrlsRef.current = [];
+                                uploadedDraftReviewMediaUrlsRef.current = [];
                                 setOpenReviewKey(null);
                                 setEditingReviewId(null);
                                 setReviewError(null);
@@ -1366,15 +1382,20 @@ function OrderHistoryCard({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    discardDraftReviewMedia();
+                                    const savedMedia = Array.isArray(
+                                      existingReview.media_urls
+                                    )
+                                      ? [...existingReview.media_urls]
+                                      : [];
+                                    originalReviewMediaUrlsRef.current =
+                                      savedMedia;
+                                    uploadedDraftReviewMediaUrlsRef.current = [];
                                     setOpenReviewKey(itemReviewKey);
                                     setEditingReviewId(existingReview.id);
                                     setReviewRating(existingReview.rating);
                                     setReviewComment(existingReview.comment || "");
-                                    setReviewMediaUrls(
-                                      Array.isArray(existingReview.media_urls)
-                                        ? [...existingReview.media_urls]
-                                        : []
-                                    );
+                                    setReviewMediaUrls(savedMedia);
                                     setReviewError(null);
                                   }}
                                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline"
@@ -1469,6 +1490,9 @@ function OrderHistoryCard({
                           <button
                             type="button"
                             onClick={() => {
+                              discardDraftReviewMedia();
+                              originalReviewMediaUrlsRef.current = [];
+                              uploadedDraftReviewMediaUrlsRef.current = [];
                               setOpenReviewKey(itemReviewKey);
                               setEditingReviewId(null);
                               setReviewRating(0);
@@ -1498,10 +1522,23 @@ function OrderHistoryCard({
                 <strong className="text-zinc-800">
                   {order.payment_method === "COD"
                     ? t.cashOnDelivery
+                    : order.payment_provider?.trim()
+                    ? order.payment_provider.trim()
                     : order.payment_method === "bKash" ||
                       order.payment_method === "ADVANCE_BKASH"
                     ? t.advanceBkash
-                    : t.advanceNagad}
+                    : order.payment_method === "Nagad" ||
+                      order.payment_method === "ADVANCE_NAGAD"
+                    ? t.advanceNagad
+                    : order.payment_method === "Rocket"
+                    ? "Rocket"
+                    : order.payment_method === "Upay"
+                    ? "Upay"
+                    : order.payment_method === "Bank Transfer"
+                    ? language === "bn"
+                      ? "ব্যাংক ট্রান্সফার"
+                      : "Bank Transfer"
+                    : order.payment_method || t.cashOnDelivery}
                 </strong>
               </span>
               <span className="tabular-nums">
@@ -1709,11 +1746,25 @@ export default function AccountPage({
   );
   const [confirmDeleteOrdersOpen, setConfirmDeleteOrdersOpen] = useState(false);
 
+  const forceCloseReturnRef = useRef(false);
+  const originalReturnProofPhotosRef = useRef<string[]>([]);
+  const uploadedDraftReturnProofsRef = useRef<string[]>([]);
+  const forceCloseDeleteReviewRef = useRef(false);
+  const forceCloseDeleteReturnRef = useRef(false);
+
   const { closeLayer: closeReturnModalLayer } = useModalHistoryLayer(
     "account-return-modal",
     Boolean(returnTargetOrder),
     () => {
-      if (!isSubmittingReturn) {
+      if (forceCloseReturnRef.current || !isSubmittingReturn) {
+        const wasSubmitted = forceCloseReturnRef.current;
+        forceCloseReturnRef.current = false;
+        if (!wasSubmitted && uploadedDraftReturnProofsRef.current.length > 0) {
+          // Only clean up newly uploaded uncommitted proof photos on Cancel/dismiss
+          void deleteStorageFilesByUrls(uploadedDraftReturnProofsRef.current);
+        }
+        originalReturnProofPhotosRef.current = [];
+        uploadedDraftReturnProofsRef.current = [];
         setReturnTargetOrder(null);
         setEditingReturnRequest(null);
       }
@@ -1739,7 +1790,8 @@ export default function AccountPage({
     "account-delete-review",
     Boolean(confirmDeleteReviewTarget),
     () => {
-      if (!isDeletingReview) {
+      if (forceCloseDeleteReviewRef.current || !isDeletingReview) {
+        forceCloseDeleteReviewRef.current = false;
         setConfirmDeleteReviewTarget(null);
       }
     },
@@ -1750,7 +1802,8 @@ export default function AccountPage({
     "account-delete-return",
     Boolean(confirmDeleteReturnTarget),
     () => {
-      if (!isDeletingReturn) {
+      if (forceCloseDeleteReturnRef.current || !isDeletingReturn) {
+        forceCloseDeleteReturnRef.current = false;
         setConfirmDeleteReturnTarget(null);
       }
     },
@@ -1774,10 +1827,6 @@ export default function AccountPage({
       new Map(allProducts.map((p) => [p.name.trim().toLowerCase(), p])),
     [allProducts]
   );
-
-  useEffect(() => {
-    setOrdersViewFilterState(initialOrderFilter);
-  }, [initialOrderFilter]);
 
   const exitOrderSelectMode = () => {
     setOrderSelectMode(false);
@@ -2005,6 +2054,11 @@ export default function AccountPage({
     ) => {
       setReturnTargetOrder(targetOrder);
       if (existingReq) {
+        const savedProofs = Array.isArray(existingReq.proof_images)
+          ? [...existingReq.proof_images]
+          : [];
+        originalReturnProofPhotosRef.current = savedProofs;
+        uploadedDraftReturnProofsRef.current = [];
         setEditingReturnRequest(existingReq);
         setReturnRequestType(
           normalizeReturnRequestType(existingReq.request_type)
@@ -2012,10 +2066,10 @@ export default function AccountPage({
         setRefundMethod(existingReq.refund_method || "");
         setRefundAccount(existingReq.refund_account || "");
         setReturnReason(existingReq.reason || "");
-        setReturnProofPhotos(
-          Array.isArray(existingReq.proof_images) ? existingReq.proof_images : []
-        );
+        setReturnProofPhotos(savedProofs);
       } else {
+        originalReturnProofPhotosRef.current = [];
+        uploadedDraftReturnProofsRef.current = [];
         setEditingReturnRequest(null);
         setReturnRequestType("Return");
         setRefundMethod("");
@@ -2513,6 +2567,20 @@ export default function AccountPage({
                   if (res.request) {
                     onReturnSubmitted?.(res.request, isResubmission);
                   }
+                  const proofsToDeleteAfterSave = [
+                    ...originalReturnProofPhotosRef.current.filter(
+                      (u) => !returnProofPhotos.includes(u)
+                    ),
+                    ...uploadedDraftReturnProofsRef.current.filter(
+                      (u) => !returnProofPhotos.includes(u)
+                    ),
+                  ];
+                  if (proofsToDeleteAfterSave.length > 0) {
+                    void deleteStorageFilesByUrls(proofsToDeleteAfterSave);
+                  }
+                  originalReturnProofPhotosRef.current = [];
+                  uploadedDraftReturnProofsRef.current = [];
+                  forceCloseReturnRef.current = true;
                   closeReturnModalLayer();
                   setReturnRequestType("Return");
                   setRefundMethod("");
@@ -2731,6 +2799,10 @@ export default function AccountPage({
                           }
                         }
                         if (urls.length > 0) {
+                          uploadedDraftReturnProofsRef.current = [
+                            ...uploadedDraftReturnProofsRef.current,
+                            ...urls,
+                          ];
                           setReturnProofPhotos((prev) =>
                             [...prev, ...urls].slice(0, 4)
                           );
@@ -2754,18 +2826,9 @@ export default function AccountPage({
                         />
                         <button
                           type="button"
-                          onClick={async () => {
+                          onClick={() => {
+                            // Defer storage deletion until the user submits/saves changes
                             setReturnModalError(null);
-                            const delRes = await deleteStorageFilesByUrls([
-                              photoUrl,
-                            ]);
-                            if (!delRes.ok) {
-                              setReturnModalError(
-                                delRes.errorMessage ||
-                                  "Failed to delete proof photo from storage."
-                              );
-                              return;
-                            }
                             setReturnProofPhotos((prev) =>
                               prev.filter((_, i) => i !== pIdx)
                             );
@@ -2906,6 +2969,7 @@ export default function AccountPage({
                         );
                         return;
                       }
+                      forceCloseDeleteReviewRef.current = true;
                       closeDeleteReviewLayer();
                     } finally {
                       setIsDeletingReview(false);
@@ -2979,6 +3043,7 @@ export default function AccountPage({
                         );
                         return;
                       }
+                      forceCloseDeleteReturnRef.current = true;
                       closeDeleteReturnLayer();
                     } finally {
                       setIsDeletingReturn(false);
@@ -3004,6 +3069,7 @@ export default function AccountPage({
         <ReviewMediaLightbox
           items={reviewLightbox?.items || []}
           currentIndex={reviewLightbox ? reviewLightbox.index : null}
+          language={language}
           onChangeIndex={(nextIdx) =>
             setReviewLightbox((prev) =>
               prev ? { ...prev, index: nextIdx } : null
@@ -3045,9 +3111,21 @@ export default function AccountPage({
             <button
               type="button"
               disabled={avatarUploading}
-              onClick={() => avatarInputRef.current?.click()}
+              onClick={() => {
+                if (!currentUser) {
+                  onOpenAuth("login");
+                  return;
+                }
+                avatarInputRef.current?.click();
+              }}
               aria-label={t.changePhoto}
-              title={t.changePhoto}
+              title={
+                currentUser
+                  ? t.changePhoto
+                  : language === "bn"
+                  ? "ছবি পরিবর্তন করতে সাইন ইন করুন"
+                  : "Sign in to change photo"
+              }
               className="relative group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-fg rounded-full disabled:opacity-70"
             >
               <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-brand-fg/10 border-2 border-brand-fg/35 text-brand-fg font-extrabold text-base sm:text-lg flex items-center justify-center overflow-hidden shadow-xs">
@@ -3140,7 +3218,7 @@ export default function AccountPage({
       </section>
 
       {/* 2. "My Orders" Card with 5-Icon Status Row */}
-      <section className="bg-white rounded-xl border border-zinc-200/80 p-4 space-y-3.5">
+      <section className="bg-white rounded-xl border border-zinc-200/80 p-3 sm:p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm sm:text-base font-bold text-zinc-950">
             {t.myOrders}
@@ -3155,7 +3233,7 @@ export default function AccountPage({
           </button>
         </div>
 
-        <div className="grid grid-cols-5 gap-1 sm:gap-2">
+        <div className="grid grid-cols-5 gap-0.5 sm:gap-2">
           {statusShortcuts.map((shortcut) => {
             const Icon = shortcut.icon;
             return (
@@ -3163,7 +3241,7 @@ export default function AccountPage({
                 key={shortcut.id}
                 type="button"
                 onClick={() => setOrdersViewFilter(shortcut.id)}
-                className="flex flex-col items-center text-center gap-1.5 py-2 px-1 rounded-xl hover:bg-zinc-50 transition-colors min-w-0 group"
+                className="flex flex-col items-center text-center gap-1.5 py-2 px-0.5 sm:px-1 rounded-xl hover:bg-zinc-50 transition-colors min-w-0 group"
               >
                 <span
                   className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors ${shortcut.circleTone}`}
@@ -3178,7 +3256,7 @@ export default function AccountPage({
                   )}
                 </span>
                 <span
-                  className={`text-[10px] sm:text-xs font-medium text-zinc-700 leading-tight break-words w-full ${shortcut.labelHoverTone}`}
+                  className={`text-[9px] sm:text-xs font-medium text-zinc-700 leading-tight text-center tracking-tight w-full whitespace-normal ${shortcut.labelHoverTone}`}
                 >
                   {shortcut.label}
                 </span>
@@ -3313,7 +3391,7 @@ export default function AccountPage({
                   <button
                     type="button"
                     onClick={() => {
-                      setWishlistOpen(false);
+                      closeWishlistLayer();
                       onBackHome();
                     }}
                     className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-brand-fg text-xs font-semibold transition-colors"
@@ -3330,7 +3408,7 @@ export default function AccountPage({
                     <button
                       type="button"
                       onClick={() => {
-                        setWishlistOpen(false);
+                        closeWishlistLayer();
                         onOpenProduct(item);
                       }}
                       className="flex-1 min-w-0 flex items-center gap-3 text-left group cursor-pointer"

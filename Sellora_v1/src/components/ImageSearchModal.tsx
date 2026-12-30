@@ -88,9 +88,26 @@ export default function ImageSearchModal({
     () => (sameCachedSession ? imageSearchSessionCache.rankedResults : [])
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const requestIdRef = useRef(0);
+  const objectUrlRef = useRef<string | null>(null);
+
+  const revokeObjectUrl = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeObjectUrl();
+    };
+  }, []);
 
   useEffect(() => {
     if (sessionId !== imageSearchSessionCache.sessionId) {
+      revokeObjectUrl();
+      requestIdRef.current += 1;
       imageSearchSessionCache.sessionId = sessionId;
       imageSearchSessionCache.previewSrc = null;
       imageSearchSessionCache.queryLabel = "";
@@ -109,13 +126,18 @@ export default function ImageSearchModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
       }
     };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKey);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -123,6 +145,9 @@ export default function ImageSearchModal({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const myRequestId = ++requestIdRef.current;
+    revokeObjectUrl();
 
     setRankedResults([]);
     setQueryReadable(true);
@@ -134,12 +159,23 @@ export default function ImageSearchModal({
     imageSearchSessionCache.rankedResults = [];
 
     let processedDataUrl = "";
+    let base64Payload = "";
+    let mimeType = file.type || "image/jpeg";
     try {
       const processed = await processImageFile(file, 768, 0.85);
       processedDataUrl = processed.dataUrl;
+      base64Payload = processed.base64;
+      mimeType = processed.mimeType || mimeType;
+      if (requestIdRef.current !== myRequestId) return;
       setPreviewSrc(processedDataUrl);
     } catch {
-      processedDataUrl = URL.createObjectURL(file);
+      const blobUrl = URL.createObjectURL(file);
+      objectUrlRef.current = blobUrl;
+      processedDataUrl = blobUrl;
+      if (requestIdRef.current !== myRequestId) {
+        revokeObjectUrl();
+        return;
+      }
       setPreviewSrc(processedDataUrl);
     }
     imageSearchSessionCache.previewSrc = processedDataUrl;
@@ -151,23 +187,107 @@ export default function ImageSearchModal({
     }
 
     try {
-      const { queryReadable: readable, results } = await searchByUploadedImage(
-        processedDataUrl,
-        products
-      );
-      const strictlySorted = [...results].sort(
-        (a, b) => b.matchPercent - a.matchPercent
-      );
-      setQueryReadable(readable);
-      setRankedResults(strictlySorted);
-      imageSearchSessionCache.queryReadable = readable;
-      imageSearchSessionCache.rankedResults = strictlySorted;
+      // 1. Try Gemini Vision endpoint POST /api/image-search first
+      let aiHandled = false;
+      if (base64Payload) {
+        try {
+          const res = await fetch("/api/image-search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              imageBase64: base64Payload,
+              mimeType,
+              catalog: products.slice(0, 80).map((p) => ({
+                id: p.id,
+                name: p.name,
+                category: p.category,
+                specs: p.specs,
+              })),
+            }),
+          });
+          if (requestIdRef.current !== myRequestId) return;
+          if (res.ok) {
+            const payload = (await res.json()) as {
+              detectedItem?: string;
+              hasExactMatch?: boolean;
+              exactMatchIds?: string[];
+              relatedProductIds?: string[];
+            };
+            const byId = new Map(products.map((p) => [p.id, p]));
+            const mapped: RankedSimilarityProduct[] = [];
+            const seen = new Set<string>();
+            if (payload.hasExactMatch && Array.isArray(payload.exactMatchIds)) {
+              for (const id of payload.exactMatchIds) {
+                const prod = byId.get(id);
+                if (prod && !seen.has(id)) {
+                  seen.add(id);
+                  mapped.push({
+                    product: prod,
+                    matchPercent: 95,
+                    visualScore: 0.95,
+                    textScore: 0.9,
+                    reasonTag: "Visual + Title Match",
+                    reasonBn: "ছবি ও নামের মিল",
+                  });
+                }
+              }
+            }
+            if (Array.isArray(payload.relatedProductIds)) {
+              payload.relatedProductIds.forEach((id, idx) => {
+                const prod = byId.get(id);
+                if (prod && !seen.has(id)) {
+                  seen.add(id);
+                  const pct = Math.max(48, 82 - idx * 6);
+                  mapped.push({
+                    product: prod,
+                    matchPercent: pct,
+                    visualScore: pct / 100,
+                    textScore: 0.5,
+                    reasonTag: "Similar Photo",
+                    reasonBn: "অনুরূপ ছবি",
+                  });
+                }
+              });
+            }
+            if (payload.detectedItem) {
+              setQueryLabel(payload.detectedItem);
+              imageSearchSessionCache.queryLabel = payload.detectedItem;
+            }
+            setQueryReadable(true);
+            setRankedResults(mapped);
+            imageSearchSessionCache.queryReadable = true;
+            imageSearchSessionCache.rankedResults = mapped;
+            aiHandled = true;
+          }
+        } catch {
+          // Graceful fallback to local visual matching below
+        }
+      }
+
+      if (!aiHandled) {
+        const { queryReadable: readable, results } = await searchByUploadedImage(
+          processedDataUrl,
+          products
+        );
+        if (requestIdRef.current !== myRequestId) return;
+        const strictlySorted = [...results].sort(
+          (a, b) => b.matchPercent - a.matchPercent
+        );
+        setQueryReadable(readable);
+        setRankedResults(strictlySorted);
+        imageSearchSessionCache.queryReadable = readable;
+        imageSearchSessionCache.rankedResults = strictlySorted;
+      }
     } finally {
-      setAnalyzing(false);
+      if (requestIdRef.current === myRequestId) {
+        setAnalyzing(false);
+      }
     }
   };
 
   const handleReset = () => {
+    requestIdRef.current += 1;
+    revokeObjectUrl();
     imageSearchSessionCache.sessionId = sessionId;
     imageSearchSessionCache.previewSrc = null;
     imageSearchSessionCache.queryLabel = "";
@@ -239,8 +359,17 @@ export default function ImageSearchModal({
             </div>
           ) : !previewSrc ? (
             <div
+              role="button"
+              tabIndex={0}
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-zinc-300 hover:border-brand bg-[#fafafa] hover:bg-brand/10 rounded-xl p-8 text-center cursor-pointer transition-colors space-y-2.5"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              aria-label={t.uploadPhotoTitle}
+              className="border-2 border-dashed border-zinc-300 hover:border-brand bg-[#fafafa] hover:bg-brand/10 rounded-xl p-8 text-center cursor-pointer transition-colors space-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <input
                 ref={fileInputRef}

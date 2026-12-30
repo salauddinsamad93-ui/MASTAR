@@ -14,6 +14,7 @@ import { formatTaka } from "../utils/formatters";
 import { getProductImageUrl } from "../lib/supabase";
 import { AppLanguage, getTranslations } from "../utils/i18n";
 import { useLongPress, NO_CALLOUT_WRAPPER_STYLE } from "../hooks/useLongPress";
+import { useModalHistoryLayer } from "../lib/navigationStack";
 import ProductVisual from "./ProductVisual";
 
 export interface ResolvedRecentlyViewedItem {
@@ -208,7 +209,6 @@ function RecentlyViewedGridCard({
         </div>
       </div>
 
-      {language === "bn" && false}
     </article>
   );
 }
@@ -228,6 +228,26 @@ export default function RecentlyViewedPage({
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const filterMenuRef = useRef<HTMLDivElement>(null);
+
+  const { closeLayer: closeConfirmDeleteLayer } = useModalHistoryLayer(
+    "recently-viewed-confirm-delete",
+    confirmDeleteOpen,
+    () => setConfirmDeleteOpen(false),
+    { lockBodyScroll: true }
+  );
+
+  // Close delete confirmation modal on Escape
+  useEffect(() => {
+    if (!confirmDeleteOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeConfirmDeleteLayer();
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [confirmDeleteOpen, closeConfirmDeleteLayer]);
 
   const { todayKey, yesterdayKey } = useMemo(
     () => getTodayAndYesterdayKeys(),
@@ -347,7 +367,7 @@ export default function RecentlyViewedPage({
     if (ids.length > 0) {
       onDeleteItems(ids);
     }
-    setConfirmDeleteOpen(false);
+    closeConfirmDeleteLayer();
     exitSelectMode();
   };
 
@@ -663,7 +683,7 @@ export default function RecentlyViewedPage({
         >
           <div
             className="fixed inset-0 bg-zinc-950/60 backdrop-blur-[2px]"
-            onClick={() => setConfirmDeleteOpen(false)}
+            onClick={closeConfirmDeleteLayer}
           />
           <div className="relative w-full max-w-sm bg-white rounded-2xl border border-zinc-200 shadow-2xl p-5 space-y-5">
             <div className="space-y-2 text-center sm:text-left">
@@ -678,7 +698,7 @@ export default function RecentlyViewedPage({
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setConfirmDeleteOpen(false)}
+                onClick={closeConfirmDeleteLayer}
                 className="h-11 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-sm font-semibold transition-colors"
               >
                 {t.cancel}

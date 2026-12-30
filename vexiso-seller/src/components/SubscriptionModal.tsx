@@ -13,9 +13,9 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
-import { formatDateTime, formatTaka, PLAN_META } from '../lib/i18n';
+import { formatDateTime, formatNumber, formatTaka, PLAN_META } from '../lib/i18n';
 import {
   formatSupabaseError,
   submitSubscriptionRequest,
@@ -26,7 +26,7 @@ import {
   StoreRecord,
   SubscriptionPlanRecord,
   SubscriptionRequestRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { WhiteSelectSheet } from './WhiteSelectSheet';
 
 interface SubscriptionModalProps {
@@ -40,6 +40,129 @@ interface SubscriptionModalProps {
   onRequestSubmitted: (created: SubscriptionRequestRecord) => void;
 }
 
+const PLAN_BADGE_BN_MAP: Record<string, string> = {
+  popular: 'জনপ্রিয়',
+  'most popular': 'সর্বাধিক জনপ্রিয়',
+  'best value': 'সেরা ভ্যালু',
+  recommended: 'প্রস্তাবিত',
+  new: 'নতুন',
+  hot: 'হট অফার',
+  pro: 'প্রো',
+};
+
+const PLAN_NAME_BN_MAP: Record<string, string> = {
+  starter: 'স্টার্টার',
+  'starter plan': 'স্টার্টার প্ল্যান',
+  'starter plan (monthly)': 'স্টার্টার প্ল্যান (মাসিক)',
+  'starter (monthly)': 'স্টার্টার (মাসিক)',
+  'starter (yearly)': 'স্টার্টার (বার্ষিক)',
+  business: 'বিজনেস',
+  'business plan': 'বিজনেস প্ল্যান',
+  'business plan (monthly)': 'বিজনেস প্ল্যান (মাসিক)',
+  'business (monthly)': 'বিজনেস (মাসিক)',
+  'business (yearly)': 'বিজনেস (বার্ষিক)',
+  pro: 'প্রো',
+  'pro plan': 'প্রো প্ল্যান',
+  'pro plan (monthly)': 'প্রো প্ল্যান (মাসিক)',
+  'pro (monthly)': 'প্রো (মাসিক)',
+  'pro (yearly)': 'প্রো (বার্ষিক)',
+};
+
+const PLAN_DESC_BN_MAP: Record<string, string> = {
+  // Seeded DB descriptions (0001_initial_schema.sql)
+  'everything you need to launch your online store':
+    'আপনার অনলাইন স্টোর চালু করার জন্য প্রয়োজনীয় সবকিছু।',
+  'for growing sellers running ads and high-volume orders':
+    'অ্যাড রান ও বেশি অর্ডারের ক্রমবর্ধমান সেলারদের জন্য।',
+  'full white-label saas toolkit with priority support':
+    'প্রাইওরিটি সাপোর্টসহ সম্পূর্ণ হোয়াইট-লেবেল SaaS টুলকিট।',
+  // Fallback / legacy descriptions
+  'complete storefront, orders & product management for growing shops':
+    'নতুন অনলাইন দোকানের জন্য সম্পূর্ণ স্টোর ও অর্ডার ম্যানেজমেন্ট',
+  'premium themes, custom domain & advanced growth tools':
+    'প্রিমিয়াম থিম, কাস্টম ডোমেইন ও উন্নত গ্রোথ টুলস',
+  'all pro features, courier integrations & priority support':
+    'সব প্রো ফিচার, কুরিয়ার ইন্টিগ্রেশন ও প্রাইওরিটি সাপোর্ট',
+  'perfect for small businesses getting started':
+    'ছোট ও নতুন ব্যবসার শুরু করার জন্য উপযুক্ত',
+  'for growing online stores': 'ক্রমবর্ধমান অনলাইন দোকানের জন্য',
+  'for established brands & high volume sellers':
+    'প্রতিষ্ঠিত ব্র্যান্ড ও বেশি অর্ডারের সেলারদের জন্য',
+};
+
+const PLAN_FEATURE_BN_MAP: Record<string, string> = {
+  // Seeded DB feature bullets (0001_initial_schema.sql)
+  'up to 100 products': 'সর্বোচ্চ ১০০টি পণ্য',
+  'custom storefront theme': 'কাস্টম স্টোরফ্রন্ট থিম',
+  'cod & bkash/nagad support': 'ক্যাশ অন ডেলিভারি (COD) ও বিকাশ/নগদ সাপোর্ট',
+  'order tracking & notifications': 'অর্ডার ট্র্যাকিং ও নোটিফিকেশন',
+  'unlimited products': 'আনলিমিটেড পণ্য',
+  'landing pages & pixel tracking': 'ল্যান্ডিং পেজ ও পিক্সেল ট্র্যাকিং',
+  'promo codes & flash sales': 'প্রোমো কোড ও ফ্ল্যাশ সেল',
+  'return/refund management': 'রিটার্ন ও রিফান্ড ম্যানেজমেন্ট',
+  'everything in business': 'বিজনেস প্ল্যানের সব ফিচার',
+  'custom domain support': 'কাস্টম ডোমেইন সাপোর্ট',
+  'courier api integrations': 'কুরিয়ার API ইন্টিগ্রেশন',
+  'priority founder support': 'প্রাইওরিটি ফাউন্ডার সাপোর্ট',
+  // Fallback / legacy feature bullets
+  'full online store & order management': 'সম্পূর্ণ অনলাইন স্টোর ও অর্ডার প্যানেল',
+  'printable invoices & 80mm pos receipts': 'ইনভয়েস ও ৮০মিমি POS রসিদ প্রিন্টিং',
+  'meta, tiktok & ga4 pixel tracking': 'মেটা, টিকটক ও GA4 পিক্সেল ট্র্যাকিং',
+  'everything in starter + premium themes': 'স্টার্টারের সব ফিচারসহ প্রিমিয়াম থিম',
+  'custom domain & promo code engine': 'কাস্টম ডোমেইন ও প্রোমো কোড সিস্টেম',
+  'courier dispatch & landing page builder': 'কুরিয়ার ডিসপ্যাচ ও ল্যান্ডিং পেজ বিল্ডার',
+  'all themes & unlimited landing pages': 'সব প্রিমিয়াম থিম ও আনলিমিটেড ল্যান্ডিং পেজ',
+  'priority setup & dedicated support': 'প্রাইওরিটি সেটআপ ও ডেডিকেটেড সাপোর্ট',
+  'advanced revenue & profit analytics': 'অ্যাডভান্সড আয় ও লাভের অ্যানালিটিক্স',
+  'custom domain': 'কাস্টম ডোমেইন',
+  'priority support': 'প্রাইওরিটি সাপোর্ট',
+  'all premium themes': 'সব প্রিমিয়াম থিম',
+  'premium themes': 'প্রিমিয়াম থিম',
+  'promo codes & coupons': 'প্রোমো কোড ও কুপন',
+  'landing page builder': 'ল্যান্ডিং পেজ বিল্ডার',
+  'courier integration': 'কুরিয়ার ইন্টিগ্রেশন',
+  'analytics & reports': 'অ্যানালিটিক্স ও রিপোর্ট',
+};
+
+function normalizePlanTextKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]+$/g, '');
+}
+
+function localizePlanName(raw: string, lang: Language): string {
+  if (lang !== 'bn') return raw;
+  const trimmed = raw.trim();
+  const key = normalizePlanTextKey(trimmed);
+  if (PLAN_NAME_BN_MAP[key]) return PLAN_NAME_BN_MAP[key];
+  return trimmed
+    .replace(/\bStarter\b/gi, 'স্টার্টার')
+    .replace(/\bBusiness\b/gi, 'বিজনেস')
+    .replace(/\bPro\b/gi, 'প্রো')
+    .replace(/\bPlan\b/gi, 'প্ল্যান')
+    .replace(/\bMonthly\b/gi, 'মাসিক')
+    .replace(/\bYearly\b/gi, 'বার্ষিক');
+}
+
+function localizePlanBadge(raw: string, lang: Language): string {
+  if (lang !== 'bn') return raw;
+  return PLAN_BADGE_BN_MAP[normalizePlanTextKey(raw)] || raw;
+}
+
+function localizePlanDescription(raw: string, lang: Language): string {
+  if (lang !== 'bn') return raw;
+  const exact = raw.trim().toLowerCase();
+  return PLAN_DESC_BN_MAP[exact] || PLAN_DESC_BN_MAP[normalizePlanTextKey(raw)] || raw;
+}
+
+function localizePlanFeature(raw: string, lang: Language): string {
+  if (lang !== 'bn') return raw;
+  const exact = raw.trim().toLowerCase();
+  return PLAN_FEATURE_BN_MAP[exact] || PLAN_FEATURE_BN_MAP[normalizePlanTextKey(raw)] || raw;
+}
+
 export function getStoreSubscriptionSummary(
   store: StoreRecord,
   lang: Language
@@ -51,9 +174,10 @@ export function getStoreSubscriptionSummary(
   isExpiringSoon: boolean;
 } {
   const planMeta = PLAN_META[store.plan || 'starter'] ?? PLAN_META.starter;
-  const planName =
+  const rawPlanName =
     (store.plan_name && store.plan_name.trim()) ||
     (lang === 'bn' ? planMeta.bn : planMeta.en);
+  const planName = localizePlanName(rawPlanName, lang);
   const expiresAtIso = store.subscription_expires_at || store.trial_ends_at || null;
   if (!expiresAtIso) {
     return {
@@ -92,6 +216,7 @@ export function SubscriptionModal({
   const { goBack } = useBackNav();
 
   useBackLayer(open, onClose, { modalKey: 'subscription', subscriptionStep: step });
+  useBodyScrollLock(open);
   useBackLayer(
     open && step === 'payment',
     () => {
@@ -101,6 +226,24 @@ export function SubscriptionModal({
     },
     { modalKey: 'subscription', subscriptionStep: 'payment' }
   );
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (step === 'payment') {
+        setStep('plans');
+        setErrorMsg(null);
+        setSuccessMsg(null);
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, step, onClose]);
 
   const summary = useMemo(() => getStoreSubscriptionSummary(store, lang), [store, lang]);
 
@@ -449,7 +592,7 @@ export function SubscriptionModal({
                             ? 'মেয়াদ শেষ'
                             : 'Expired'
                           : lang === 'bn'
-                            ? `${summary.daysLeft} দিন বাকি`
+                            ? `${formatNumber(summary.daysLeft, lang)} দিন বাকি`
                             : `${summary.daysLeft}d left`}
                       </span>
                     </div>
@@ -472,7 +615,7 @@ export function SubscriptionModal({
                   {lang === 'bn' ? 'সকল সাবস্ক্রিপশন প্যাকেজ' : 'Available Subscription Plans'}
                 </h3>
                 <span className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
-                  {effectivePlans.length}{' '}
+                  {formatNumber(effectivePlans.length, lang)}{' '}
                   {lang === 'bn' ? 'টি প্ল্যান' : effectivePlans.length === 1 ? 'plan' : 'plans'}
                 </span>
               </div>
@@ -503,7 +646,7 @@ export function SubscriptionModal({
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h4 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
-                              {plan.name}
+                              {localizePlanName(plan.name, lang)}
                             </h4>
                             {hasBadge && (
                               <span
@@ -513,7 +656,7 @@ export function SubscriptionModal({
                                 }}
                                 className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap"
                               >
-                                {plan.badge}
+                                {localizePlanBadge(plan.badge || '', lang)}
                               </span>
                             )}
                             {isCurrent && (
@@ -524,7 +667,7 @@ export function SubscriptionModal({
                           </div>
                           {plan.description && (
                             <p className="text-xs text-slate-500 leading-relaxed dark:text-slate-400">
-                              {plan.description}
+                              {localizePlanDescription(plan.description, lang)}
                             </p>
                           )}
                         </div>
@@ -534,7 +677,7 @@ export function SubscriptionModal({
                             {formatTaka(plan.price, lang)}
                           </p>
                           <p className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
-                            / {plan.duration_days} {lang === 'bn' ? 'দিন' : 'days'}
+                            / {formatNumber(plan.duration_days, lang)} {lang === 'bn' ? 'দিন' : 'days'}
                           </p>
                         </div>
                       </div>
@@ -548,7 +691,7 @@ export function SubscriptionModal({
                               className="text-xs sm:text-sm text-slate-700 flex items-start gap-2 dark:text-slate-300"
                             >
                               <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                              <span>{feat}</span>
+                              <span>{localizePlanFeature(feat, lang)}</span>
                             </li>
                           ))}
                         </ul>
@@ -608,18 +751,18 @@ export function SubscriptionModal({
                 <div className="rounded-xl bg-teal-50/75 border border-teal-200/80 px-3.5 py-3 flex items-center justify-between gap-3 flex-wrap dark:bg-teal-950/40 dark:border-teal-800/70">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-sm font-bold text-teal-950 truncate dark:text-teal-100">
-                      {selectedPlan.name}
+                      {localizePlanName(selectedPlan.name, lang)}
                     </span>
                     {selectedPlan.badge && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-teal-800 border border-teal-200 whitespace-nowrap dark:bg-slate-900 dark:text-teal-300 dark:border-teal-800/70">
-                        {selectedPlan.badge}
+                        {localizePlanBadge(selectedPlan.badge, lang)}
                       </span>
                     )}
                   </div>
                   <div className="font-mono text-sm font-extrabold text-teal-900 tabular-nums shrink-0 dark:text-teal-200">
                     {formatTaka(selectedPlan.price, lang)}{' '}
                     <span className="text-xs font-medium text-teal-700 dark:text-teal-400">
-                      / {selectedPlan.duration_days} {lang === 'bn' ? 'দিন' : 'days'}
+                      / {formatNumber(selectedPlan.duration_days, lang)} {lang === 'bn' ? 'দিন' : 'days'}
                     </span>
                   </div>
                 </div>

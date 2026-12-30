@@ -185,12 +185,12 @@ export default function SearchResultsPage({
 
   const filteredExact = useMemo(
     () => applyFiltersAndSort(exactMatches, Boolean(searchQuery)),
-    [exactMatches, selectedSpecs, maxPriceFilter, sortBy, searchQuery]
+    [exactMatches, selectedSpecs, maxPriceFilter, sortBy, searchQuery, collectionMode]
   );
 
   const filteredRelated = useMemo(
     () => applyFiltersAndSort(relatedMatches, Boolean(searchQuery)),
-    [relatedMatches, selectedSpecs, maxPriceFilter, sortBy, searchQuery]
+    [relatedMatches, selectedSpecs, maxPriceFilter, sortBy, searchQuery, collectionMode]
   );
 
   const totalFilteredCount = filteredExact.length + filteredRelated.length;
@@ -406,7 +406,9 @@ export default function SearchResultsPage({
       {products.length === 0 ? (
         <div className="bg-white rounded-xl border border-zinc-200/80 p-12 text-center space-y-3">
           <p className="text-base font-bold text-zinc-900">
-            No products available yet
+            {language === "bn"
+              ? "এখনো কোনো পণ্য যুক্ত করা হয়নি"
+              : "No products available yet"}
           </p>
           <button
             type="button"

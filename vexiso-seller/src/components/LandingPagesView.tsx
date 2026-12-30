@@ -30,9 +30,9 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
-import { formatDateTime, formatTaka } from '../lib/i18n';
+import { formatDateTime, formatNumber, formatTaka } from '../lib/i18n';
 import { compressImageToWebP, uploadOrEncodeWebP } from '../lib/imageCompressor';
 import {
   getLandingPageUrl,
@@ -59,7 +59,7 @@ import {
   Language,
   ProductRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MarketingPixelsCard } from './MarketingPixelsCard';
 import { ResilientProductImage } from './ResilientProductImage';
@@ -371,6 +371,19 @@ export function LandingPagesView({
     },
     { modalKey: 'lp-offline-preview' }
   );
+  useBodyScrollLock(Boolean(offlinePreviewProduct || productPickerOpen));
+  useEffect(() => {
+    if (!offlinePreviewProduct && !productPickerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (offlinePreviewProduct) setOfflinePreviewProduct(null);
+      else if (productPickerOpen) setProductPickerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [offlinePreviewProduct, productPickerOpen]);
   useBackLayer(Boolean(deleteTarget), () => setDeleteTarget(null), {
     modalKey: 'lp-delete',
   });
@@ -997,7 +1010,7 @@ export function LandingPagesView({
                       ? 'নতুন ল্যান্ডিং পেজ তৈরি করুন'
                       : 'Create New Landing Page'}
                 </h1>
-                <p className="text-xs text-slate-500 font-mono truncate max-w-[260px] sm:max-w-md dark:text-slate-400">
+                <p className="text-xs text-slate-500 font-mono break-all leading-relaxed dark:text-slate-400">
                   {livePreviewUrl}
                 </p>
               </div>
@@ -1746,7 +1759,7 @@ export function LandingPagesView({
                       }))
                     }
                     aria-label={isBn ? 'মুছুন' : 'Remove'}
-                    className="w-8 h-9 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-9 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1848,7 +1861,7 @@ export function LandingPagesView({
                               packages: f.packages.filter((p) => p.id !== pkg.id),
                             }))
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>{isBn ? 'মুছুন' : 'Remove'}</span>
@@ -2281,7 +2294,7 @@ export function LandingPagesView({
                                             ),
                                           }))
                                         }
-                                        className="w-8 h-8 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center shrink-0 cursor-pointer"
+                                        className="w-8 h-8 rounded-lg text-rose-500 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -2378,7 +2391,7 @@ export function LandingPagesView({
                             faqs: f.faqs.filter((item) => item.id !== faq.id),
                           }))
                         }
-                        className="px-2 py-1 text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+                        className="px-2 py-1 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 cursor-pointer"
                       >
                         {isBn ? 'মুছুন' : 'Remove'}
                       </button>
@@ -2548,7 +2561,7 @@ export function LandingPagesView({
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {isBn
-                        ? `সর্বমোট ${allStoreProducts.length}টি প্রোডাক্ট · ছবি বা নামে ট্যাপ করলে বিস্তারিত খুলবে`
+                        ? `সর্বমোট ${formatNumber(allStoreProducts.length, 'bn')}টি প্রোডাক্ট · ছবি বা নামে ট্যাপ করলে বিস্তারিত খুলবে`
                         : `${allStoreProducts.length} products total · Tap photo or title for full details`}
                     </p>
                   </div>
@@ -3053,7 +3066,7 @@ export function LandingPagesView({
                     type="button"
                     onClick={() => setDeleteTarget(page)}
                     aria-label={isBn ? 'মুছুন' : 'Delete'}
-                    className="min-w-[36px] min-h-[36px] rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center justify-center cursor-pointer dark:bg-rose-950/40 dark:border-rose-900/70"
+                    className="min-w-[36px] min-h-[36px] rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center justify-center cursor-pointer dark:text-rose-300 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:border-rose-900/70"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

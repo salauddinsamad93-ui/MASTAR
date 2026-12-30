@@ -1,4 +1,4 @@
-import { Language, OrderStatus, PlanTier } from '../types/vexiso';
+import { Language, OrderStatus, PlanTier } from '../types/mastar';
 
 export const BUSINESS_CATEGORIES = [
   { value: 'Electronics & Gadgets', en: 'Electronics & Gadgets', bn: 'ইলেকট্রনিক্স ও গ্যাজেট' },
@@ -449,6 +449,17 @@ export const PLAN_META: Record<PlanTier, { en: string; bn: string; style: string
   },
 };
 
+const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'] as const;
+
+export function toBengaliDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (digit) => BENGALI_DIGITS[Number(digit)] ?? digit);
+}
+
+export function formatNumber(amount: number | null | undefined, lang: Language = 'en'): string {
+  const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+  return new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD').format(safe);
+}
+
 export function formatTaka(amount: number | null | undefined, lang: Language = 'en'): string {
   const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
   const formatted = new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', {
@@ -461,13 +472,32 @@ export function formatDateTime(iso: string | null | undefined, lang: Language = 
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', {
+  const formatted = new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   }).format(d);
+  if (lang === 'bn') {
+    return toBengaliDigits(formatted)
+      .replace(/\bAM\b/gi, 'পূর্বাহ্ণ')
+      .replace(/\bPM\b/gi, 'অপরাহ্ণ');
+  }
+  return formatted;
+}
+
+export function formatTimeNow(lang: Language = 'en', date: Date = new Date()): string {
+  const formatted = date.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  if (lang === 'bn') {
+    return toBengaliDigits(formatted)
+      .replace(/\bAM\b/gi, 'পূর্বাহ্ণ')
+      .replace(/\bPM\b/gi, 'অপরাহ্ণ');
+  }
+  return formatted;
 }
 
 export function getPending12hRemaining(
@@ -508,9 +538,12 @@ export function getPending12hRemaining(
   return {
     label:
       lang === 'bn'
-        ? `অটো-কনফার্ম হতে ${hStr}ঘ ${mStr}মি ${sStr}সে বাকি`
+        ? `অটো-কনফার্ম হতে ${toBengaliDigits(hStr)}ঘ ${toBengaliDigits(mStr)}মি ${toBengaliDigits(sStr)}সে বাকি`
         : `${hStr}h ${mStr}m ${sStr}s left to auto-confirm`,
-    compactLabel: `${hStr}h ${mStr}m ${sStr}s`,
+    compactLabel:
+      lang === 'bn'
+        ? `${toBengaliDigits(hStr)}ঘ ${toBengaliDigits(mStr)}মি ${toBengaliDigits(sStr)}সে`
+        : `${hStr}h ${mStr}m ${sStr}s`,
     isUrgent: hours < 3,
     isExpired: false,
   };
@@ -530,7 +563,7 @@ export function buildStoreUrl(subdomain: string, customDomain?: string | null): 
 
 export const COPY = {
   en: {
-    brand: 'Vexiso',
+    brand: 'MASTAR',
     sellerPanel: 'Seller Admin',
     nav: {
       dashboard: 'Dashboard',
@@ -558,7 +591,7 @@ export const COPY = {
       email: 'Email Address',
       password: 'Password',
       confirmPassword: 'Confirm Password',
-      loginBtn: 'Sign In to Vexiso',
+      loginBtn: 'Sign In to MASTAR WEB SELLER',
       signupBtn: 'Create Seller Account',
       passwordMismatch: 'Passwords do not match.',
       passwordTooShort: 'Password must be at least 6 characters.',
@@ -569,7 +602,7 @@ export const COPY = {
         'Connected to your Supabase project configured in .env (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY).',
     },
     onboarding: {
-      title: 'Launch your Vexiso store',
+      title: 'Launch your MASTAR store',
       subtitle: 'Set up your storefront details to start your 7-day free Starter trial.',
       storeName: 'Store Name',
       storeNamePlaceholder: 'e.g., Dhaka Gadget House',
@@ -578,7 +611,7 @@ export const COPY = {
       subdomainSuffix: '.vexiso.com',
       category: 'Business Category',
       termsLabel:
-        'I confirm that I am 100% responsible for product authenticity, quality, warranty, and timely customer delivery for all orders placed on my Vexiso store.',
+        'I confirm that I am 100% responsible for product authenticity, quality, warranty, and timely customer delivery for all orders placed on my MASTAR store.',
       termsRequired: 'You must accept the Seller Responsibility Terms to continue.',
       createBtn: 'Create My Store (7-Day Free Trial)',
       creating: 'Setting up your store...',
@@ -750,7 +783,7 @@ export const COPY = {
     },
   },
   bn: {
-    brand: 'Vexiso',
+    brand: 'MASTAR',
     sellerPanel: 'সেলার অ্যাডমিন',
     nav: {
       dashboard: 'ড্যাশবোর্ড',
@@ -778,7 +811,7 @@ export const COPY = {
       email: 'ইমেইল অ্যাড্রেস',
       password: 'পাসওয়ার্ড',
       confirmPassword: 'পাসওয়ার্ড নিশ্চিত করুন',
-      loginBtn: 'Vexiso-তে লগ ইন করুন',
+      loginBtn: 'MASTAR WEB SELLER-এ লগ ইন করুন',
       signupBtn: 'সেলার অ্যাকাউন্ট তৈরি করুন',
       passwordMismatch: 'পাসওয়ার্ড দুটি মেলেনি।',
       passwordTooShort: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।',
@@ -789,7 +822,7 @@ export const COPY = {
         '.env ফাইলে সেট করা আপনার Supabase প্রজেক্টের সাথে যুক্ত (VITE_SUPABASE_URL ও VITE_SUPABASE_ANON_KEY)।',
     },
     onboarding: {
-      title: 'আপনার Vexiso দোকান চালু করুন',
+      title: 'আপনার MASTAR দোকান চালু করুন',
       subtitle: '৭ দিনের ফ্রি স্টার্টার ট্রায়াল শুরু করতে দোকানের তথ্য দিন।',
       storeName: 'দোকানের নাম',
       storeNamePlaceholder: 'যেমন: ঢাকা গ্যাজেট হাউস',
@@ -798,7 +831,7 @@ export const COPY = {
       subdomainSuffix: '.vexiso.com',
       category: 'ব্যবসার ক্যাটাগরি',
       termsLabel:
-        'আমি নিশ্চিত করছি যে আমার Vexiso দোকানে আসা সকল অর্ডারের পণ্যের মান, আসল পণ্য এবং সময়মতো ডেলিভারির ১০০% দায়িত্ব আমার।',
+        'আমি নিশ্চিত করছি যে আমার MASTAR দোকানে আসা সকল অর্ডারের পণ্যের মান, আসল পণ্য এবং সময়মতো ডেলিভারির ১০০% দায়িত্ব আমার।',
       termsRequired: 'এগিয়ে যেতে সেলারের দায়বদ্ধতার শর্তাবলী মেনে নিতে হবে।',
       createBtn: 'আমার দোকান তৈরি করুন (৭ দিন ফ্রি ট্রায়াল)',
       creating: 'আপনার দোকান তৈরি হচ্ছে...',

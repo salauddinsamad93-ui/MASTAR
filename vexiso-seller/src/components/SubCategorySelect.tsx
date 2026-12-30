@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronDown, Search, X } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import {
   getCategoryLabel,
   getSubCategoriesForMainCategories,
   parseStoreCategories,
 } from '../lib/i18n';
-import { Language } from '../types/vexiso';
+import { Language } from '../types/mastar';
 
 interface SubCategorySelectProps {
   storeCategory: string;
@@ -30,6 +30,7 @@ export function SubCategorySelect({
   const { goBack } = useBackNav();
 
   useBackLayer(open, () => setOpen(false), { modalKey: 'sub-category-select' });
+  useBodyScrollLock(open);
 
   const enabledMainCategories = useMemo(
     () => parseStoreCategories(storeCategory),

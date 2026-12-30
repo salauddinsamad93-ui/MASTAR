@@ -9,6 +9,7 @@ import {
   Store,
 } from "lucide-react";
 import { Product, ProductReview } from "../types/store";
+import { AppLanguage } from "../utils/i18n";
 import ProductVisual from "./ProductVisual";
 import ReviewMediaLightbox, { LightboxMediaItem } from "./ReviewMediaLightbox";
 
@@ -18,6 +19,7 @@ interface AllReviewsViewProps {
   product: Product;
   initialFilter: ReviewFilterTab;
   initialStar?: number | null;
+  language?: AppLanguage;
   onClose: () => void;
 }
 
@@ -35,8 +37,10 @@ export default function AllReviewsView({
   product,
   initialFilter,
   initialStar = null,
+  language = "en",
   onClose,
 }: AllReviewsViewProps) {
+  const isBn = language === "bn";
   const [activeTab, setActiveTab] = useState<ReviewFilterTab>(initialFilter);
   const [selectedStar, setSelectedStar] = useState<number>(initialStar || 5);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -149,7 +153,7 @@ export default function AllReviewsView({
       className="fixed inset-0 z-50 bg-[#f5f5f5] overflow-y-auto overflow-x-hidden"
       role="dialog"
       aria-modal="true"
-      aria-label="All customer ratings and reviews"
+      aria-label={isBn ? "সকল ক্রেতা রেটিং ও রিভিউ" : "All customer ratings and reviews"}
     >
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
@@ -157,19 +161,19 @@ export default function AllReviewsView({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Back to product details"
+            aria-label={isBn ? "পণ্যের বিবরণে ফিরে যান" : "Back to product details"}
             className="w-9 h-9 rounded-lg hover:bg-zinc-100 text-zinc-800 flex items-center justify-center shrink-0 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="text-sm sm:text-base font-bold text-zinc-950 leading-tight">
-              Ratings & Reviews
+              {isBn ? "রেটিং ও রিভিউ" : "Ratings & Reviews"}
             </h1>
             <p className="text-xs text-zinc-500 truncate">{product.name}</p>
           </div>
           <div className="shrink-0 text-xs font-bold text-zinc-800 tabular-nums bg-[#f5f5f5] px-2.5 py-1 rounded-md">
-            {product.review_count} Ratings
+            {isBn ? `${product.review_count}টি রেটিং` : `${product.review_count} Ratings`}
           </div>
         </div>
       </header>
@@ -201,7 +205,9 @@ export default function AllReviewsView({
                 </div>
               </div>
               <p className="text-xs text-zinc-500 tabular-nums text-right sm:text-left">
-                {product.review_count} verified ratings · {reviews.length} written reviews
+                {isBn
+                  ? `${product.review_count}টি যাচাইকৃত রেটিং · ${reviews.length}টি লিখিত রিভিউ`
+                  : `${product.review_count} verified ratings · ${reviews.length} written reviews`}
               </p>
             </div>
 
@@ -257,7 +263,7 @@ export default function AllReviewsView({
                   : "border-zinc-200 bg-[#f5f5f5] text-zinc-700 hover:border-zinc-300"
               }`}
             >
-              All ({reviews.length})
+              {isBn ? `সব (${reviews.length})` : `All (${reviews.length})`}
             </button>
 
             <button
@@ -270,7 +276,11 @@ export default function AllReviewsView({
               }`}
             >
               <Camera className="w-3.5 h-3.5 shrink-0" />
-              <span>With Photos & Videos ({mediaReviewCount})</span>
+              <span>
+                {isBn
+                  ? `ছবি ও ভিডিওসহ (${mediaReviewCount})`
+                  : `With Photos & Videos (${mediaReviewCount})`}
+              </span>
             </button>
 
             <button
@@ -282,7 +292,7 @@ export default function AllReviewsView({
                   : "border-zinc-200 bg-[#f5f5f5] text-zinc-700 hover:border-zinc-300"
               }`}
             >
-              Low Rating ({lowRatingCount})
+              {isBn ? `কম রেটিং (${lowRatingCount})` : `Low Rating (${lowRatingCount})`}
             </button>
 
             <button
@@ -295,7 +305,13 @@ export default function AllReviewsView({
               }`}
             >
               <span>
-                {activeTab === "star" ? `Star: ${selectedStar}★` : "By Star Rating"}
+                {activeTab === "star"
+                  ? isBn
+                    ? `স্টার: ${selectedStar}★`
+                    : `Star: ${selectedStar}★`
+                  : isBn
+                  ? "স্টার রেটিং অনুযায়ী"
+                  : "By Star Rating"}
               </span>
               <ChevronDown className="w-3.5 h-3.5 shrink-0" />
             </button>
@@ -334,10 +350,14 @@ export default function AllReviewsView({
         {filteredReviews.length === 0 ? (
           <div className="bg-white rounded-xl border border-zinc-200/80 p-8 text-center space-y-3">
             <p className="text-sm font-semibold text-zinc-800">
-              No reviews match this filter yet.
+              {isBn
+                ? "এই ফিল্টারে এখনো কোনো রিভিউ পাওয়া যায়নি।"
+                : "No reviews match this filter yet."}
             </p>
             <p className="text-xs text-zinc-500">
-              Try another filter or view all verified customer reviews for this product.
+              {isBn
+                ? "অন্য ফিল্টার চেষ্টা করুন অথবা এই পণ্যের সকল যাচাইকৃত রিভিউ দেখুন।"
+                : "Try another filter or view all verified customer reviews for this product."}
             </p>
             {activeTab !== "all" && (
               <button
@@ -345,7 +365,9 @@ export default function AllReviewsView({
                 onClick={() => setActiveTab("all")}
                 className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-brand-fg text-xs font-semibold transition-colors"
               >
-                Show All Reviews ({reviews.length})
+                {isBn
+                  ? `সকল রিভিউ দেখুন (${reviews.length})`
+                  : `Show All Reviews (${reviews.length})`}
               </button>
             )}
           </div>
@@ -372,7 +394,7 @@ export default function AllReviewsView({
                           {review.verified && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                              Verified Purchase
+                              {isBn ? "যাচাইকৃত ক্রয়" : "Verified Purchase"}
                             </span>
                           )}
                         </div>
@@ -382,7 +404,7 @@ export default function AllReviewsView({
                         </p>
                         {review.variant && (
                           <p className="text-[11px] text-zinc-500 mt-0.5 break-words">
-                            Variant:{" "}
+                            {isBn ? "ভ্যারিয়েন্ট: " : "Variant: "}
                             <span className="font-medium text-zinc-700">
                               {review.variant}
                             </span>
@@ -421,7 +443,11 @@ export default function AllReviewsView({
                           onClick={() =>
                             handleOpenMedia(`vid-${review.id}-${vid.id}`)
                           }
-                          aria-label={`Play review video by ${review.author}`}
+                          aria-label={
+                            isBn
+                              ? `${review.author}-এর রিভিউ ভিডিও চালান`
+                              : `Play review video by ${review.author}`
+                          }
                           className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-lg overflow-hidden border border-zinc-200 hover:border-brand transition-colors shrink-0 group bg-black"
                         >
                           {vid.video_url ? (
@@ -457,7 +483,11 @@ export default function AllReviewsView({
                           onClick={() =>
                             handleOpenMedia(`img-${review.id}-${pIdx}`)
                           }
-                          aria-label={`View review photo ${pIdx + 1} by ${review.author}`}
+                          aria-label={
+                            isBn
+                              ? `${review.author}-এর রিভিউ ছবি ${pIdx + 1} দেখুন`
+                              : `View review photo ${pIdx + 1} by ${review.author}`
+                          }
                           className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg overflow-hidden border border-zinc-200 hover:border-brand transition-colors shrink-0 group"
                         >
                           <ProductVisual
@@ -476,7 +506,7 @@ export default function AllReviewsView({
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900">
                           <Store className="w-3.5 h-3.5 text-brand shrink-0" />
-                          <span>Seller Response</span>
+                          <span>{isBn ? "বিক্রেতার উত্তর" : "Seller Response"}</span>
                         </div>
                         {review.seller_reply_date && (
                           <span className="text-[11px] text-zinc-500">
@@ -500,6 +530,7 @@ export default function AllReviewsView({
       <ReviewMediaLightbox
         items={visibleLightboxItems}
         currentIndex={lightboxIndex}
+        language={language}
         onChangeIndex={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
       />

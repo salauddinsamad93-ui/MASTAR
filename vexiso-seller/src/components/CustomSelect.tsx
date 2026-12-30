@@ -1,6 +1,6 @@
 import React from 'react';
 import { WhiteSelectOption, WhiteSelectSheet } from './WhiteSelectSheet';
-import { Language } from '../types/vexiso';
+import { Language } from '../types/mastar';
 
 export type CustomSelectOption = WhiteSelectOption;
 

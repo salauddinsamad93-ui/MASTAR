@@ -6,7 +6,6 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import ProductVisual from "./ProductVisual";
 import { useModalHistoryLayer } from "../lib/navigationStack";
 import {
   NO_CALLOUT_WRAPPER_STYLE,
@@ -54,6 +53,7 @@ export default function ProductImageViewer({
   const pinchStartDist = useRef<number | null>(null);
   const pinchStartScale = useRef(1);
   const lastTapTimeRef = useRef(0);
+  const lastTouchEndTimeRef = useRef(0);
 
   useEffect(() => {
     if (initialIndex !== null) {
@@ -156,6 +156,7 @@ export default function ProductImageViewer({
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
+    lastTouchEndTimeRef.current = Date.now();
     if (pinchStartDist.current !== null) {
       pinchStartDist.current = null;
       if (scale < 1.08) resetZoom();
@@ -193,6 +194,14 @@ export default function ProductImageViewer({
         }
       }
     }
+  };
+
+  const handleStageDoubleClick = () => {
+    // Ignore synthetic dblclick emitted by mobile browsers shortly after touch double-tap
+    if (Date.now() - lastTouchEndTimeRef.current < 600) {
+      return;
+    }
+    toggleTapZoom();
   };
 
   return (
@@ -239,7 +248,7 @@ export default function ProductImageViewer({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        onDoubleClick={toggleTapZoom}
+        onDoubleClick={handleStageDoubleClick}
       >
         <div
           className="w-full h-full flex items-center justify-center transition-transform duration-150 ease-out"

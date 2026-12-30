@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -30,6 +30,7 @@ import {
 import {
   COPY,
   formatDateTime,
+  formatNumber,
   formatTaka,
   getPending12hRemaining,
   ORDER_STATUS_META,
@@ -49,14 +50,17 @@ import {
   PlatformSettingsRecord,
   ProductRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import {
-  AnalyticsReportModal,
   estimateOrderCost,
   estimateOrderDiscount,
   estimateOrderSales,
-} from './AnalyticsReportModal';
+} from '../lib/analyticsMath';
 import { getStoreSubscriptionSummary } from './SubscriptionModal';
+
+const AnalyticsReportModal = lazy(() =>
+  import('./AnalyticsReportModal').then((m) => ({ default: m.AnalyticsReportModal }))
+);
 
 interface DashboardViewProps {
   store: StoreRecord;
@@ -150,7 +154,7 @@ export function DashboardView({
   const [logoImgFailed, setLogoImgFailed] = useState(false);
   const [dismissedNoticeText, setDismissedNoticeText] = useState<string>(() => {
     try {
-      return localStorage.getItem(`vexiso_notice_dismissed_${store.id}`) || '';
+      return localStorage.getItem(`mastar_notice_dismissed_${store.id}`) || '';
     } catch {
       return '';
     }
@@ -162,7 +166,7 @@ export function DashboardView({
 
   useEffect(() => {
     try {
-      setDismissedNoticeText(localStorage.getItem(`vexiso_notice_dismissed_${store.id}`) || '');
+      setDismissedNoticeText(localStorage.getItem(`mastar_notice_dismissed_${store.id}`) || '');
     } catch {
       setDismissedNoticeText('');
     }
@@ -174,7 +178,7 @@ export function DashboardView({
   const handleDismissNotice = () => {
     setDismissedNoticeText(sellerNotice);
     try {
-      localStorage.setItem(`vexiso_notice_dismissed_${store.id}`, sellerNotice);
+      localStorage.setItem(`mastar_notice_dismissed_${store.id}`, sellerNotice);
     } catch {
       // Ignore storage failures
     }
@@ -321,8 +325,8 @@ export function DashboardView({
     {
       id: 'todays_orders',
       label: lang === 'bn' ? 'আজকের অর্ডার' : "Today's Orders",
-      value: String(metrics.todaysOrders),
-      subNote: `${orders.length} ${lang === 'bn' ? 'মোট' : 'total'}`,
+      value: formatNumber(metrics.todaysOrders, lang),
+      subNote: `${formatNumber(orders.length, lang)} ${lang === 'bn' ? 'মোট' : 'total'}`,
       icon: ShoppingBag,
       cardClass:
         'border-indigo-200/80 dark:border-indigo-900/70 bg-gradient-to-br from-white via-white to-indigo-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 hover:border-indigo-400 hover:shadow-md hover:shadow-indigo-500/12',
@@ -334,7 +338,7 @@ export function DashboardView({
     {
       id: 'pending_12h',
       label: lang === 'bn' ? 'পেন্ডিং অর্ডার' : 'Pending',
-      value: String(metrics.pending12hOrders),
+      value: formatNumber(metrics.pending12hOrders, lang),
       icon: Clock,
       cardClass:
         'border-amber-200/80 dark:border-amber-900/70 bg-gradient-to-br from-white via-white to-amber-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 hover:border-amber-400 hover:shadow-md hover:shadow-amber-500/12',
@@ -346,7 +350,7 @@ export function DashboardView({
     {
       id: 'fulfillment',
       label: lang === 'bn' ? 'ডেলিভারি / বাতিল' : 'Delivered / Cancelled',
-      value: `${metrics.deliveredCount} / ${metrics.cancelledReturnedCount}`,
+      value: `${formatNumber(metrics.deliveredCount, lang)} / ${formatNumber(metrics.cancelledReturnedCount, lang)}`,
       icon: CheckCircle2,
       cardClass:
         'border-rose-200/80 dark:border-rose-900/70 bg-gradient-to-br from-white via-white to-rose-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/40 hover:border-rose-400 hover:shadow-md hover:shadow-rose-500/12',
@@ -358,11 +362,11 @@ export function DashboardView({
     {
       id: 'inventory',
       label: lang === 'bn' ? 'পণ্য ও স্টক' : 'Products',
-      value: String(metrics.totalProducts),
+      value: formatNumber(metrics.totalProducts, lang),
       subNote:
         metrics.lowStockCount > 0
           ? lang === 'bn'
-            ? `${metrics.lowStockCount} কম`
+            ? `${formatNumber(metrics.lowStockCount, lang)} কম`
             : `${metrics.lowStockCount} low`
           : undefined,
       icon: metrics.lowStockCount > 0 ? AlertTriangle : Package,
@@ -386,7 +390,7 @@ export function DashboardView({
             </div>
             <div className="min-w-0 space-y-0.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
-                {lang === 'bn' ? 'Vexiso এডমিন নোটিশ' : 'Vexiso Notice'}
+                {lang === 'bn' ? 'MASTAR এডমিন নোটিশ' : 'MASTAR Notice'}
               </p>
               <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100 leading-relaxed break-words">
                 {sellerNotice}
@@ -445,9 +449,9 @@ export function DashboardView({
                   onClick={onOpenSubscription}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
                     subSummary.isExpired
-                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60'
                       : subSummary.isExpiringSoon
-                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100'
+                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                   }`}
                 >
@@ -461,7 +465,7 @@ export function DashboardView({
                           ? 'মেয়াদ শেষ'
                           : 'Expired'
                         : lang === 'bn'
-                          ? `${subSummary.daysLeft} দিন`
+                          ? `${formatNumber(subSummary.daysLeft, lang)} দিন`
                           : `${subSummary.daysLeft}d left`}
                     </span>
                   )}
@@ -849,16 +853,18 @@ export function DashboardView({
 
       {/* Interactive Vibrant AreaChart Analytics Modal */}
       {activeReport && (
-        <AnalyticsReportModal
-          open={Boolean(activeReport)}
-          reportType={activeReport}
-          lang={lang}
-          orders={orders}
-          products={products}
-          onClose={() => setActiveReport(null)}
-          onDeleteOrder={onDeleteOrder}
-          onDeleteProduct={onDeleteProduct}
-        />
+        <Suspense fallback={null}>
+          <AnalyticsReportModal
+            open={Boolean(activeReport)}
+            reportType={activeReport}
+            lang={lang}
+            orders={orders}
+            products={products}
+            onClose={() => setActiveReport(null)}
+            onDeleteOrder={onDeleteOrder}
+            onDeleteProduct={onDeleteProduct}
+          />
+        </Suspense>
       )}
     </div>
   );

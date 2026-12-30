@@ -1,8 +1,8 @@
-import { PlatformSettingsRecord } from '../types/vexiso';
+import { PlatformSettingsRecord } from '../types/mastar';
 
-export const VEXISO_PLATFORM_BRANDING_KEY = 'vexiso_platform_branding';
-export const VEXISO_LAST_STORE_COLOR_KEY = 'vexiso_last_store_color';
-export const DEFAULT_VEXISO_BRAND_COLOR = '#F85606';
+export const MASTAR_PLATFORM_BRANDING_KEY = 'mastar_platform_branding';
+export const MASTAR_LAST_STORE_COLOR_KEY = 'mastar_last_store_color';
+export const DEFAULT_MASTAR_BRAND_COLOR = '#F85606';
 
 export interface PlatformBrandingCache {
   platform_name: string;
@@ -20,14 +20,14 @@ function isValidCssColor(val: unknown): val is string {
 
 export function getCachedPlatformBranding(): PlatformBrandingCache | null {
   try {
-    const raw = window.localStorage.getItem(VEXISO_PLATFORM_BRANDING_KEY);
+    const raw = window.localStorage.getItem(MASTAR_PLATFORM_BRANDING_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PlatformBrandingCache>;
     if (!parsed || typeof parsed !== 'object') return null;
     const platform_name =
       typeof parsed.platform_name === 'string' && parsed.platform_name.trim()
         ? parsed.platform_name.trim()
-        : 'Vexiso';
+        : 'MASTAR';
     const platform_logo_url =
       typeof parsed.platform_logo_url === 'string' && parsed.platform_logo_url.trim()
         ? parsed.platform_logo_url.trim()
@@ -65,7 +65,7 @@ export function cachePlatformBranding(
     platform_name:
       typeof settings.platform_name === 'string' && settings.platform_name.trim()
         ? settings.platform_name.trim()
-        : 'Vexiso',
+        : 'MASTAR',
     platform_logo_url:
       typeof settings.platform_logo_url === 'string' && settings.platform_logo_url.trim()
         ? settings.platform_logo_url.trim()
@@ -81,7 +81,7 @@ export function cachePlatformBranding(
   };
 
   try {
-    window.localStorage.setItem(VEXISO_PLATFORM_BRANDING_KEY, JSON.stringify(entry));
+    window.localStorage.setItem(MASTAR_PLATFORM_BRANDING_KEY, JSON.stringify(entry));
   } catch {
     // ignore storage quota / privacy mode errors
   }
@@ -90,7 +90,7 @@ export function cachePlatformBranding(
 
 export function getCachedLastStoreColor(): string | null {
   try {
-    const raw = window.localStorage.getItem(VEXISO_LAST_STORE_COLOR_KEY);
+    const raw = window.localStorage.getItem(MASTAR_LAST_STORE_COLOR_KEY);
     return isValidCssColor(raw) ? raw.trim() : null;
   } catch {
     return null;
@@ -101,7 +101,7 @@ export function cacheLastStoreColor(color: string | null | undefined): string | 
   if (!isValidCssColor(color)) return null;
   const clean = color.trim();
   try {
-    window.localStorage.setItem(VEXISO_LAST_STORE_COLOR_KEY, clean);
+    window.localStorage.setItem(MASTAR_LAST_STORE_COLOR_KEY, clean);
   } catch {
     // ignore storage quota / privacy mode errors
   }
@@ -120,7 +120,7 @@ export function resolveLoadingAccentColor(
   if (cachedPlatform?.platform_brand_color && isValidCssColor(cachedPlatform.platform_brand_color)) {
     return cachedPlatform.platform_brand_color;
   }
-  return DEFAULT_VEXISO_BRAND_COLOR;
+  return DEFAULT_MASTAR_BRAND_COLOR;
 }
 
 export function applyDynamicFavicon(logoUrl?: string | null): void {

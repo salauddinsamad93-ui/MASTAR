@@ -1384,6 +1384,7 @@ export default function ProductDetailPage({
             reviews: mergedProductReviews,
           }}
           initialFilter={allReviewsState.initialFilter}
+          language={language}
           onClose={closeAllReviewsLayer}
         />
       )}
@@ -1392,6 +1393,7 @@ export default function ProductDetailPage({
       <ReviewMediaLightbox
         items={allReviewMedia}
         currentIndex={previewLightboxIndex}
+        language={language}
         onChangeIndex={setPreviewLightboxIndex}
         onClose={() => setPreviewLightboxIndex(null)}
       />

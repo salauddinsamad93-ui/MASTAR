@@ -22,7 +22,7 @@ import {
   Language,
   ProductRecord,
   ReviewRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ResilientProductImage } from './ResilientProductImage';
 
@@ -277,7 +277,7 @@ export function ReviewsView({
                       type="button"
                       onClick={() => setDeleteTarget(review)}
                       aria-label={`Delete review from ${review.customer_name}`}
-                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

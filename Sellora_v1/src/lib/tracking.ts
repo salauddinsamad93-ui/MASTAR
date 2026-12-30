@@ -112,10 +112,35 @@ function sanitizeGtmId(raw?: string | null): string {
   return /^GTM-[A-Z0-9]{4,20}$/.test(clean) ? clean : "";
 }
 
+const ALLOWED_META_NAMES = new Set([
+  "facebook-domain-verification",
+  "google-site-verification",
+  "tiktok-developers-site-verification",
+  "p:domain_verify",
+  "msvalidate.01",
+  "yandex-verification",
+  "ahrefs-site-verification",
+]);
+
+const ALLOWED_SCRIPT_HOSTS = new Set([
+  "connect.facebook.net",
+  "analytics.tiktok.com",
+  "www.googletagmanager.com",
+  "www.google-analytics.com",
+  "snap.licdn.com",
+  "sc-static.net",
+  "static.ads-twitter.com",
+  "www.clarity.ms",
+  "clarity.ms",
+]);
+
 function isSafeScriptSrc(rawSrc: string): string | null {
   try {
     const parsed = new URL(rawSrc.trim(), window.location.origin);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+    if (
+      parsed.protocol === "https:" &&
+      ALLOWED_SCRIPT_HOSTS.has(parsed.hostname.toLowerCase())
+    ) {
       return parsed.toString();
     }
     return null;
@@ -148,11 +173,11 @@ function ensureFacebookPixelInitialized(rawId?: string): boolean {
     window.fbq = fbqShim;
   }
 
-  if (!document.querySelector('script[data-vexiso-tracking="fb"]')) {
+  if (!document.querySelector('script[data-mastar-tracking="fb"]')) {
     const script = document.createElement("script");
     script.async = true;
     script.src = "https://connect.facebook.net/en_US/fbevents.js";
-    script.setAttribute("data-vexiso-tracking", "fb");
+    script.setAttribute("data-mastar-tracking", "fb");
     document.head.appendChild(script);
   }
 
@@ -228,13 +253,13 @@ function ensureTikTokStub(): TtqApi | null {
       ttqObj._o = oMap;
       oMap[pixelId] = opts || {};
 
-      const selector = `script[data-vexiso-tracking="tiktok"][data-pixel-id="${pixelId}"]`;
+      const selector = `script[data-mastar-tracking="tiktok"][data-pixel-id="${pixelId}"]`;
       if (!document.querySelector(selector)) {
         const script = document.createElement("script");
         script.type = "text/javascript";
         script.async = true;
         script.src = `${baseUrl}?sdkid=${encodeURIComponent(pixelId)}&lib=ttq`;
-        script.setAttribute("data-vexiso-tracking", "tiktok");
+        script.setAttribute("data-mastar-tracking", "tiktok");
         script.setAttribute("data-pixel-id", pixelId);
         document.head.appendChild(script);
       }
@@ -291,7 +316,7 @@ function ensureGa4Initialized(rawId?: string): boolean {
 
   if (
     !document.querySelector(
-      `script[data-vexiso-tracking="ga4"][data-measurement-id="${measurementId}"]`
+      `script[data-mastar-tracking="ga4"][data-measurement-id="${measurementId}"]`
     )
   ) {
     const script = document.createElement("script");
@@ -299,7 +324,7 @@ function ensureGa4Initialized(rawId?: string): boolean {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(
       measurementId
     )}`;
-    script.setAttribute("data-vexiso-tracking", "ga4");
+    script.setAttribute("data-mastar-tracking", "ga4");
     script.setAttribute("data-measurement-id", measurementId);
     document.head.appendChild(script);
   }
@@ -333,7 +358,7 @@ function ensureGtmInitialized(rawId?: string): boolean {
 
     if (
       !document.querySelector(
-        `script[data-vexiso-tracking="gtm"][data-container-id="${containerId}"]`
+        `script[data-mastar-tracking="gtm"][data-container-id="${containerId}"]`
       )
     ) {
       const script = document.createElement("script");
@@ -341,7 +366,7 @@ function ensureGtmInitialized(rawId?: string): boolean {
       script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(
         containerId
       )}`;
-      script.setAttribute("data-vexiso-tracking", "gtm");
+      script.setAttribute("data-mastar-tracking", "gtm");
       script.setAttribute("data-container-id", containerId);
       document.head.appendChild(script);
     }
@@ -378,16 +403,18 @@ function injectCustomPixelCode(rawCode?: string): boolean {
   if (injectedCustomCodeKeys.has(trimmed)) return true;
   injectedCustomCodeKeys.add(trimmed);
 
+  let applied = false;
+
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(trimmed, "text/html");
 
-    // 1. Safely append domain/site verification <meta> tags if included
+    // 1. Safely append allowlisted domain/site verification <meta> tags
     const metas = doc.querySelectorAll("meta[name][content]");
     metas.forEach((metaEl) => {
-      const name = (metaEl.getAttribute("name") || "").trim();
+      const name = (metaEl.getAttribute("name") || "").trim().toLowerCase();
       const content = (metaEl.getAttribute("content") || "").trim();
-      if (!name || !content) return;
+      if (!name || !content || !ALLOWED_META_NAMES.has(name)) return;
       if (
         !document.head.querySelector(
           `meta[name="${CSS.escape(name)}"][content="${CSS.escape(content)}"]`
@@ -396,68 +423,76 @@ function injectCustomPixelCode(rawCode?: string): boolean {
         const nextMeta = document.createElement("meta");
         nextMeta.setAttribute("name", name);
         nextMeta.setAttribute("content", content);
-        nextMeta.setAttribute("data-vexiso-custom-pixel", "true");
+        nextMeta.setAttribute("data-mastar-custom-pixel", "true");
         document.head.appendChild(nextMeta);
+        applied = true;
       }
     });
 
-    // 2. Parse <script> tags into real DOM <script> nodes in document.head
+    // 2. Only load external <script src="..."> from allowlisted analytics hosts.
+    // Never execute arbitrary inline JavaScript from stored snippets (prevents stored XSS).
     const scripts = doc.querySelectorAll("script");
-    if (scripts.length > 0) {
-      scripts.forEach((oldScript) => {
-        const srcAttr = oldScript.getAttribute("src");
-        const inlineCode = oldScript.textContent || "";
-
-        if (srcAttr) {
-          const safeSrc = isSafeScriptSrc(srcAttr);
-          if (!safeSrc) return;
-
-          const newScript = document.createElement("script");
-          Array.from(oldScript.attributes).forEach((attr) => {
-            const attrName = attr.name.toLowerCase();
-            if (
-              attrName.startsWith("on") ||
-              attrName === "src"
-            ) {
-              return;
-            }
-            if (SAFE_SCRIPT_ATTRS.has(attrName) || attrName.startsWith("data-")) {
-              newScript.setAttribute(attr.name, attr.value);
-            }
-          });
-          newScript.src = safeSrc;
-          if (!oldScript.hasAttribute("async")) {
-            newScript.async = true;
-          }
-          newScript.setAttribute("data-vexiso-custom-pixel", "true");
-          document.head.appendChild(newScript);
-        } else if (inlineCode.trim()) {
-          const newScript = document.createElement("script");
-          const scriptType = oldScript.getAttribute("type");
-          if (scriptType && !scriptType.toLowerCase().includes("html")) {
-            newScript.type = scriptType;
-          }
-          newScript.textContent = inlineCode;
-          newScript.setAttribute("data-vexiso-custom-pixel", "true");
-          document.head.appendChild(newScript);
+    scripts.forEach((oldScript) => {
+      const srcAttr = oldScript.getAttribute("src");
+      if (srcAttr) {
+        const safeSrc = isSafeScriptSrc(srcAttr);
+        if (!safeSrc) return;
+        if (document.head.querySelector(`script[src="${CSS.escape(safeSrc)}"]`)) {
+          applied = true;
+          return;
         }
-      });
-      return true;
-    }
+        const newScript = document.createElement("script");
+        Array.from(oldScript.attributes).forEach((attr) => {
+          const attrName = attr.name.toLowerCase();
+          if (attrName.startsWith("on") || attrName === "src") return;
+          if (SAFE_SCRIPT_ATTRS.has(attrName) || attrName.startsWith("data-")) {
+            newScript.setAttribute(attr.name, attr.value);
+          }
+        });
+        newScript.src = safeSrc;
+        newScript.async = true;
+        newScript.setAttribute("data-mastar-custom-pixel", "true");
+        document.head.appendChild(newScript);
+        applied = true;
+      }
+    });
 
-    // 3. Fallback if seller pasted raw JS without wrapping <script>...</script> tags
-    if (!trimmed.startsWith("<")) {
-      const rawScript = document.createElement("script");
-      rawScript.textContent = trimmed;
-      rawScript.setAttribute("data-vexiso-custom-pixel", "true");
-      document.head.appendChild(rawScript);
-      return true;
+    // 3. Extract known provider IDs safely from snippets instead of executing inline code
+    const fbMatches = trimmed.matchAll(/fbq\s*\(\s*['"]init['"]\s*,\s*['"](\d{5,25})['"]/g);
+    for (const m of fbMatches) {
+      if (ensureFacebookPixelInitialized(m[1])) {
+        if (!activeConfig.fbPixelId) activeConfig.fbPixelId = m[1];
+        applied = true;
+      }
+    }
+    const ttMatches = trimmed.matchAll(/ttq\.load\s*\(\s*['"]([A-Za-z0-9_-]{5,40})['"]/g);
+    for (const m of ttMatches) {
+      if (ensureTikTokPixelInitialized(m[1])) {
+        if (!activeConfig.tiktokPixelId) activeConfig.tiktokPixelId = m[1];
+        applied = true;
+      }
+    }
+    const gaMatches = trimmed.matchAll(/gtag\s*\(\s*['"]config['"]\s*,\s*['"]((?:G|GT|AW|UA)-[A-Za-z0-9-]{4,24})['"]/gi);
+    for (const m of gaMatches) {
+      const id = m[1].toUpperCase();
+      if (ensureGa4Initialized(id)) {
+        if (!activeConfig.ga4MeasurementId) activeConfig.ga4MeasurementId = id;
+        applied = true;
+      }
+    }
+    const gtmMatches = trimmed.matchAll(/\b(GTM-[A-Z0-9]{4,20})\b/gi);
+    for (const m of gtmMatches) {
+      const id = m[1].toUpperCase();
+      if (ensureGtmInitialized(id)) {
+        if (!activeConfig.gtmContainerId) activeConfig.gtmContainerId = id;
+        applied = true;
+      }
     }
   } catch {
     // ignore malformed custom snippets safely
   }
 
-  return false;
+  return applied;
 }
 
 export function mergeTrackingConfig(
@@ -567,8 +602,23 @@ function hasFbTracking(): boolean {
   return (
     typeof window !== "undefined" &&
     typeof window.fbq === "function" &&
-    (Boolean(activeConfig.fbPixelId) || Boolean(activeConfig.customPixelCode))
+    Boolean(activeConfig.fbPixelId)
   );
+}
+
+function fireFbSingleEvent(
+  eventName: string,
+  payload?: Record<string, unknown>,
+  options?: Record<string, unknown>
+): void {
+  if (!hasFbTracking() || !window.fbq || !activeConfig.fbPixelId) return;
+  if (options) {
+    window.fbq("trackSingle", activeConfig.fbPixelId, eventName, payload || {}, options);
+  } else if (payload) {
+    window.fbq("trackSingle", activeConfig.fbPixelId, eventName, payload);
+  } else {
+    window.fbq("trackSingle", activeConfig.fbPixelId, eventName);
+  }
 }
 
 function hasTiktokTracking(): boolean {
@@ -634,9 +684,7 @@ export function trackPageView(pageKey?: string): void {
   const pageLocation = window.location.href;
   const pageTitle = document.title;
 
-  if (hasFbTracking() && window.fbq) {
-    window.fbq("track", "PageView");
-  }
+  fireFbSingleEvent("PageView");
 
   if (hasTiktokTracking() && window.ttq) {
     window.ttq.page();
@@ -662,16 +710,14 @@ export function trackViewContent(product: TrackingItemInput): void {
   if (typeof window === "undefined") return;
   const item = normalizeTrackingItem(product, 1);
 
-  if (hasFbTracking() && window.fbq) {
-    window.fbq("track", "ViewContent", {
-      content_ids: [item.id],
-      content_name: item.name,
-      content_category: item.category,
-      content_type: "product",
-      value: item.price,
-      currency: DEFAULT_CURRENCY,
-    });
-  }
+  fireFbSingleEvent("ViewContent", {
+    content_ids: [item.id],
+    content_name: item.name,
+    content_category: item.category,
+    content_type: "product",
+    value: item.price,
+    currency: DEFAULT_CURRENCY,
+  });
 
   if (hasTiktokTracking() && window.ttq) {
     window.ttq.track("ViewContent", {
@@ -710,17 +756,15 @@ export function trackAddToCart(itemInput: TrackingItemInput, qty = 1): void {
   const item = normalizeTrackingItem(itemInput, qty);
   const value = Math.max(0, Number((item.price * item.quantity).toFixed(2)));
 
-  if (hasFbTracking() && window.fbq) {
-    window.fbq("track", "AddToCart", {
-      content_ids: [item.id],
-      content_name: item.name,
-      content_category: item.category,
-      content_type: "product",
-      value,
-      currency: DEFAULT_CURRENCY,
-      num_items: item.quantity,
-    });
-  }
+  fireFbSingleEvent("AddToCart", {
+    content_ids: [item.id],
+    content_name: item.name,
+    content_category: item.category,
+    content_type: "product",
+    value,
+    currency: DEFAULT_CURRENCY,
+    num_items: item.quantity,
+  });
 
   if (hasTiktokTracking() && window.ttq) {
     window.ttq.track("AddToCart", {
@@ -770,16 +814,14 @@ export function trackInitiateCheckout(
       .join(", ")
       .slice(0, 120) || "Checkout";
 
-  if (hasFbTracking() && window.fbq) {
-    window.fbq("track", "InitiateCheckout", {
-      content_ids: contentIds,
-      content_name: contentName,
-      content_type: "product",
-      value,
-      currency: DEFAULT_CURRENCY,
-      num_items: numItems,
-    });
-  }
+  fireFbSingleEvent("InitiateCheckout", {
+    content_ids: contentIds,
+    content_name: contentName,
+    content_type: "product",
+    value,
+    currency: DEFAULT_CURRENCY,
+    num_items: numItems,
+  });
 
   if (hasTiktokTracking() && window.ttq) {
     window.ttq.track("InitiateCheckout", {
@@ -827,21 +869,18 @@ export function trackPurchase(
       .slice(0, 120) || "Order Purchase";
   const cleanOrderId = String(orderId || "").trim() || `ORD-${Date.now()}`;
 
-  if (hasFbTracking() && window.fbq) {
-    window.fbq(
-      "track",
-      "Purchase",
-      {
-        content_ids: contentIds,
-        content_name: contentName,
-        content_type: "product",
-        value,
-        currency: DEFAULT_CURRENCY,
-        num_items: numItems,
-      },
-      { eventID: cleanOrderId }
-    );
-  }
+  fireFbSingleEvent(
+    "Purchase",
+    {
+      content_ids: contentIds,
+      content_name: contentName,
+      content_type: "product",
+      value,
+      currency: DEFAULT_CURRENCY,
+      num_items: numItems,
+    },
+    { eventID: cleanOrderId }
+  );
 
   if (hasTiktokTracking() && window.ttq) {
     window.ttq.track("CompletePayment", {

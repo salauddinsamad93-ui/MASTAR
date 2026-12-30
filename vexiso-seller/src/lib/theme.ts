@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type SellerThemeMode = 'light' | 'dark' | 'system';
 
-export const SELLER_THEME_STORAGE_KEY = 'vexiso_seller_theme';
+export const SELLER_THEME_STORAGE_KEY = 'mastar_seller_theme';
 
 export function getStoredSellerTheme(): SellerThemeMode {
   try {

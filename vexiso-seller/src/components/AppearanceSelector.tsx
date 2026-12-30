@@ -1,7 +1,7 @@
 import React from 'react';
 import { Sun, Moon, Monitor } from 'lucide-react';
 import type { SellerThemeMode } from '../lib/theme';
-import type { Language } from '../types/vexiso';
+import type { Language } from '../types/mastar';
 
 interface AppearanceSelectorProps {
   mode: SellerThemeMode;
@@ -57,20 +57,16 @@ export const AppearanceSelector: React.FC<AppearanceSelectorProps> = ({
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = mode === opt.value;
-        const label = compact
-          ? lang === 'bn'
-            ? opt.shortBn
-            : opt.shortEn
-          : lang === 'bn'
-          ? opt.labelBn
-          : opt.labelEn;
+        const fullLabel = lang === 'bn' ? opt.labelBn : opt.labelEn;
+        const shortLabel = lang === 'bn' ? opt.shortBn : opt.shortEn;
         return (
           <button
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
             aria-pressed={active}
-            className={`flex items-center justify-center gap-1.5 min-w-0 rounded-lg font-semibold transition-all cursor-pointer ${
+            aria-label={fullLabel}
+            className={`flex items-center justify-center gap-1.5 min-w-0 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
               compact ? 'px-1.5 py-1.5 text-[11px]' : 'px-2 py-2.5 text-xs'
             } ${
               active
@@ -91,7 +87,14 @@ export const AppearanceSelector: React.FC<AppearanceSelectorProps> = ({
             >
               <Icon className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
             </span>
-            <span className="truncate">{label}</span>
+            {compact ? (
+              <span>{shortLabel}</span>
+            ) : (
+              <>
+                <span className="sm:hidden">{shortLabel}</span>
+                <span className="hidden sm:inline">{fullLabel}</span>
+              </>
+            )}
           </button>
         );
       })}

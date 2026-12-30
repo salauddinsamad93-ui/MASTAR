@@ -543,7 +543,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     statusToReview: "To Review",
     statusReturns: "Returns & Cancellations",
     statusCancellationsOnly: "Cancellations",
-    recentlyViewed: "Recently Viewed (সম্প্রতি দেখা)",
+    recentlyViewed: "Recently Viewed",
     allOrders: "All Orders",
     noOrdersInSection: "No orders in this section",
     startShopping: "Start Shopping",
@@ -683,7 +683,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     close: "Close",
     allRightsReserved: "All rights reserved.",
 
-    lpOrderNow: "অর্ডার করুন",
+    lpOrderNow: "Order Now",
     lpOfferEndsIn: "Limited Time Offer Ends In",
     lpWhyChooseUs: "Why Choose This Product",
     lpCustomerReviews: "Verified Customer Reviews",
@@ -696,7 +696,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     lpMobilePlaceholder: "01XXXXXXXXX",
     lpCompleteAddress: "Complete Delivery Address *",
     lpCompleteAddressPlaceholder: "House, Road, Area, Thana / District",
-    lpConfirmOrderBtn: "অর্ডার কনফার্ম করুন",
+    lpConfirmOrderBtn: "Confirm Order",
     lpSubmittingOrder: "Submitting Order...",
     lpOrderSuccessTitle: "Order Confirmed!",
     lpOrderSuccessSubtitle:

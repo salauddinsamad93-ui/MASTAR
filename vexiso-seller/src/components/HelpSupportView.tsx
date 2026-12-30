@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { formatDateTime } from '../lib/i18n';
 import { compressImageToWebP, uploadOrEncodeWebP } from '../lib/imageCompressor';
@@ -32,7 +32,7 @@ import {
   PlatformSettingsRecord,
   PlatformSupportMessageRecord,
   StoreRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface HelpSupportViewProps {
@@ -114,6 +114,7 @@ export function HelpSupportView({
   useBackLayer(Boolean(lightboxUrl), () => setLightboxUrl(null), {
     modalKey: 'support-photo-zoom',
   });
+  useBodyScrollLock(Boolean(lightboxUrl));
 
   const brandColor = store.primary_color || '#F85606';
   const brandText = getContrastTextColor(brandColor);
@@ -398,8 +399,8 @@ export function HelpSupportView({
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                 {lang === 'bn'
-                  ? 'সরাসরি Vexiso সাপোর্ট টিম ও ফাউন্ডারের সাথে যোগাযোগ করুন'
-                  : 'Connect directly with Vexiso Founder & Support'}
+                  ? 'সরাসরি MASTAR সাপোর্ট টিম ও ফাউন্ডারের সাথে যোগাযোগ করুন'
+                  : 'Connect directly with MASTAR Founder & Support'}
               </p>
             </div>
           </div>
@@ -452,7 +453,7 @@ export function HelpSupportView({
         </div>
       )}
 
-      {/* Direct Support Chat With Vexiso Founder */}
+      {/* Direct Support Chat With MASTAR Founder */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden flex flex-col">
         <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -460,10 +461,10 @@ export function HelpSupportView({
               <MessageCircle className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                {lang === 'bn' ? 'Vexiso সাপোর্টে মেসেজ করুন' : 'Message Vexiso Support'}
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                {lang === 'bn' ? 'MASTAR সাপোর্টে মেসেজ করুন' : 'Message MASTAR Support'}
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5 break-words">
                 {lang === 'bn'
                   ? `${store.name}-এর জন্য সরাসরি সাপোর্ট থ্রেড`
                   : `Direct support thread for ${store.name}`}
@@ -514,7 +515,7 @@ export function HelpSupportView({
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 {lang === 'bn'
                   ? 'দোকান সেটআপ, পেমেন্ট বা টেকনিক্যাল যেকোনো সহায়তার জন্য নিচে আপনার প্রশ্ন বা স্ক্রিনশট পাঠান।'
-                  : 'Ask a question or attach a screenshot below to get direct help from the Vexiso team.'}
+                  : 'Ask a question or attach a screenshot below to get direct help from the MASTAR team.'}
               </p>
             </div>
           ) : (
@@ -531,7 +532,7 @@ export function HelpSupportView({
                       onClick={() => setDeleteTarget(msg)}
                       title={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
                       aria-label={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
-                      className="opacity-75 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                      className="opacity-75 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -552,7 +553,7 @@ export function HelpSupportView({
                     {!isSeller && (
                       <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                         {msg.sender_name?.trim() ||
-                          (lang === 'bn' ? 'Vexiso সাপোর্ট' : 'Vexiso Support')}
+                          (lang === 'bn' ? 'MASTAR সাপোর্ট' : 'MASTAR Support')}
                       </p>
                     )}
 
@@ -610,7 +611,7 @@ export function HelpSupportView({
               type="button"
               onClick={handleClearPendingAttachment}
               aria-label={lang === 'bn' ? 'ছবি সরান' : 'Remove attachment'}
-              className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -655,7 +656,9 @@ export function HelpSupportView({
               setMessageText(e.target.value);
               const el = e.currentTarget;
               el.style.height = 'auto';
-              el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+              const nextH = Math.min(el.scrollHeight, 140);
+              el.style.height = `${nextH}px`;
+              el.style.overflowY = el.scrollHeight > 140 ? 'auto' : 'hidden';
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -665,10 +668,10 @@ export function HelpSupportView({
             }}
             placeholder={
               lang === 'bn'
-                ? 'সাপোর্ট মেসেজ লিখুন... (নতুন লাইনের জন্য Enter, পাঠাতে সেন্ড চাপুন)'
-                : 'Write a support message... (Enter for new line, tap Send)'
+                ? 'সাপোর্ট মেসেজ লিখুন...'
+                : 'Write a message...'
             }
-            className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-slate-400 resize-none overflow-y-auto leading-relaxed disabled:bg-slate-50 dark:disabled:bg-slate-900"
+            className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:whitespace-nowrap placeholder:overflow-hidden placeholder:text-ellipsis border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-slate-400 resize-none overflow-hidden leading-snug disabled:bg-slate-50 dark:disabled:bg-slate-900"
           />
 
           <button

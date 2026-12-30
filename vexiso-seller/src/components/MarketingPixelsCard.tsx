@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Code2,
 } from 'lucide-react';
-import { Language } from '../types/vexiso';
+import { Language } from '../types/mastar';
 
 export interface TrackingPixelsValue {
   fb_pixel_id: string;

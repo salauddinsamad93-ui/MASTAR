@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AlertCircle, BellRing, RefreshCw, X } from 'lucide-react';
 import { AccountProfileView } from './components/AccountProfileView';
@@ -6,9 +6,7 @@ import { AppShell } from './components/AppShell';
 import { AuthScreen } from './components/AuthScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
-import { DesignView } from './components/DesignView';
 import { HelpSupportView } from './components/HelpSupportView';
-import { LandingPagesView } from './components/LandingPagesView';
 import {
   BlockListView,
   CouponsView,
@@ -18,13 +16,28 @@ import {
 import { MessagesView } from './components/MessagesView';
 import { NotificationsView } from './components/NotificationsView';
 import { OnboardingWizard } from './components/OnboardingWizard';
-import { OrdersView } from './components/OrdersView';
-import { PaymentsView } from './components/PaymentsView';
-import { ProductsView } from './components/ProductsView';
 import { ReviewsView } from './components/ReviewsView';
 import { SubscriptionModal } from './components/SubscriptionModal';
-import { VexisoAiDrawer } from './components/VexisoAiDrawer';
-import { VexisoTermsModal } from './components/VexisoTermsModal';
+import { MastarTermsModal } from './components/MastarTermsModal';
+
+const DesignView = lazy(() =>
+  import('./components/DesignView').then((m) => ({ default: m.DesignView }))
+);
+const LandingPagesView = lazy(() =>
+  import('./components/LandingPagesView').then((m) => ({ default: m.LandingPagesView }))
+);
+const OrdersView = lazy(() =>
+  import('./components/OrdersView').then((m) => ({ default: m.OrdersView }))
+);
+const PaymentsView = lazy(() =>
+  import('./components/PaymentsView').then((m) => ({ default: m.PaymentsView }))
+);
+const ProductsView = lazy(() =>
+  import('./components/ProductsView').then((m) => ({ default: m.ProductsView }))
+);
+const MastarAiDrawer = lazy(() =>
+  import('./components/MastarAiDrawer').then((m) => ({ default: m.MastarAiDrawer }))
+);
 import { useBackLayer, useBackNav } from './lib/backNavigation';
 import {
   applyDynamicFavicon,
@@ -107,12 +120,12 @@ import {
   StoreRecord,
   SubscriptionPlanRecord,
   SubscriptionRequestRecord,
-} from './types/vexiso';
+} from './types/mastar';
 
 export default function App() {
   const [lang, setLang] = useState<Language>(() => {
     try {
-      const saved = localStorage.getItem('vexiso_lang');
+      const saved = localStorage.getItem('mastar_lang');
       return saved === 'bn' ? 'bn' : 'en';
     } catch {
       return 'en';
@@ -212,7 +225,7 @@ export default function App() {
     }
   }, [store?.id, store?.primary_color]);
 
-  // Apply cached favicon immediately and fetch Vexiso platform branding on mount
+  // Apply cached favicon immediately and fetch MASTAR platform branding on mount
   useEffect(() => {
     if (platformBranding?.platform_logo_url) {
       applyDynamicFavicon(platformBranding.platform_logo_url);
@@ -238,7 +251,7 @@ export default function App() {
     setLang((prev) => {
       const next = prev === 'en' ? 'bn' : 'en';
       try {
-        localStorage.setItem('vexiso_lang', next);
+        localStorage.setItem('mastar_lang', next);
       } catch {
         // ignore storage errors
       }
@@ -709,7 +722,7 @@ export default function App() {
     const storeName = store.name;
 
     const channel = supabase
-      .channel(`vexiso-store-${storeId}`)
+      .channel(`mastar-store-${storeId}`)
       .on(
         'postgres_changes',
         {
@@ -1122,7 +1135,7 @@ export default function App() {
           if (isNew && incoming.sender_role === 'admin') {
             emitLiveAlert(
               'new_messages',
-              langRef.current === 'bn' ? 'Vexiso সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from Vexiso Support',
+              langRef.current === 'bn' ? 'MASTAR সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from MASTAR Support',
               incoming.message.slice(0, 80),
               { force: true, id: `sup-in-${incoming.id}`, skipAddToList: true }
             );
@@ -1259,7 +1272,7 @@ export default function App() {
             const newest = brandNewReplies[0];
             emitLiveAlert(
               'new_messages',
-              langRef.current === 'bn' ? 'Vexiso সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from Vexiso Support',
+              langRef.current === 'bn' ? 'MASTAR সাপোর্ট থেকে উত্তর এসেছে' : 'Reply from MASTAR Support',
               newest.message.slice(0, 80),
               { force: true, id: `sup-poll-${newest.id}`, skipAddToList: true }
             );
@@ -1291,8 +1304,8 @@ export default function App() {
     emitLiveAlert(
       'new_orders',
       lang === 'bn'
-        ? `টেস্ট নোটিফিকেশন — ${store?.name || 'Vexiso'}`
-        : `Test Notification — ${store?.name || 'Vexiso'}`,
+        ? `টেস্ট নোটিফিকেশন — ${store?.name || 'MASTAR'}`
+        : `Test Notification — ${store?.name || 'MASTAR'}`,
       lang === 'bn'
         ? 'সাউন্ড এবং লাইভ অ্যালার্ট একদম ঠিকভাবে কাজ করছে!'
         : 'Chime sound and live alert banners are working smoothly!',
@@ -1582,7 +1595,7 @@ export default function App() {
   const loadingLogoUrl =
     platformSettings?.platform_logo_url ?? platformBranding?.platform_logo_url ?? null;
   const loadingPlatformName =
-    platformSettings?.platform_name ?? platformBranding?.platform_name ?? 'Vexiso';
+    platformSettings?.platform_name ?? platformBranding?.platform_name ?? 'MASTAR';
   const aiLogoUrl =
     platformSettings?.ai_logo_url ?? platformBranding?.ai_logo_url ?? null;
 
@@ -1774,6 +1787,17 @@ export default function App() {
         onToggleLang={handleToggleLang}
         onSignOut={handleSignOut}
       >
+        <Suspense
+          fallback={
+            <div className="py-16 flex items-center justify-center">
+              <div
+                className="w-8 h-8 rounded-full border-2 border-slate-200 dark:border-slate-700 animate-spin"
+                style={{ borderTopColor: loadingAccentColor }}
+                aria-label={lang === 'bn' ? 'লোড হচ্ছে...' : 'Loading...'}
+              />
+            </div>
+          }
+        >
         {activeSection === 'dashboard' && (
           <DashboardView
             store={store}
@@ -2063,6 +2087,7 @@ export default function App() {
             }
           />
         )}
+        </Suspense>
       </AppShell>
 
       <ConfirmDialog
@@ -2080,7 +2105,7 @@ export default function App() {
         onCancel={() => setClearDemoConfirmOpen(false)}
       />
 
-      <VexisoTermsModal
+      <MastarTermsModal
         open={platformTermsOpen}
         lang={lang}
         onClose={() => setPlatformTermsOpen(false)}
@@ -2101,13 +2126,17 @@ export default function App() {
         />
       )}
 
-      <VexisoAiDrawer
-        open={aiDrawerOpen}
-        store={store}
-        lang={lang}
-        aiLogoUrl={aiLogoUrl}
-        onClose={() => setAiDrawerOpen(false)}
-      />
+      {aiDrawerOpen && (
+        <Suspense fallback={null}>
+          <MastarAiDrawer
+            open={aiDrawerOpen}
+            store={store}
+            lang={lang}
+            aiLogoUrl={aiLogoUrl}
+            onClose={() => setAiDrawerOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -44,7 +44,7 @@ import {
   StoreCourierConfig,
   StoreRecord,
   validateAdvancePaymentMode,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { WhiteSelectOption, WhiteSelectSheet } from './WhiteSelectSheet';
 
 const COURIER_PROVIDERS: Array<{
@@ -978,7 +978,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                         type="button"
                         onClick={() => handleRemoveCustomArea(item.area)}
                         aria-label={`Remove ${item.area}`}
-                        className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                        className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 transition-colors cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1008,8 +1008,8 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
             <div>
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 {lang === 'bn'
-                  ? 'বাংলাদেশি কুরিয়ার সার্ভিস হাব (Vexiso Logistics)'
-                  : 'Bangladeshi Courier Services Hub (Vexiso Logistics)'}
+                  ? 'বাংলাদেশি কুরিয়ার সার্ভিস হাব (MASTAR Logistics)'
+                  : 'Bangladeshi Courier Services Hub (MASTAR Logistics)'}
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {lang === 'bn'
@@ -1275,7 +1275,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                         type="button"
                         onClick={() => handleRemoveMobileAccount(acc.id)}
                         aria-label={lang === 'bn' ? 'অ্যাকাউন্ট মুছুন' : 'Remove account'}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1452,7 +1452,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                       type="button"
                       onClick={() => handleRemoveBankAccount(bank.id)}
                       aria-label={lang === 'bn' ? 'ব্যাংক অ্যাকাউন্ট মুছুন' : 'Remove bank account'}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1484,7 +1484,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                         onChange={(e) =>
                           handleUpdateBankAccount(bank.id, { account_name: e.target.value })
                         }
-                        placeholder={lang === 'bn' ? 'যেমন: আপনার দোকানের নাম' : 'e.g., Vexiso Enterprise'}
+                        placeholder={lang === 'bn' ? 'যেমন: আপনার দোকানের নাম' : 'e.g., MASTAR Enterprise'}
                         className={inputClass}
                       />
                     </div>

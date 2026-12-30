@@ -22,7 +22,7 @@ import {
   NotificationCategory,
   NotificationPreferences,
   NotificationRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 
 interface NotificationsViewProps {
   lang: Language;
@@ -595,7 +595,7 @@ export function NotificationsView({
                                 onPointerDown={(e) => e.stopPropagation()}
                                 onClick={(e) => handleDeleteSingle(e, n.id)}
                                 aria-label={lang === 'bn' ? 'মুছে ফেলুন' : 'Delete notification'}
-                                className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer"
+                                className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -670,7 +670,7 @@ export function NotificationsView({
                       <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {lang === 'bn' ? item.bn : item.en}
                       </p>
-                      <p className="text-xs text-slate-500 truncate dark:text-slate-400">
+                      <p className="text-xs text-slate-500 leading-snug mt-0.5 dark:text-slate-400">
                         {lang === 'bn' ? item.hintBn : item.hintEn}
                       </p>
                     </div>

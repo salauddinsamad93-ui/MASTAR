@@ -30,8 +30,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
-import { formatDateTime, formatTaka, ORDER_STATUS_META } from '../lib/i18n';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { formatDateTime, formatNumber, formatTaka, ORDER_STATUS_META } from '../lib/i18n';
 import { formatStoreSubdomain } from '../lib/storeUrl';
 import {
   deleteStoreCustomer,
@@ -62,7 +62,7 @@ import {
   StorePoliciesConfig,
   StoreRecord,
   toStorePromoCodeEntries,
-} from '../types/vexiso';
+} from '../types/mastar';
 
 // ============================================================================
 // 1. PROMO CODES / COUPONS VIEW
@@ -464,7 +464,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
-                {lang === 'bn' ? 'নির্দিষ্ট (Fixed ৳)' : 'Fixed ৳'}
+                {lang === 'bn' ? 'নির্দিষ্ট (৳)' : 'Fixed ৳'}
               </button>
               <button
                 type="button"
@@ -475,7 +475,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
-                {lang === 'bn' ? 'শতাংশ (Percentage %)' : 'Percentage %'}
+                {lang === 'bn' ? 'শতাংশ (%)' : 'Percentage %'}
               </button>
             </div>
           </div>
@@ -526,7 +526,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
               type="date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
-              className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 dark:border-slate-700"
+              className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white text-slate-900 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
             />
           </div>
 
@@ -535,10 +535,10 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {formActive
                   ? lang === 'bn'
-                    ? 'স্ট্যাটাস: সক্রিয় (Active)'
+                    ? 'স্ট্যাটাস: সক্রিয়'
                     : 'Status: Active'
                   : lang === 'bn'
-                    ? 'স্ট্যাটাস: নিষ্ক্রিয় (Inactive)'
+                    ? 'স্ট্যাটাস: নিষ্ক্রিয়'
                     : 'Status: Inactive'}
               </span>
               <button
@@ -597,7 +597,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs dark:bg-slate-900 dark:border-slate-700">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between dark:border-slate-800">
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            {lang === 'bn' ? 'আপনার প্রোমো কোড তালিকা' : 'Your Promo Codes'} ({coupons.length})
+            {lang === 'bn' ? 'আপনার প্রোমো কোড তালিকা' : 'Your Promo Codes'} ({formatNumber(coupons.length, lang)})
           </h2>
         </div>
 
@@ -642,10 +642,10 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                       <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                         {coupon.discount_type === 'fixed'
                           ? lang === 'bn'
-                            ? 'Fixed ৳'
+                            ? 'নির্দিষ্ট (৳)'
                             : 'Fixed ৳'
                           : lang === 'bn'
-                            ? 'Percentage %'
+                            ? 'শতাংশ (%)'
                             : 'Percentage %'}
                       </span>
                       <span aria-hidden="true" className="text-slate-300">
@@ -666,10 +666,10 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                       >
                         {coupon.active
                           ? lang === 'bn'
-                            ? 'সক্রিয় (Active)'
+                            ? 'সক্রিয়'
                             : 'Active'
                           : lang === 'bn'
-                            ? 'নিষ্ক্রিয় (Inactive)'
+                            ? 'নিষ্ক্রিয়'
                             : 'Inactive'}
                       </span>
                       {isExpired && (
@@ -711,7 +711,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                       </span>
                       <span className="font-mono font-medium text-slate-600 dark:text-slate-400">
                         {lang === 'bn'
-                          ? `ব্যবহার: ${coupon.usage_count ?? 0} বার`
+                          ? `ব্যবহার: ${formatNumber(coupon.usage_count ?? 0, lang)} বার`
                           : `Used: ${coupon.usage_count ?? 0}`}
                       </span>
                     </div>
@@ -843,6 +843,20 @@ export function CustomersView({
 
   useBackLayer(Boolean(selectedCustomerId), () => setSelectedCustomerId(null));
   useBackLayer(Boolean(deleteTarget), () => setDeleteTarget(null));
+  useBodyScrollLock(Boolean(selectedCustomerId || deleteTarget));
+
+  useEffect(() => {
+    if (!selectedCustomerId && !deleteTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (deleteTarget && !deletingCustomer) setDeleteTarget(null);
+      else if (selectedCustomerId) setSelectedCustomerId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedCustomerId, deleteTarget, deletingCustomer]);
 
   const loadCustomers = useCallback(
     async (silent = false) => {
@@ -1044,7 +1058,7 @@ export function CustomersView({
             {lang === 'bn' ? 'মোট কাস্টমার' : 'Registered Customers'}
           </p>
           <p className="font-mono text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 tabular-nums dark:text-slate-100">
-            {entries.length}
+            {formatNumber(entries.length, lang)}
           </p>
         </div>
         <div className="bg-violet-50/70 border border-violet-200 rounded-xl p-3 sm:p-4 dark:bg-violet-950/40 dark:border-violet-800/70">
@@ -1052,7 +1066,7 @@ export function CustomersView({
             {lang === 'bn' ? 'রিপিট ক্রেতা' : 'Repeat Buyers'}
           </p>
           <p className="font-mono text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 tabular-nums dark:text-slate-100">
-            {repeatCount}
+            {formatNumber(repeatCount, lang)}
           </p>
         </div>
         <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 sm:p-4 dark:bg-emerald-950/40 dark:border-emerald-900/70">
@@ -1128,11 +1142,11 @@ export function CustomersView({
           <>
             {/* Desktop Column Header */}
             <div className="hidden md:grid grid-cols-12 gap-3 px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-400">
-              <div className="col-span-4">{lang === 'bn' ? 'কাস্টমারের নাম' : 'Customer Name'}</div>
+              <div className="col-span-3">{lang === 'bn' ? 'কাস্টমারের নাম' : 'Customer Name'}</div>
               <div className="col-span-3">{lang === 'bn' ? 'ফোন নম্বর' : 'Phone Number'}</div>
               <div className="col-span-1 text-right">{lang === 'bn' ? 'অর্ডার' : 'Orders'}</div>
               <div className="col-span-2 text-right">{lang === 'bn' ? 'মোট খরচ (৳)' : 'Total Spent'}</div>
-              <div className="col-span-2 text-right">{lang === 'bn' ? 'যোগদান' : 'Joined Date'}</div>
+              <div className="col-span-3 text-right pr-8">{lang === 'bn' ? 'যোগদান' : 'Joined Date'}</div>
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1151,9 +1165,9 @@ export function CustomersView({
                       <button
                         type="button"
                         onClick={() => setSelectedCustomerId(customer.id)}
-                        className="col-span-10 grid grid-cols-10 gap-3 items-center text-left cursor-pointer min-w-0"
+                        className="col-span-9 grid grid-cols-9 gap-3 items-center text-left cursor-pointer min-w-0"
                       >
-                        <div className="col-span-4 min-w-0 flex items-center gap-2">
+                        <div className="col-span-3 min-w-0 flex items-center gap-2">
                           <span className="font-semibold text-sm text-slate-900 truncate dark:text-slate-100">
                             {customer.full_name}
                           </span>
@@ -1167,14 +1181,14 @@ export function CustomersView({
                           {customer.phone || '—'}
                         </div>
                         <div className="col-span-1 text-right font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                          {totalOrders}
+                          {formatNumber(totalOrders, lang)}
                         </div>
                         <div className="col-span-2 text-right font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {formatTaka(totalSpent, lang)}
                         </div>
                       </button>
-                      <div className="col-span-2 text-right flex items-center justify-end gap-1.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                        <span className="truncate">{formatDateTime(customer.created_at, lang)}</span>
+                      <div className="col-span-3 text-right flex items-center justify-end gap-1.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                        <span className="whitespace-nowrap">{formatDateTime(customer.created_at, lang)}</span>
                         <button
                           type="button"
                           onClick={() => openDeleteCustomerDialog(customer)}
@@ -1419,7 +1433,7 @@ export function CustomersView({
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
                     <MapPin className="w-4 h-4 text-rose-600" />
                     <span>
-                      {lang === 'bn' ? 'সেভ করা ডেলিভারি ঠিকানা' : 'Delivery Addresses'} ({addressItems.length})
+                      {lang === 'bn' ? 'সেভ করা ডেলিভারি ঠিকানা' : 'Delivery Addresses'} ({formatNumber(addressItems.length, lang)})
                     </span>
                   </h3>
                   {addressItems.length === 0 ? (
@@ -1447,7 +1461,7 @@ export function CustomersView({
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
                     <ShoppingBag className="w-4 h-4 text-indigo-600" />
                     <span>
-                      {lang === 'bn' ? 'অর্ডার হিস্ট্রি' : 'Order History'} ({matchedOrders.length})
+                      {lang === 'bn' ? 'অর্ডার হিস্ট্রি' : 'Order History'} ({formatNumber(matchedOrders.length, lang)})
                     </span>
                   </h3>
                   {matchedOrders.length === 0 ? (
@@ -1502,7 +1516,7 @@ export function CustomersView({
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
                     <MessageSquare className="w-4 h-4 text-amber-600" />
                     <span>
-                      {lang === 'bn' ? 'প্রদত্ত রিভিউ' : 'Reviews Given'} ({matchedReviews.length})
+                      {lang === 'bn' ? 'প্রদত্ত রিভিউ' : 'Reviews Given'} ({formatNumber(matchedReviews.length, lang)})
                     </span>
                   </h3>
                   {matchedReviews.length === 0 ? (
@@ -1578,7 +1592,7 @@ export function CustomersView({
             >
               <div className="p-5 space-y-3">
                 <div className="flex items-start gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 dark:bg-rose-950/40">
+                  <span className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 dark:bg-rose-950/40 dark:text-rose-400">
                     <Trash2 className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
@@ -1799,7 +1813,7 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs dark:bg-slate-900 dark:border-slate-700">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            {lang === 'bn' ? 'ব্লক করা নম্বরসমূহ' : 'Blocked Phone Numbers'} ({blockedPhones.length})
+            {lang === 'bn' ? 'ব্লক করা নম্বরসমূহ' : 'Blocked Phone Numbers'} ({formatNumber(blockedPhones.length, lang)})
           </h2>
         </div>
         {blockedPhones.length === 0 ? (

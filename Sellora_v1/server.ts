@@ -1,15 +1,39 @@
 import "dotenv/config";
 import express from "express";
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import {
+  clearGuestChatCookie,
+  clearSessionCookie,
+  createCustomerAuth,
+  deleteCustomerAuthByPhone,
+  findCustomerAuthById,
+  findCustomerAuthByIdentifier,
+  getGuestChatSession,
+  getGuestThreadMessageIds,
+  getRequestSession,
+  hasDuplicateCustomerAuth,
+  normalizeBDPhoneServer,
+  phonesMatchServer,
+  recordGuestThreadMessageId,
+  requireCustomerSession,
+  setGuestChatCookie,
+  setSessionCookie,
+  toPublicUser,
+  updateCustomerAuth,
+  updateCustomerPassword,
+  verifyPassword,
+} from "./serverAuth.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
+const ALLOWED_STORAGE_BUCKETS = new Set(["review-media", "return-proofs"]);
 
 interface CatalogItemPayload {
   id: string;
@@ -42,39 +66,51 @@ function setNoCacheHeaders(res: express.Response): void {
   res.setHeader("Surrogate-Control", "no-store");
 }
 
+let cachedSupabaseClient: SupabaseClient | null = null;
+let cachedSupabaseKeySig = "";
+
 function getServerSupabase(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
-  const key =
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  // Prefer privileged service role key on server when configured; fall back to anon key.
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
     process.env.SUPABASE_ANON_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "";
+    ""
+  ).trim();
 
   if (!isConfiguredEnv(url) || !isConfiguredEnv(key)) {
     return null;
   }
 
-  return createClient(url.trim(), key.trim(), {
+  const sig = `${url}|${key}`;
+  if (cachedSupabaseClient && cachedSupabaseKeySig === sig) {
+    return cachedSupabaseClient;
+  }
+
+  cachedSupabaseClient = createClient(url, key, {
     auth: { persistSession: false },
     global: {
       fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
     },
   });
+  cachedSupabaseKeySig = sig;
+  return cachedSupabaseClient;
 }
 
 const DEFAULT_SUBDOMAIN = "deshbajar.vexiso.com";
-const VEXISO_ROOT_SUFFIX = ".vexiso.com";
+const TENANT_ROOT_SUFFIX = ".vexiso.com";
 
 function getServerStoreId(row: Record<string, unknown>): string {
   const raw = row.id ?? row.store_id;
   return raw !== null && raw !== undefined ? String(raw).trim() : "";
 }
 
-function extractServerVexisoSlug(hostname: string): string | null {
+function extractServerTenantSlug(hostname: string): string | null {
   const cleanHost = hostname.trim().toLowerCase().replace(/:\d+$/, "");
-  if (!cleanHost.endsWith(VEXISO_ROOT_SUFFIX)) return null;
-  const prefix = cleanHost.slice(0, -VEXISO_ROOT_SUFFIX.length).trim();
+  if (!cleanHost.endsWith(TENANT_ROOT_SUFFIX)) return null;
+  const prefix = cleanHost.slice(0, -TENANT_ROOT_SUFFIX.length).trim();
   if (!prefix || prefix === "www") return null;
   return prefix;
 }
@@ -95,10 +131,10 @@ function serverRowMatchesSlug(row: Record<string, unknown>, rawSlug: string): bo
   const cleanInput = rawSlug.trim().toLowerCase();
   if (!cleanInput) return false;
 
-  const baseSlug = cleanInput.endsWith(VEXISO_ROOT_SUFFIX)
-    ? cleanInput.slice(0, -VEXISO_ROOT_SUFFIX.length)
+  const baseSlug = cleanInput.endsWith(TENANT_ROOT_SUFFIX)
+    ? cleanInput.slice(0, -TENANT_ROOT_SUFFIX.length)
     : cleanInput.split(".")[0];
-  const fullSubdomain = `${baseSlug}${VEXISO_ROOT_SUFFIX}`;
+  const fullSubdomain = `${baseSlug}${TENANT_ROOT_SUFFIX}`;
 
   const subdomain =
     typeof row.subdomain === "string" ? row.subdomain.trim().toLowerCase() : "";
@@ -173,10 +209,9 @@ function resolveStoreRowOnServer(
   storeId: string;
 } {
   const urlStoreId = (opts.storeId || "").trim();
-  const hostSlug = opts.hostname ? extractServerVexisoSlug(opts.hostname) : null;
+  const hostSlug = opts.hostname ? extractServerTenantSlug(opts.hostname) : null;
   const effectiveSlug = ((opts.storeSlug || "").trim() || hostSlug || "").toLowerCase();
 
-  // 1. Explicit store_id
   if (urlStoreId) {
     const match =
       storeRows.find((row) => getServerStoreId(row) === urlStoreId) || null;
@@ -186,7 +221,6 @@ function resolveStoreRowOnServer(
     };
   }
 
-  // 2. Explicit ?store= or *.vexiso.com subdomain
   if (effectiveSlug) {
     const match =
       storeRows.find((row) => serverRowMatchesSlug(row, effectiveSlug)) || null;
@@ -198,7 +232,6 @@ function resolveStoreRowOnServer(
     }
   }
 
-  // 3. Direct visit fallback: subdomain = 'deshbajar.vexiso.com', else latest active store
   if (storeRows.length > 0) {
     const defaultMatch = storeRows.find((row) =>
       serverRowMatchesSlug(row, DEFAULT_SUBDOMAIN)
@@ -226,7 +259,121 @@ function resolveStoreRowOnServer(
 function stripMerchantPricing(row: Record<string, unknown>): Record<string, unknown> {
   const sanitized = { ...row };
   delete sanitized.buying_price;
+  delete sanitized.buying_cost;
+  delete sanitized.cost_price;
+  delete sanitized.purchase_price;
   delete sanitized.min_price;
+  return sanitized;
+}
+
+const SENSITIVE_GATEWAY_KEYS = [
+  "api_key",
+  "apiKey",
+  "api_secret",
+  "apiSecret",
+  "secret_key",
+  "secretKey",
+  "store_password",
+  "storePassword",
+  "webhook_url",
+  "webhookUrl",
+  "webhook_secret",
+  "webhookSecret",
+];
+
+function sanitizePaymentConfigForPublic(raw: unknown): unknown {
+  if (raw === null || raw === undefined) return raw;
+  let obj: Record<string, unknown> | null = null;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return {};
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        obj = parsed as Record<string, unknown>;
+      } else {
+        return {};
+      }
+    } catch {
+      return {};
+    }
+  } else if (typeof raw === "object" && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>;
+  } else {
+    return raw;
+  }
+
+  const out: Record<string, unknown> = { ...obj };
+  delete out.blocked_phones;
+  delete out.courier_config;
+
+  for (const sectionKey of ["personal_auto", "official_gateway"] as const) {
+    const section = out[sectionKey];
+    if (section && typeof section === "object" && !Array.isArray(section)) {
+      const cleanSection: Record<string, unknown> = {
+        ...(section as Record<string, unknown>),
+      };
+      for (const secretKey of SENSITIVE_GATEWAY_KEYS) {
+        delete cleanSection[secretKey];
+      }
+      out[sectionKey] = cleanSection;
+    }
+  }
+
+  return out;
+}
+
+function sanitizeStoreForPublic(
+  row: Record<string, unknown> | null
+): Record<string, unknown> | null {
+  if (!row) return null;
+  const sanitized: Record<string, unknown> = { ...row };
+  delete sanitized.owner_email;
+  delete sanitized.owner_phone;
+  delete sanitized.owner_alt_phone;
+  delete sanitized.owner_address;
+  delete sanitized.courier_config;
+
+  if ("payment_config" in sanitized) {
+    sanitized.payment_config = sanitizePaymentConfigForPublic(
+      sanitized.payment_config
+    );
+  }
+
+  // Also sanitize legacy nested `settings` object/JSON if present
+  if ("settings" in sanitized && sanitized.settings != null) {
+    let settingsObj: Record<string, unknown> | null = null;
+    if (typeof sanitized.settings === "string") {
+      try {
+        const parsed = JSON.parse(sanitized.settings);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          settingsObj = parsed as Record<string, unknown>;
+        }
+      } catch {
+        settingsObj = null;
+      }
+    } else if (
+      typeof sanitized.settings === "object" &&
+      !Array.isArray(sanitized.settings)
+    ) {
+      settingsObj = sanitized.settings as Record<string, unknown>;
+    }
+    if (settingsObj) {
+      const cleanSettings: Record<string, unknown> = { ...settingsObj };
+      delete cleanSettings.owner_email;
+      delete cleanSettings.owner_phone;
+      delete cleanSettings.owner_alt_phone;
+      delete cleanSettings.owner_address;
+      delete cleanSettings.courier_config;
+      if ("payment_config" in cleanSettings) {
+        cleanSettings.payment_config = sanitizePaymentConfigForPublic(
+          cleanSettings.payment_config
+        );
+      }
+      sanitized.settings = cleanSettings;
+    }
+  }
+
   return sanitized;
 }
 
@@ -239,7 +386,7 @@ async function fetchStoreProductsOnServer(
 }> {
   if (!storeId) return { products: [], errorMessage: null };
 
-  const res = await supabase.from("products").select("*");
+  const res = await supabase.from("products").select("*").eq("store_id", storeId);
   if (res.error || !Array.isArray(res.data)) {
     return {
       products: [],
@@ -250,7 +397,6 @@ async function fetchStoreProductsOnServer(
   const products = sortServerRowsNewestFirst(
     res.data as Record<string, unknown>[]
   )
-    .filter((p) => String(p.store_id ?? "").trim() === String(storeId))
     .filter(isServerProductActive)
     .map(stripMerchantPricing);
 
@@ -268,27 +414,764 @@ function getRequestHostname(req: express.Request): string {
   return typeof req.headers.host === "string" ? req.headers.host : "";
 }
 
+function extractOrderAddress(row: Record<string, unknown>): Record<string, unknown> {
+  if (typeof row.delivery_address === "string") {
+    try {
+      const parsed = JSON.parse(row.delivery_address);
+      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  } else if (row.delivery_address && typeof row.delivery_address === "object") {
+    return row.delivery_address as Record<string, unknown>;
+  }
+  return {};
+}
+
+function orderMatchesCustomer(
+  row: Record<string, unknown>,
+  customerId: string,
+  customerPhone: string
+): boolean {
+  const addr = extractOrderAddress(row);
+  if (customerId) {
+    const cid =
+      typeof row.customer_id === "string"
+        ? row.customer_id.trim()
+        : typeof addr.customer_id === "string"
+        ? addr.customer_id.trim()
+        : "";
+    if (cid && cid === customerId) return true;
+  }
+  if (customerPhone && customerPhone.length >= 10) {
+    const phones = [
+      row.sender_phone,
+      row.customer_phone,
+      row.customer_mobile,
+      addr.phone,
+    ];
+    if (phones.some((p) => phonesMatchServer(p, customerPhone))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function getStoreCancelWindowMs(storeRow: Record<string, unknown> | null): {
+  enabled: boolean;
+  windowMs: number;
+} {
+  if (!storeRow) return { enabled: true, windowMs: 12 * 60 * 60 * 1000 };
+  const enabled =
+    storeRow.free_cancel_enabled !== false &&
+    storeRow.enable_free_cancel !== false;
+  const rawHours = Number(
+    storeRow.free_cancel_hours ?? storeRow.cancel_window_hours ?? 12
+  );
+  const hours = Number.isFinite(rawHours) && rawHours > 0 ? rawHours : 12;
+  return { enabled, windowMs: hours * 60 * 60 * 1000 };
+}
+
+function normalizeSafeStoragePath(raw: string): string | null {
+  if (typeof raw !== "string") return null;
+  let candidate = raw.trim();
+  if (!candidate) return null;
+  try {
+    // Reject double-encoded traversal too
+    candidate = decodeURIComponent(candidate).trim();
+  } catch {
+    return null;
+  }
+  const clean = candidate.replace(/^\/+/, "");
+  if (
+    !clean ||
+    clean.includes("..") ||
+    clean.includes("\\") ||
+    clean.includes("//") ||
+    clean.includes("\0")
+  ) {
+    return null;
+  }
+  return clean;
+}
+
+function getConfiguredSupabaseOrigin(): string {
+  const raw = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  if (!isConfiguredEnv(raw)) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+}
+
+function isStoragePathScopedToStore(objPath: string, storeId: string): boolean {
+  const safeStore = storeId.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!safeStore) return false;
+  if (!objPath.includes("/")) return true;
+  const firstSegment = objPath.split("/")[0];
+  return firstSegment === safeStore;
+}
+
+function parseStorageObjectPath(rawUrl: string): { bucket: string; path: string } | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const expectedOrigin = getConfiguredSupabaseOrigin();
+    if (expectedOrigin && parsed.origin !== expectedOrigin) {
+      return null;
+    }
+    const m = /^\/storage\/v1\/object\/(?:(?:public|sign|authenticated)\/)?([^/]+)\/(.+)$/.exec(
+      parsed.pathname
+    );
+    if (!m) return null;
+    const bucket = decodeURIComponent(m[1]).trim();
+    const objPath = normalizeSafeStoragePath(m[2]);
+    if (!ALLOWED_STORAGE_BUCKETS.has(bucket) || !objPath) {
+      return null;
+    }
+    return { bucket, path: objPath };
+  } catch {
+    return null;
+  }
+}
+
+function collectMediaRefs(
+  value: unknown,
+  fallbackBucket: string,
+  into: Map<string, Set<string>>
+): void {
+  if (!Array.isArray(value)) return;
+  for (const item of value) {
+    if (typeof item !== "string" || !item.trim()) continue;
+    const trimmed = item.trim();
+    const parsed = parseStorageObjectPath(trimmed);
+    const target = parsed
+      ? parsed
+      : !/^https?:\/\//i.test(trimmed) && !trimmed.startsWith("data:")
+      ? { bucket: fallbackBucket, path: normalizeSafeStoragePath(trimmed) }
+      : null;
+    if (!target || !target.path || !ALLOWED_STORAGE_BUCKETS.has(target.bucket)) continue;
+    let set = into.get(target.bucket);
+    if (!set) {
+      set = new Set<string>();
+      into.set(target.bucket, set);
+    }
+    set.add(target.path);
+  }
+}
+
+async function verifyMediaUrlsNotHijacked(
+  supabase: SupabaseClient,
+  opts: {
+    storeId: string;
+    sessionSub: string;
+    sessionPhone: string;
+    urls: string[];
+    fallbackBucket: string;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  const candidateTargets: Array<{ bucket: string; path: string }> = [];
+  for (const raw of opts.urls) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("data:")) continue;
+    const parsed = parseStorageObjectPath(trimmed);
+    if (parsed) {
+      if (!isStoragePathScopedToStore(parsed.path, opts.storeId)) {
+        return { ok: false, error: "Media URL does not belong to this store." };
+      }
+      candidateTargets.push(parsed);
+      continue;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      // Reject URLs pointing to disallowed Supabase storage buckets on our project origin
+      const expectedOrigin = getConfiguredSupabaseOrigin();
+      try {
+        const u = new URL(trimmed);
+        if (
+          expectedOrigin &&
+          u.origin === expectedOrigin &&
+          u.pathname.startsWith("/storage/v1/object/")
+        ) {
+          return { ok: false, error: "Unsupported or disallowed storage media URL." };
+        }
+      } catch {
+        return { ok: false, error: "Invalid media URL." };
+      }
+      continue;
+    }
+    const cleanRel = normalizeSafeStoragePath(trimmed);
+    if (!cleanRel || !isStoragePathScopedToStore(cleanRel, opts.storeId)) {
+      return { ok: false, error: "Invalid media reference path." };
+    }
+    candidateTargets.push({ bucket: opts.fallbackBucket, path: cleanRel });
+  }
+
+  if (candidateTargets.length === 0) return { ok: true };
+
+  const [reviewsRes, returnsRes] = await Promise.all([
+    supabase
+      .from("reviews")
+      .select("customer_id, customer_phone, media_urls")
+      .eq("store_id", opts.storeId),
+    supabase
+      .from("return_requests")
+      .select("customer_phone, proof_images, photos")
+      .eq("store_id", opts.storeId),
+  ]);
+  if (reviewsRes.error || returnsRes.error) {
+    return { ok: false, error: "Unable to verify media ownership." };
+  }
+
+  const otherRefs = new Map<string, Set<string>>();
+  for (const row of (Array.isArray(reviewsRes.data) ? reviewsRes.data : []) as Record<string, unknown>[]) {
+    const owns =
+      (typeof row.customer_id === "string" && row.customer_id.trim() === opts.sessionSub) ||
+      phonesMatchServer(row.customer_phone, opts.sessionPhone);
+    if (!owns) collectMediaRefs(row.media_urls, "review-media", otherRefs);
+  }
+  for (const row of (Array.isArray(returnsRes.data) ? returnsRes.data : []) as Record<string, unknown>[]) {
+    const owns = phonesMatchServer(row.customer_phone, opts.sessionPhone);
+    if (!owns) {
+      collectMediaRefs(row.proof_images, "return-proofs", otherRefs);
+      collectMediaRefs(row.photos, "return-proofs", otherRefs);
+    }
+  }
+
+  for (const t of candidateTargets) {
+    if (otherRefs.get(t.bucket)?.has(t.path)) {
+      return { ok: false, error: "One or more media URLs belong to another customer." };
+    }
+  }
+  return { ok: true };
+}
+
+async function removeUnsharedStoreStorageObjects(
+  supabase: SupabaseClient,
+  storeId: string,
+  urls: string[],
+  fallbackBucket: string
+): Promise<void> {
+  if (urls.length === 0) return;
+  const candidateByBucket = new Map<string, string[]>();
+  for (const raw of urls) {
+    const parsed = parseStorageObjectPath(raw);
+    const target = parsed
+      ? parsed
+      : !/^https?:\/\//i.test(raw.trim())
+      ? { bucket: fallbackBucket, path: normalizeSafeStoragePath(raw) }
+      : null;
+    if (!target || !target.path || !ALLOWED_STORAGE_BUCKETS.has(target.bucket)) continue;
+    if (!isStoragePathScopedToStore(target.path, storeId)) continue;
+    const list = candidateByBucket.get(target.bucket) || [];
+    if (!list.includes(target.path)) list.push(target.path);
+    candidateByBucket.set(target.bucket, list);
+  }
+  if (candidateByBucket.size === 0) return;
+
+  const [reviewsRes, returnsRes] = await Promise.all([
+    supabase.from("reviews").select("media_urls").eq("store_id", storeId),
+    supabase.from("return_requests").select("proof_images, photos").eq("store_id", storeId),
+  ]);
+  const stillReferenced = new Map<string, Set<string>>();
+  for (const row of (Array.isArray(reviewsRes.data) ? reviewsRes.data : []) as Record<string, unknown>[]) {
+    collectMediaRefs(row.media_urls, "review-media", stillReferenced);
+  }
+  for (const row of (Array.isArray(returnsRes.data) ? returnsRes.data : []) as Record<string, unknown>[]) {
+    collectMediaRefs(row.proof_images, "return-proofs", stillReferenced);
+    collectMediaRefs(row.photos, "return-proofs", stillReferenced);
+  }
+
+  for (const [bucket, paths] of candidateByBucket.entries()) {
+    const safePaths = paths.filter((p) => !stillReferenced.get(bucket)?.has(p));
+    if (safePaths.length > 0) {
+      await supabase.storage.from(bucket).remove(safePaths);
+    }
+  }
+}
+
+async function upsertStoreCustomerInSupabase(
+  supabase: SupabaseClient,
+  input: {
+    store_id: string;
+    name?: string;
+    phone: string;
+    email?: string;
+    district?: string;
+    address?: string;
+    allowUpdate?: boolean;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanPhone = normalizeBDPhoneServer(input.phone);
+  if (!input.store_id || cleanPhone.length < 10) {
+    return { ok: false, error: "Invalid store_id or customer phone." };
+  }
+
+  const { data: existingRows, error: selectErr } = await supabase
+    .from("store_customers")
+    .select("*")
+    .eq("store_id", input.store_id);
+
+  if (selectErr) {
+    return { ok: false, error: selectErr.message };
+  }
+
+  const rows = Array.isArray(existingRows)
+    ? (existingRows as Record<string, unknown>[])
+    : [];
+  const matched = rows.find((row) =>
+    phonesMatchServer(row.phone ?? row.mobile ?? "", cleanPhone)
+  );
+
+  if (matched && matched.id) {
+    if (!input.allowUpdate) {
+      // Guest/unverified callers are insert-only: never overwrite an existing customer row
+      return { ok: true };
+    }
+    const updatePayload: Record<string, unknown> = { phone: cleanPhone };
+    if (typeof input.name === "string" && input.name.trim()) {
+      const cleanName = input.name.trim().slice(0, 120);
+      updatePayload.name = cleanName;
+      updatePayload.full_name = cleanName;
+    }
+    if (input.address !== undefined) {
+      updatePayload.address = input.address.trim().slice(0, 500);
+    }
+    if (input.email) updatePayload.email = input.email.trim().slice(0, 180);
+    if (input.district) updatePayload.district = input.district.trim().slice(0, 100);
+    if (Object.keys(updatePayload).length <= 1) {
+      return { ok: true };
+    }
+    const { error: updErr } = await supabase
+      .from("store_customers")
+      .update(updatePayload)
+      .eq("store_id", input.store_id)
+      .eq("id", String(matched.id));
+    if (updErr) {
+      // Do NOT fall through and insert a duplicate row on update error.
+      return { ok: false, error: updErr.message };
+    }
+    return { ok: true };
+  }
+
+  const cleanName =
+    typeof input.name === "string" && input.name.trim()
+      ? input.name.trim().slice(0, 120)
+      : "Customer";
+  const insertPayload: Record<string, unknown> = {
+    store_id: input.store_id,
+    name: cleanName,
+    full_name: cleanName,
+    phone: cleanPhone,
+    address: (input.address ?? "").trim().slice(0, 500),
+  };
+  if (input.email) insertPayload.email = input.email.trim().slice(0, 180);
+  if (input.district) insertPayload.district = input.district.trim().slice(0, 100);
+
+  const { error: insErr } = await supabase
+    .from("store_customers")
+    .insert([insertPayload]);
+  if (insErr) {
+    return { ok: false, error: insErr.message };
+  }
+  return { ok: true };
+}
+
+async function computePromoDiscountOnServer(
+  supabase: SupabaseClient,
+  storeId: string,
+  codeRaw: string,
+  subtotal: number,
+  deliveryCharge: number
+): Promise<{
+  valid: boolean;
+  promoRow: Record<string, unknown> | null;
+  discount: number;
+  freeDelivery: boolean;
+  error?: string;
+}> {
+  const code = codeRaw.trim().toUpperCase();
+  if (!code) {
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "Enter a promo code." };
+  }
+
+  const { data, error } = await supabase
+    .from("promo_codes")
+    .select("*")
+    .eq("store_id", storeId);
+
+  if (error || !Array.isArray(data)) {
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "Unable to validate promo code." };
+  }
+
+  const row = (data as Record<string, unknown>[]).find(
+    (r) => String(r.code ?? "").trim().toUpperCase() === code
+  );
+  if (!row) {
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "Promo code not found." };
+  }
+  if (row.is_active === false || row.active === false) {
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "This promo code is inactive." };
+  }
+
+  const expiresRaw = row.expires_at ?? row.expiry_date ?? row.valid_until;
+  if (typeof expiresRaw === "string" && expiresRaw.trim()) {
+    const expTs = Date.parse(expiresRaw);
+    if (!Number.isNaN(expTs) && Date.now() > expTs) {
+      return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "This promo code has expired." };
+    }
+  }
+
+  const maxUses = Number(row.usage_limit ?? row.max_uses ?? 0);
+  const usedCount = Number(row.used_count ?? row.times_used ?? 0);
+  if (maxUses > 0 && usedCount >= maxUses) {
+    return { valid: false, promoRow: null, discount: 0, freeDelivery: false, error: "This promo code has reached its usage limit." };
+  }
+
+  const minSpend = Number(row.min_order_amount ?? row.min_spend ?? row.minimum_spend ?? 0);
+  if (minSpend > 0 && subtotal < minSpend) {
+    return {
+      valid: false,
+      promoRow: null,
+      discount: 0,
+      freeDelivery: false,
+      error: `Minimum order of ৳${Math.round(minSpend)} required for this promo code.`,
+    };
+  }
+
+  const dType = String(row.discount_type ?? row.type ?? "fixed").trim().toLowerCase();
+  const dValue = Math.max(0, Number(row.discount_value ?? row.value ?? 0));
+  const maxDiscount = Number(row.max_discount ?? row.max_discount_amount ?? 0);
+
+  if (dType === "free_delivery" || dType === "free_shipping") {
+    return {
+      valid: true,
+      promoRow: row,
+      discount: Math.max(0, deliveryCharge),
+      freeDelivery: true,
+    };
+  }
+
+  let discount = 0;
+  if (dType === "percentage" || dType === "percent") {
+    discount = (subtotal * Math.min(100, dValue)) / 100;
+    if (maxDiscount > 0) discount = Math.min(discount, maxDiscount);
+  } else {
+    discount = dValue;
+  }
+
+  discount = Math.min(subtotal, Math.max(0, Math.round(discount)));
+  return { valid: true, promoRow: row, discount, freeDelivery: false };
+}
+
+function getServerProductPrice(p: Record<string, unknown>): number {
+  const candidates = [
+    p.selling_price,
+    p.sale_price,
+    p.discount_price,
+    p.offer_price,
+    p.price,
+  ];
+  for (const c of candidates) {
+    const n = Number(c);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+
+function getServerProductStock(p: Record<string, unknown>): number | null {
+  const raw = p.stock ?? p.stock_quantity ?? p.inventory_count ?? p.qty;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: "12mb" }));
 
-  // Unified Live Multi-Tenant Supabase Storefront Endpoint (ZERO mock data)
+  // =========================================================================
+  // Customer Authentication (Express HTTP-only sessions + scrypt hashing)
+  // =========================================================================
+  app.get("/api/auth/session", (req, res) => {
+    setNoCacheHeaders(res);
+    const session = getRequestSession(req);
+    const requestedStoreId =
+      typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
+
+    if (!session) {
+      res.json({ authenticated: false, user: null });
+      return;
+    }
+    if (requestedStoreId && session.store_id !== requestedStoreId) {
+      res.json({ authenticated: false, user: null, storeMismatch: true });
+      return;
+    }
+    const rec = findCustomerAuthById(session.store_id, session.sub);
+    if (!rec) {
+      clearSessionCookie(req, res);
+      res.json({ authenticated: false, user: null });
+      return;
+    }
+    res.json({ authenticated: true, user: toPublicUser(rec) });
+  });
+
+  app.post("/api/auth/register", async (req, res) => {
+    setNoCacheHeaders(res);
+    const body = (req.body || {}) as Record<string, unknown>;
+    const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
+    const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+    const mobile = normalizeBDPhoneServer(body.mobile);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const addressRaw = (body.address && typeof body.address === "object"
+      ? body.address
+      : {}) as Record<string, unknown>;
+    const division = typeof addressRaw.division === "string" ? addressRaw.division.trim() : "";
+    const district = typeof addressRaw.district === "string" ? addressRaw.district.trim() : "";
+    const upazila = typeof addressRaw.upazila === "string" ? addressRaw.upazila.trim() : "";
+    const exactAddress =
+      typeof addressRaw.exactAddress === "string" ? addressRaw.exactAddress.trim() : "";
+
+    if (!storeId) {
+      res.status(400).json({ ok: false, error: "Active store is required." });
+      return;
+    }
+    if (fullName.length < 2) {
+      res.status(400).json({ ok: false, error: "Please enter your full name." });
+      return;
+    }
+    if (!/^01[3-9]\d{8}$/.test(mobile)) {
+      res.status(400).json({
+        ok: false,
+        error: "Enter a valid 11-digit Bangladesh mobile number starting with 01.",
+      });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ ok: false, error: "Please enter a valid email address." });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ ok: false, error: "Password must be at least 6 characters long." });
+      return;
+    }
+    if (!division || !district || !upazila || exactAddress.length < 5) {
+      res.status(400).json({
+        ok: false,
+        error: "Please provide your Division, District, Upazila, and exact delivery address.",
+      });
+      return;
+    }
+
+    if (hasDuplicateCustomerAuth(storeId, mobile, email)) {
+      res.status(409).json({
+        ok: false,
+        error: "An account with this mobile number or email already exists. Please Sign In.",
+      });
+      return;
+    }
+
+    const user = createCustomerAuth({
+      store_id: storeId,
+      fullName,
+      mobile,
+      email,
+      password,
+      address: { division, district, upazila, exactAddress },
+    });
+
+    const supabase = getServerSupabase();
+    if (supabase) {
+      try {
+        await upsertStoreCustomerInSupabase(supabase, {
+          store_id: storeId,
+          name: fullName,
+          phone: mobile,
+          email,
+          district,
+          address: `${exactAddress}, ${upazila}, ${district}, ${division}`,
+        });
+      } catch {
+        // non-blocking profile sync
+      }
+    }
+
+    setSessionCookie(req, res, user);
+    res.status(201).json({ ok: true, user: toPublicUser(user) });
+  });
+
+  app.post("/api/auth/login", (req, res) => {
+    setNoCacheHeaders(res);
+    const body = (req.body || {}) as Record<string, unknown>;
+    const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
+    const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+
+    if (!storeId || !identifier || !password) {
+      res.status(400).json({
+        ok: false,
+        error: "Please enter your mobile number or email and password.",
+      });
+      return;
+    }
+
+    const rec = findCustomerAuthByIdentifier(storeId, identifier);
+    if (!rec || !verifyPassword(password, rec.passwordSalt, rec.passwordDigest)) {
+      res.status(401).json({
+        ok: false,
+        error: "Account not found or incorrect password. New customer? Switch to Register.",
+      });
+      return;
+    }
+
+    setSessionCookie(req, res, rec);
+    res.json({ ok: true, user: toPublicUser(rec) });
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    setNoCacheHeaders(res);
+    clearSessionCookie(req, res);
+    clearGuestChatCookie(req, res);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/auth/change-password", (req, res) => {
+    setNoCacheHeaders(res);
+    const session = requireCustomerSession(req, res);
+    if (!session) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const currentPassword =
+      typeof body.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword =
+      typeof body.newPassword === "string" ? body.newPassword : "";
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({ ok: false, error: "Current and new passwords are required." });
+      return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({ ok: false, error: "New password must be at least 6 characters long." });
+      return;
+    }
+    const result = updateCustomerPassword(
+      session.store_id,
+      session.sub,
+      currentPassword,
+      newPassword
+    );
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error || "Unable to change password." });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.patch("/api/auth/profile", async (req, res) => {
+    setNoCacheHeaders(res);
+    const session = requireCustomerSession(req, res);
+    if (!session) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const patch: {
+      fullName?: string;
+      mobile?: string;
+      email?: string;
+      address?: { division: string; district: string; upazila: string; exactAddress: string };
+      avatarUrl?: string;
+    } = {};
+
+    if (typeof body.fullName === "string" && body.fullName.trim().length >= 2) {
+      patch.fullName = body.fullName.trim();
+    }
+    if (typeof body.mobile === "string") {
+      const cleanPhone = normalizeBDPhoneServer(body.mobile);
+      if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
+        res.status(400).json({ ok: false, error: "Invalid Bangladesh mobile number." });
+        return;
+      }
+      patch.mobile = cleanPhone;
+    }
+    if (typeof body.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
+      patch.email = body.email.trim().toLowerCase();
+    }
+    if (body.address && typeof body.address === "object") {
+      const a = body.address as Record<string, unknown>;
+      if (
+        typeof a.division === "string" &&
+        typeof a.district === "string" &&
+        typeof a.upazila === "string" &&
+        typeof a.exactAddress === "string"
+      ) {
+        patch.address = {
+          division: a.division.trim(),
+          district: a.district.trim(),
+          upazila: a.upazila.trim(),
+          exactAddress: a.exactAddress.trim(),
+        };
+      }
+    }
+    if (typeof body.avatarUrl === "string") {
+      patch.avatarUrl = body.avatarUrl.trim();
+    }
+
+    if (patch.mobile !== undefined || patch.email !== undefined) {
+      const hasDup = hasDuplicateCustomerAuth(
+        session.store_id,
+        patch.mobile || "",
+        patch.email || "",
+        session.sub
+      );
+      if (hasDup) {
+        res.status(409).json({
+          ok: false,
+          error: "Another account already uses this mobile number or email address.",
+        });
+        return;
+      }
+    }
+
+    const updated = updateCustomerAuth(session.store_id, session.sub, patch);
+    if (!updated) {
+      res.status(404).json({ ok: false, error: "Customer account not found." });
+      return;
+    }
+
+    const supabase = getServerSupabase();
+    if (supabase) {
+      try {
+        const addrStr = updated.address
+          ? `${updated.address.exactAddress}, ${updated.address.upazila}, ${updated.address.district}, ${updated.address.division}`
+          : "";
+        await upsertStoreCustomerInSupabase(supabase, {
+          store_id: updated.store_id,
+          name: updated.fullName,
+          phone: updated.mobile,
+          email: updated.email,
+          district: updated.address?.district,
+          address: addrStr,
+          allowUpdate: true,
+        });
+      } catch {
+        // non-blocking
+      }
+    }
+
+    // Refresh cookie in case phone/email changed
+    setSessionCookie(req, res, updated);
+    res.json({ ok: true, user: toPublicUser(updated) });
+  });
+
+  // =========================================================================
+  // Unified Live Multi-Tenant Supabase Storefront Endpoint
+  // =========================================================================
   app.get("/api/storefront", async (req, res) => {
     setNoCacheHeaders(res);
-    const configuredUrl = (
-      process.env.SUPABASE_URL ||
-      process.env.VITE_SUPABASE_URL ||
-      ""
-    ).trim();
-    const urlPreview = configuredUrl ? configuredUrl.slice(0, 25) : "(missing)";
     const supabase = getServerSupabase();
     if (!supabase) {
       res.json({
         store: null,
         storeId: "",
         storeCount: 0,
-        urlPreview,
-        errorMessage: "SUPABASE_URL / VITE_SUPABASE_URL is missing or placeholder.",
+        urlPreview: "",
+        errorMessage: "Store backend is not configured.",
         products: [],
         banners: [],
         connected: false,
@@ -339,32 +1222,30 @@ async function startServer() {
 
       let errorMessage: string | null = null;
       if (storesRes.error) {
-        errorMessage = `stores query error: ${storesRes.error.message}`;
+        errorMessage = "Unable to load store details.";
       } else if (storeRows.length === 0) {
-        errorMessage =
-          "Supabase query succeeded, but 0 rows were returned from 'stores' (check RLS SELECT policy or table rows).";
+        errorMessage = "No active store is available right now.";
       } else if (productResult.errorMessage) {
-        errorMessage = `products query error: ${productResult.errorMessage}`;
+        errorMessage = "Unable to load store products.";
       }
 
       res.json({
-        store: resolved.store,
+        store: sanitizeStoreForPublic(resolved.store),
         storeId: resolved.storeId,
         storeCount: storeRows.length,
-        urlPreview,
+        urlPreview: "",
         errorMessage,
         products: productResult.products,
         banners,
         connected: true,
       });
-    } catch (err) {
+    } catch {
       res.json({
         store: null,
         storeId: "",
         storeCount: 0,
-        urlPreview,
-        errorMessage:
-          err instanceof Error ? err.message : "Unexpected Supabase error.",
+        urlPreview: "",
+        errorMessage: "Unexpected error loading storefront.",
         products: [],
         banners: [],
         connected: true,
@@ -372,7 +1253,6 @@ async function startServer() {
     }
   });
 
-  // Live Supabase Active Store Endpoint
   app.get("/api/store", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
@@ -400,13 +1280,16 @@ async function startServer() {
         hostname,
       });
 
-      res.json({ store: resolved.store, storeId: resolved.storeId, connected: true });
+      res.json({
+        store: sanitizeStoreForPublic(resolved.store),
+        storeId: resolved.storeId,
+        connected: true,
+      });
     } catch {
       res.json({ store: null, connected: true });
     }
   });
 
-  // Live Supabase Products Endpoint (Strictly isolated to resolved store_id, ordered by created_at DESC)
   app.get("/api/products", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
@@ -441,7 +1324,6 @@ async function startServer() {
     }
   });
 
-  // Live Supabase Banners Endpoint
   app.get("/api/banners", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
@@ -477,36 +1359,112 @@ async function startServer() {
     }
   });
 
-  const normalizeServerPhone = (raw: unknown): string => {
-    if (typeof raw !== "string" && typeof raw !== "number") return "";
-    const digits = String(raw).replace(/[^\d]/g, "");
-    if (!digits) return "";
-    if (digits.startsWith("880") && digits.length >= 13) {
-      return `0${digits.slice(3, 13)}`;
-    }
-    if (digits.length === 10 && digits.startsWith("1")) {
-      return `0${digits}`;
-    }
-    return digits.slice(-11);
-  };
-
-  // Live Supabase Orders Endpoints (Strictly isolated by store_id, ZERO demo/mock orders)
-  app.get("/api/orders", async (req, res) => {
+  // =========================================================================
+  // Server-side Promo Validation & Public Order Tracking (no full-table leaks)
+  // =========================================================================
+  app.post("/api/promo/validate", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
-    const customerId =
-      typeof req.query.customer_id === "string"
-        ? req.query.customer_id.trim()
-        : "";
-    const customerPhone =
-      typeof req.query.customer_phone === "string"
-        ? normalizeServerPhone(req.query.customer_phone)
-        : "";
-    const storeId =
-      typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
-
     if (!supabase) {
-      res.json({
+      res.status(503).json({ valid: false, error: "Backend is not configured." });
+      return;
+    }
+    const storeId = typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    const subtotal = Math.max(0, Number(req.body?.subtotal) || 0);
+    const deliveryCharge = Math.max(0, Number(req.body?.deliveryCharge) || 0);
+
+    if (!storeId || !code) {
+      res.status(400).json({ valid: false, error: "Store ID and promo code are required." });
+      return;
+    }
+
+    const result = await computePromoDiscountOnServer(
+      supabase,
+      storeId,
+      code,
+      subtotal,
+      deliveryCharge
+    );
+    if (!result.valid || !result.promoRow) {
+      res.json({ valid: false, error: result.error || "Invalid promo code." });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      promo: {
+        id: result.promoRow.id,
+        code: String(result.promoRow.code ?? code).trim().toUpperCase(),
+        discount_type: result.promoRow.discount_type ?? result.promoRow.type ?? "fixed",
+        discount_value: Number(result.promoRow.discount_value ?? result.promoRow.value ?? 0),
+        max_discount: Number(result.promoRow.max_discount ?? result.promoRow.max_discount_amount ?? 0) || null,
+        min_order_amount: Number(result.promoRow.min_order_amount ?? result.promoRow.min_spend ?? 0) || null,
+        free_delivery: result.freeDelivery,
+      },
+      discount: result.discount,
+    });
+  });
+
+  app.post("/api/orders/track", async (req, res) => {
+    setNoCacheHeaders(res);
+    const supabase = getServerSupabase();
+    if (!supabase) {
+      res.status(503).json({ ok: false, order: null, error: "Backend is not configured." });
+      return;
+    }
+    const storeId = typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const orderCode = typeof req.body?.order_code === "string" ? req.body.order_code.trim() : "";
+    const phone = normalizeBDPhoneServer(req.body?.phone);
+
+    if (!storeId || !orderCode || phone.length < 10) {
+      res.status(400).json({
+        ok: false,
+        order: null,
+        error: "Please provide order code and a valid 11-digit mobile number.",
+      });
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("store_id", storeId)
+        .eq("order_code", orderCode);
+
+      if (error || !Array.isArray(data)) {
+        res.json({ ok: true, order: null });
+        return;
+      }
+
+      const matched = (data as Record<string, unknown>[]).find((row) =>
+        orderMatchesCustomer(row, "", phone)
+      );
+      if (!matched) {
+        res.json({ ok: true, order: null });
+        return;
+      }
+
+      res.json({ ok: true, order: matched });
+    } catch {
+      res.status(500).json({ ok: false, order: null, error: "Failed to track order." });
+    }
+  });
+
+  // =========================================================================
+  // Live Supabase Orders Endpoints (Auth + Tenant + Ownership + Server Totals)
+  // =========================================================================
+  app.get("/api/orders", async (req, res) => {
+    setNoCacheHeaders(res);
+    const requestedStoreId =
+      typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
+    const supabase = getServerSupabase();
+    if (!supabase) {
+      res.status(503).json({
         orders: [],
         connected: false,
         errorMessage: "Supabase credentials are missing on the server.",
@@ -514,19 +1472,14 @@ async function startServer() {
       return;
     }
 
-    if (!customerId && !customerPhone) {
-      res.json({ orders: [], connected: true, errorMessage: null });
-      return;
-    }
-
     try {
-      let queryBuilder = supabase.from("orders").select("*");
-      if (storeId) {
-        queryBuilder = queryBuilder.eq("store_id", storeId);
-      }
-      const { data, error } = await queryBuilder;
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("store_id", session.store_id);
+
       if (error) {
-        res.json({
+        res.status(400).json({
           orders: [],
           connected: true,
           errorMessage: error.message,
@@ -535,55 +1488,20 @@ async function startServer() {
       }
 
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-      const matched = rows.filter((row) => {
-        let addr: Record<string, unknown> = {};
-        if (typeof row.delivery_address === "string") {
-          try {
-            addr = JSON.parse(row.delivery_address) as Record<string, unknown>;
-          } catch {
-            addr = {};
-          }
-        } else if (row.delivery_address && typeof row.delivery_address === "object") {
-          addr = row.delivery_address as Record<string, unknown>;
-        }
-
-        if (customerId) {
-          const cid =
-            typeof row.customer_id === "string"
-              ? row.customer_id
-              : typeof addr.customer_id === "string"
-              ? addr.customer_id
-              : "";
-          if (cid && cid === customerId) return true;
-        }
-
-        if (customerPhone) {
-          const phones = [
-            normalizeServerPhone(row.sender_phone),
-            normalizeServerPhone(row.customer_mobile),
-            normalizeServerPhone(addr.phone),
-          ].filter(Boolean);
-          if (
-            phones.some(
-              (p) => p === customerPhone || p.slice(-10) === customerPhone.slice(-10)
-            )
-          ) {
-            return true;
-          }
-        }
-        return false;
-      });
+      const matched = rows.filter((row) =>
+        orderMatchesCustomer(row, session.sub, session.phone)
+      );
 
       res.json({
         orders: sortServerRowsNewestFirst(matched),
         connected: true,
         errorMessage: null,
       });
-    } catch (err) {
-      res.json({
+    } catch {
+      res.status(500).json({
         orders: [],
         connected: false,
-        errorMessage: err instanceof Error ? err.message : "Failed to fetch orders.",
+        errorMessage: "Failed to fetch orders.",
       });
     }
   });
@@ -598,14 +1516,14 @@ async function startServer() {
       });
       return;
     }
-    const order = req.body;
+    const rawOrder = req.body as Record<string, unknown> | undefined;
     if (
-      !order ||
-      typeof order !== "object" ||
-      typeof order.order_code !== "string" ||
-      !order.order_code.trim() ||
-      typeof order.store_id !== "string" ||
-      !order.store_id.trim()
+      !rawOrder ||
+      typeof rawOrder !== "object" ||
+      typeof rawOrder.order_code !== "string" ||
+      !rawOrder.order_code.trim() ||
+      typeof rawOrder.store_id !== "string" ||
+      !rawOrder.store_id.trim()
     ) {
       res.status(400).json({
         ok: false,
@@ -613,40 +1531,261 @@ async function startServer() {
       });
       return;
     }
+
+    const storeId = rawOrder.store_id.trim();
+    const session = getRequestSession(req);
+    if (session && session.store_id !== storeId) {
+      res.status(403).json({ ok: false, error: "Access denied for this store." });
+      return;
+    }
+
+    const rawItems = Array.isArray(rawOrder.items) ? rawOrder.items : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ ok: false, error: "Order must include at least one item." });
+      return;
+    }
+
     try {
-      const payloadToInsert: Record<string, unknown> = {
-        ...order,
-        items: Array.isArray(order.items)
-          ? order.items.map((it: Record<string, unknown>) => ({ ...it }))
-          : [],
-      };
-      const itemsArr = payloadToInsert.items as Record<string, unknown>[];
-      if (
-        payloadToInsert.landing_package_name &&
-        itemsArr[0] &&
-        typeof itemsArr[0].product_id === "string" &&
-        itemsArr[0].product_id.trim() &&
-        itemsArr[0].buying_cost === undefined
-      ) {
-        try {
-          const { data: prodRow } = await supabase
-            .from("products")
-            .select("*")
-            .eq("id", itemsArr[0].product_id.trim())
-            .maybeSingle();
-          if (prodRow && typeof prodRow === "object") {
-            const p = prodRow as Record<string, unknown>;
-            const rawCost =
-              p.buying_cost ?? p.buying_price ?? p.cost_price ?? p.purchase_price;
-            const parsedCost = Number(rawCost);
-            if (Number.isFinite(parsedCost) && parsedCost >= 0) {
-              itemsArr[0].buying_cost = parsedCost;
-            }
-          }
-        } catch {
-          // non-blocking
+      // Load authoritative store & product rows for server-side verification
+      const [{ data: storeRow }, { data: storeProducts }] = await Promise.all([
+        supabase.from("stores").select("*").eq("id", storeId).maybeSingle(),
+        supabase.from("products").select("*").eq("store_id", storeId),
+      ]);
+
+      const productMap = new Map<string, Record<string, unknown>>();
+      if (Array.isArray(storeProducts)) {
+        for (const p of storeProducts as Record<string, unknown>[]) {
+          productMap.set(String(p.id ?? "").trim(), p);
         }
       }
+
+      // Check landing page package override if provided
+      let validLandingPage: Record<string, unknown> | null = null;
+      if (typeof rawOrder.landing_page_id === "string" && rawOrder.landing_page_id.trim()) {
+        const { data: lpRow } = await supabase
+          .from("landing_pages")
+          .select("*")
+          .eq("store_id", storeId)
+          .eq("id", rawOrder.landing_page_id.trim())
+          .eq("is_active", true)
+          .maybeSingle();
+        if (lpRow && typeof lpRow === "object") {
+          validLandingPage = lpRow as Record<string, unknown>;
+        }
+      }
+
+      const verifiedItems: Record<string, unknown>[] = [];
+      let serverSubtotal = 0;
+
+      for (const rawItem of rawItems) {
+        if (!rawItem || typeof rawItem !== "object") continue;
+        const item = rawItem as Record<string, unknown>;
+        const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
+        const prodId =
+          typeof item.product_id === "string" && item.product_id.trim()
+            ? item.product_id.trim()
+            : typeof item.id === "string" && item.id.trim()
+            ? item.id.trim()
+            : "";
+
+        const matchedProd = prodId ? productMap.get(prodId) : undefined;
+        if (!matchedProd) {
+          res.status(400).json({
+            ok: false,
+            error: `Product "${String(item.name || prodId)}" was not found in this store.`,
+          });
+          return;
+        }
+        if (!isServerProductActive(matchedProd)) {
+          res.status(409).json({
+            ok: false,
+            error: `Product "${String(matchedProd.name || prodId)}" is no longer available.`,
+          });
+          return;
+        }
+
+        const stock = getServerProductStock(matchedProd);
+        if (stock !== null && stock <= 0) {
+          res.status(409).json({
+            ok: false,
+            error: `Product "${String(matchedProd.name || prodId)}" is out of stock.`,
+          });
+          return;
+        }
+        if (stock !== null && qty > stock) {
+          res.status(409).json({
+            ok: false,
+            error: `Only ${stock} unit(s) available for "${String(matchedProd.name || prodId)}".`,
+          });
+          return;
+        }
+
+        let unitPrice = getServerProductPrice(matchedProd);
+        const clientUnitPrice = Number(
+          item.unit_price ?? item.price ?? item.final_agreed_price ?? unitPrice
+        );
+
+        // Allow authoritative landing-page package price when matching DB landing page
+        if (
+          validLandingPage &&
+          typeof rawOrder.landing_package_name === "string" &&
+          rawOrder.landing_package_name.trim()
+        ) {
+          const pkgList = Array.isArray(validLandingPage.packages)
+            ? (validLandingPage.packages as Record<string, unknown>[])
+            : [];
+          const matchedPkg = pkgList.find(
+            (pk) =>
+              String(pk.name ?? pk.title ?? "").trim() ===
+              String(rawOrder.landing_package_name).trim()
+          );
+          if (matchedPkg) {
+            const pkgPrice = Number(matchedPkg.price ?? matchedPkg.total_price ?? 0);
+            const pkgQty = Math.max(1, Math.round(Number(matchedPkg.qty ?? matchedPkg.quantity ?? qty)));
+            if (pkgPrice > 0) {
+              unitPrice = pkgPrice / pkgQty;
+            }
+          }
+        } else if (
+          Number.isFinite(clientUnitPrice) &&
+          unitPrice > 0 &&
+          Math.abs(clientUnitPrice - unitPrice) > 1
+        ) {
+          res.status(400).json({
+            ok: false,
+            error: `Price mismatch for "${String(matchedProd.name || prodId)}". Please refresh and try again.`,
+          });
+          return;
+        }
+
+        serverSubtotal += unitPrice * qty;
+
+        const cleanItem: Record<string, unknown> = {
+          product_id: prodId,
+          name: String(matchedProd.name || item.name || "Product"),
+          image: typeof item.image === "string" ? item.image : undefined,
+          variant_label:
+            typeof item.variant_label === "string" ? item.variant_label : undefined,
+          variant: typeof item.variant === "string" ? item.variant : undefined,
+          specs: item.specs,
+          quantity: qty,
+          unit_price: Math.round(unitPrice * 100) / 100,
+          price: Math.round(unitPrice * 100) / 100,
+          line_total: Math.round(unitPrice * qty * 100) / 100,
+        };
+
+        const rawCost =
+          matchedProd.buying_cost ??
+          matchedProd.buying_price ??
+          matchedProd.cost_price ??
+          matchedProd.purchase_price;
+        const parsedCost = Number(rawCost);
+        if (validLandingPage && rawOrder.landing_package_name && Number.isFinite(parsedCost) && parsedCost >= 0) {
+          cleanItem.buying_cost = parsedCost;
+        }
+        verifiedItems.push(cleanItem);
+      }
+
+      if (verifiedItems.length === 0) {
+        res.status(400).json({ ok: false, error: "Order must include at least one valid item." });
+        return;
+      }
+
+      serverSubtotal = Math.round(serverSubtotal);
+      const deliveryCharge = Math.max(0, Math.round(Number(rawOrder.delivery_charge) || 0));
+
+      // Compute advance discount & promo discount sequentially (never > 100%)
+      const paymentMethod =
+        typeof rawOrder.payment_method === "string" ? rawOrder.payment_method.trim() : "COD";
+      const isAdvance = paymentMethod.toLowerCase() !== "cod" && !paymentMethod.toLowerCase().includes("cash on delivery");
+      const storeRec = (storeRow || {}) as Record<string, unknown>;
+      const advancePercent = isAdvance
+        ? Math.max(0, Math.min(100, Number(storeRec.advance_payment_discount ?? 0)))
+        : 0;
+      const advanceDiscount = Math.round((serverSubtotal * advancePercent) / 100);
+      const afterAdvance = Math.max(0, serverSubtotal - advanceDiscount);
+
+      let promoDiscount = 0;
+      let appliedPromoRow: Record<string, unknown> | null = null;
+      const promoCode =
+        typeof rawOrder.promo_code === "string" ? rawOrder.promo_code.trim().toUpperCase() : "";
+      if (promoCode) {
+        const promoCheck = await computePromoDiscountOnServer(
+          supabase,
+          storeId,
+          promoCode,
+          afterAdvance,
+          deliveryCharge
+        );
+        if (promoCheck.valid && promoCheck.promoRow) {
+          promoDiscount = promoCheck.discount;
+          appliedPromoRow = promoCheck.promoRow;
+        }
+      }
+
+      const totalDiscount = Math.min(serverSubtotal + deliveryCharge, advanceDiscount + promoDiscount);
+      const serverGrandTotal = Math.max(0, Math.round(serverSubtotal + deliveryCharge - totalDiscount));
+
+      const clientGrandTotal = Number(rawOrder.grand_total ?? rawOrder.total_amount ?? NaN);
+      if (
+        Number.isFinite(clientGrandTotal) &&
+        clientGrandTotal > 0 &&
+        Math.abs(clientGrandTotal - serverGrandTotal) > 2
+      ) {
+        res.status(400).json({
+          ok: false,
+          error: "Order total verification failed. Please refresh your cart and try again.",
+        });
+        return;
+      }
+
+      // Explicit field allowlist (no raw req.body spread / mass assignment)
+      const customerPhone = normalizeBDPhoneServer(
+        rawOrder.customer_phone ?? rawOrder.sender_phone ?? session?.phone ?? ""
+      );
+      const payloadToInsert: Record<string, unknown> = {
+        store_id: storeId,
+        order_code: rawOrder.order_code.trim(),
+        order_source: typeof rawOrder.order_source === "string" ? rawOrder.order_source.trim() : "online",
+        customer_id: session ? session.sub : null,
+        customer_name: typeof rawOrder.customer_name === "string" && rawOrder.customer_name.trim()
+          ? rawOrder.customer_name.trim()
+          : "Customer",
+        customer_phone: customerPhone || null,
+        customer_email: typeof rawOrder.customer_email === "string" ? rawOrder.customer_email.trim() : null,
+        division: typeof rawOrder.division === "string" ? rawOrder.division.trim() : null,
+        district: typeof rawOrder.district === "string" ? rawOrder.district.trim() : null,
+        upazila: typeof rawOrder.upazila === "string" ? rawOrder.upazila.trim() : null,
+        delivery_division: typeof rawOrder.delivery_division === "string" ? rawOrder.delivery_division.trim() : null,
+        delivery_district: typeof rawOrder.delivery_district === "string" ? rawOrder.delivery_district.trim() : null,
+        delivery_upazila: typeof rawOrder.delivery_upazila === "string" ? rawOrder.delivery_upazila.trim() : null,
+        delivery_zone_label: typeof rawOrder.delivery_zone_label === "string" ? rawOrder.delivery_zone_label.trim() : null,
+        address_detail: typeof rawOrder.address_detail === "string" ? rawOrder.address_detail.trim() : null,
+        delivery_address: rawOrder.delivery_address ?? null,
+        items: verifiedItems,
+        subtotal: serverSubtotal,
+        delivery_charge: deliveryCharge,
+        discount_amount: totalDiscount,
+        promo_code: appliedPromoRow ? promoCode : null,
+        promo_discount: promoDiscount || null,
+        grand_total: serverGrandTotal,
+        total_amount: serverGrandTotal,
+        payment_method: paymentMethod,
+        payment_provider: typeof rawOrder.payment_provider === "string" ? rawOrder.payment_provider.trim() : null,
+        trx_id: typeof rawOrder.trx_id === "string" ? rawOrder.trx_id.trim() : null,
+        sender_phone: normalizeBDPhoneServer(rawOrder.sender_phone) || null,
+        notes: typeof rawOrder.notes === "string" ? rawOrder.notes.trim() : null,
+        status: "pending_12h",
+        landing_page_id: validLandingPage ? String(validLandingPage.id) : null,
+        landing_package_name:
+          typeof rawOrder.landing_package_name === "string" ? rawOrder.landing_package_name.trim() : null,
+        landing_package_qty:
+          Number.isFinite(Number(rawOrder.landing_package_qty)) ? Math.max(1, Math.round(Number(rawOrder.landing_package_qty))) : null,
+        landing_package_price:
+          Number.isFinite(Number(rawOrder.landing_package_price)) ? Math.max(0, Number(rawOrder.landing_package_price)) : null,
+        package_discount:
+          Number.isFinite(Number(rawOrder.package_discount)) ? Math.max(0, Number(rawOrder.package_discount)) : null,
+      };
 
       const optionalCols = [
         "promo_code",
@@ -658,6 +1797,7 @@ async function startServer() {
         "landing_package_qty",
         "landing_package_price",
         "package_discount",
+        "payment_provider",
       ];
 
       let { data, error } = await supabase
@@ -690,23 +1830,48 @@ async function startServer() {
         });
         return;
       }
+
+      // Server-side promo usage increment (best-effort atomic RPC, then read-increment fallback)
+      if (appliedPromoRow && appliedPromoRow.id) {
+        try {
+          const rpcRes = await supabase.rpc("increment_promo_used_count", {
+            promo_id: String(appliedPromoRow.id),
+          });
+          if (rpcRes.error) {
+            const currentUsed = Number(appliedPromoRow.used_count ?? appliedPromoRow.times_used ?? 0);
+            await supabase
+              .from("promo_codes")
+              .update({ used_count: Math.max(0, Math.round(currentUsed)) + 1 })
+              .eq("store_id", storeId)
+              .eq("id", String(appliedPromoRow.id));
+          }
+        } catch {
+          // non-blocking
+        }
+      }
+
       res.json({
         ok: true,
         connected: true,
-        order: Array.isArray(data) && data.length > 0 ? data[0] : order,
+        order: Array.isArray(data) && data.length > 0 ? data[0] : payloadToInsert,
       });
-    } catch (err) {
+    } catch {
       res.status(500).json({
         ok: false,
         connected: true,
-        error: err instanceof Error ? err.message : "Unexpected server insert error.",
+        error: "Unexpected server error while creating order.",
       });
     }
   });
 
   app.patch("/api/orders/:orderCode", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
-    const { orderCode } = req.params;
+    const orderCode = (req.params.orderCode || "").trim();
     if (!supabase || !orderCode) {
       res.status(503).json({
         ok: false,
@@ -715,32 +1880,106 @@ async function startServer() {
       });
       return;
     }
+
     const status =
       typeof req.body?.status === "string" ? req.body.status.trim() : "";
-    if (!status) {
-      res.status(400).json({ ok: false, error: "No valid order status provided." });
+    const ALLOWED_CUSTOMER_STATUSES = new Set(["Cancelled", "cancelled"]);
+    if (!ALLOWED_CUSTOMER_STATUSES.has(status)) {
+      res.status(400).json({
+        ok: false,
+        error: "Only customer order cancellation is permitted through this endpoint.",
+      });
       return;
     }
+
     try {
-      const { error } = await supabase
+      const { data: orderRows, error: fetchErr } = await supabase
         .from("orders")
-        .update({ status })
+        .select("*")
+        .eq("store_id", session.store_id)
         .eq("order_code", orderCode);
+
+      if (fetchErr || !Array.isArray(orderRows) || orderRows.length === 0) {
+        res.status(404).json({ ok: false, error: "Order not found." });
+        return;
+      }
+      const orderRow = orderRows[0] as Record<string, unknown>;
+      if (!orderMatchesCustomer(orderRow, session.sub, session.phone)) {
+        res.status(403).json({ ok: false, error: "You do not have permission to modify this order." });
+        return;
+      }
+
+      const rawStatus = String(orderRow.status ?? "").trim().toLowerCase();
+      const CANCELLABLE_STATUSES = new Set([
+        "pending",
+        "pending_12h",
+        "pending (12h)",
+        "pending (12h window)",
+      ]);
+      if (!CANCELLABLE_STATUSES.has(rawStatus)) {
+        res.status(400).json({
+          ok: false,
+          error: "This order can no longer be cancelled because it is already being processed.",
+        });
+        return;
+      }
+
+      const { data: storeRow } = await supabase
+        .from("stores")
+        .select("*")
+        .eq("id", session.store_id)
+        .maybeSingle();
+      const cancelCfg = getStoreCancelWindowMs((storeRow as Record<string, unknown>) || null);
+      const createdAt = Date.parse(String(orderRow.created_at ?? ""));
+      if (!cancelCfg.enabled || (!Number.isNaN(createdAt) && Date.now() - createdAt > cancelCfg.windowMs)) {
+        res.status(400).json({
+          ok: false,
+          error: "The free cancellation window for this order has expired.",
+        });
+        return;
+      }
+
+      const cancelledAt =
+        typeof req.body?.cancelled_at === "string" && req.body.cancelled_at.trim()
+          ? req.body.cancelled_at.trim()
+          : new Date().toISOString();
+
+      let { error } = await supabase
+        .from("orders")
+        .update({ status: "Cancelled", cancelled_at: cancelledAt })
+        .eq("store_id", session.store_id)
+        .eq("order_code", orderCode);
+
+      // Optional-column fallback if `cancelled_at` doesn't exist in this schema
+      if (error && /\bcancelled_at\b/i.test(String(error.message || ""))) {
+        const retry = await supabase
+          .from("orders")
+          .update({ status: "Cancelled" })
+          .eq("store_id", session.store_id)
+          .eq("order_code", orderCode);
+        error = retry.error;
+      }
+
       if (error) {
         res.status(400).json({ ok: false, connected: true, error: error.message });
         return;
       }
-      res.json({ ok: true, connected: true });
-    } catch (err) {
+      res.json({ ok: true, connected: true, cancelled_at: cancelledAt });
+    } catch {
       res.status(500).json({
         ok: false,
         connected: true,
-        error: err instanceof Error ? err.message : "Failed to update order status.",
+        error: "Failed to update order status.",
       });
     }
   });
 
   app.post("/api/orders/auto-confirm", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     if (!supabase) {
       res.status(503).json({
@@ -765,65 +2004,189 @@ async function startServer() {
     }
 
     try {
-      let query = supabase
+      let fetchQ = supabase
         .from("orders")
-        .update({ status: "Confirmed" })
-        .in("status", ["pending", "Pending", "pending_12h", "Pending (12h)"]);
+        .select("*")
+        .eq("store_id", session.store_id);
+      fetchQ = dbId ? fetchQ.eq("id", dbId) : fetchQ.eq("order_code", orderCode);
+      const { data: rows } = await fetchQ;
+      const target = Array.isArray(rows) && rows.length > 0 ? (rows[0] as Record<string, unknown>) : null;
+      if (!target) {
+        res.status(404).json({ ok: false, confirmed: false, error: "Order not found." });
+        return;
+      }
+      if (!orderMatchesCustomer(target, session.sub, session.phone)) {
+        res.status(403).json({ ok: false, confirmed: false, error: "Access denied." });
+        return;
+      }
 
-      query = dbId ? query.eq("id", dbId) : query.eq("order_code", orderCode);
-
-      const { data, error } = await query.select("*");
-      if (error) {
-        res.status(400).json({
-          ok: false,
+      const { data: storeRow } = await supabase
+        .from("stores")
+        .select("*")
+        .eq("id", session.store_id)
+        .maybeSingle();
+      const cancelCfg = getStoreCancelWindowMs((storeRow as Record<string, unknown>) || null);
+      const createdAt = Date.parse(String(target.created_at ?? ""));
+      if (cancelCfg.enabled && !Number.isNaN(createdAt) && Date.now() - createdAt < cancelCfg.windowMs) {
+        res.json({
+          ok: true,
           confirmed: false,
-          error: error.message,
+          reason: "Free cancellation window has not elapsed yet.",
         });
         return;
       }
 
-      const updatedRow =
-        Array.isArray(data) && data.length > 0 ? data[0] : null;
-      res.json({
-        ok: true,
-        confirmed: Boolean(updatedRow),
-        order: updatedRow,
-      });
-    } catch (err) {
+      let updateQ = supabase
+        .from("orders")
+        .update({ status: "Confirmed" })
+        .eq("store_id", session.store_id)
+        .in("status", ["pending", "Pending", "pending_12h", "Pending (12h)"]);
+      updateQ = dbId ? updateQ.eq("id", dbId) : updateQ.eq("order_code", orderCode);
+
+      const { data, error } = await updateQ.select("*");
+      if (error) {
+        res.status(400).json({ ok: false, confirmed: false, error: error.message });
+        return;
+      }
+
+      const updatedRow = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      res.json({ ok: true, confirmed: Boolean(updatedRow), order: updatedRow });
+    } catch {
       res.status(500).json({
         ok: false,
         confirmed: false,
-        error:
-          err instanceof Error ? err.message : "Failed to auto-confirm order.",
+        error: "Failed to auto-confirm order.",
       });
     }
   });
 
   app.post("/api/storage/delete", async (req, res) => {
+    const session = requireCustomerSession(req, res);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     if (!supabase) {
       res.status(503).json({ ok: false, error: "Supabase is not configured." });
       return;
     }
     const rawTargets = Array.isArray(req.body?.targets) ? req.body.targets : [];
-    const ALLOWED_BUCKETS = new Set(["review-media", "product-images", "return-proofs"]);
-    let deletedCount = 0;
-    const errors: string[] = [];
+    const requested: Array<{ bucket: string; paths: string[] }> = [];
 
     for (const entry of rawTargets) {
       if (!entry || typeof entry !== "object") continue;
       const bucket = typeof entry.bucket === "string" ? entry.bucket.trim() : "";
-      if (!ALLOWED_BUCKETS.has(bucket)) continue;
-      const paths = Array.isArray(entry.paths)
-        ? entry.paths.filter(
-            (p: unknown): p is string =>
-              typeof p === "string" &&
-              p.trim().length > 0 &&
-              !p.includes("..") &&
-              !p.startsWith("/")
-          )
-        : [];
+      if (!ALLOWED_STORAGE_BUCKETS.has(bucket)) {
+        res.status(403).json({
+          ok: false,
+          deletedCount: 0,
+          error: `Deleting from bucket "${bucket || "unknown"}" is not permitted.`,
+        });
+        return;
+      }
+      const rawPaths = Array.isArray(entry.paths) ? entry.paths : [];
+      const paths: string[] = [];
+      for (const p of rawPaths) {
+        if (typeof p !== "string") continue;
+        const clean = normalizeSafeStoragePath(p);
+        if (!clean || !isStoragePathScopedToStore(clean, session.store_id)) {
+          res.status(403).json({
+            ok: false,
+            deletedCount: 0,
+            error: "One or more storage paths are invalid or belong to another store.",
+          });
+          return;
+        }
+        paths.push(clean);
+      }
       if (paths.length === 0) continue;
+      requested.push({ bucket, paths });
+    }
+
+    if (requested.length === 0) {
+      res.json({ ok: true, deletedCount: 0 });
+      return;
+    }
+
+    // Build sets of storage object paths owned by this customer vs referenced by any other customer
+    const ownedByBucket = new Map<string, Set<string>>();
+    const otherByBucket = new Map<string, Set<string>>();
+
+    try {
+      const [reviewsRes, returnsRes] = await Promise.all([
+        supabase
+          .from("reviews")
+          .select("customer_id, customer_phone, media_urls")
+          .eq("store_id", session.store_id),
+        supabase
+          .from("return_requests")
+          .select("customer_phone, proof_images, photos")
+          .eq("store_id", session.store_id),
+      ]);
+
+      if (reviewsRes.error || returnsRes.error) {
+        res.status(500).json({
+          ok: false,
+          deletedCount: 0,
+          error: "Unable to verify storage object ownership.",
+        });
+        return;
+      }
+
+      const reviewRows = Array.isArray(reviewsRes.data)
+        ? (reviewsRes.data as Record<string, unknown>[])
+        : [];
+      for (const row of reviewRows) {
+        const ownsReview =
+          (typeof row.customer_id === "string" && row.customer_id.trim() === session.sub) ||
+          phonesMatchServer(row.customer_phone, session.phone);
+        collectMediaRefs(
+          row.media_urls,
+          "review-media",
+          ownsReview ? ownedByBucket : otherByBucket
+        );
+      }
+
+      const returnRows = Array.isArray(returnsRes.data)
+        ? (returnsRes.data as Record<string, unknown>[])
+        : [];
+      for (const row of returnRows) {
+        const ownsReturn = phonesMatchServer(row.customer_phone, session.phone);
+        const targetMap = ownsReturn ? ownedByBucket : otherByBucket;
+        collectMediaRefs(row.proof_images, "return-proofs", targetMap);
+        collectMediaRefs(row.photos, "return-proofs", targetMap);
+      }
+    } catch {
+      res.status(500).json({
+        ok: false,
+        deletedCount: 0,
+        error: "Unable to verify storage object ownership.",
+      });
+      return;
+    }
+
+    // Reject atomically before deleting if any requested path is unowned or shared with another customer
+    const groupedToDelete = new Map<string, string[]>();
+    for (const target of requested) {
+      const ownedSet = ownedByBucket.get(target.bucket);
+      const otherSet = otherByBucket.get(target.bucket);
+      for (const objPath of target.paths) {
+        if (!ownedSet || !ownedSet.has(objPath) || otherSet?.has(objPath)) {
+          res.status(403).json({
+            ok: false,
+            deletedCount: 0,
+            error: "One or more storage objects do not belong to your account.",
+          });
+          return;
+        }
+        const list = groupedToDelete.get(target.bucket) || [];
+        if (!list.includes(objPath)) list.push(objPath);
+        groupedToDelete.set(target.bucket, list);
+      }
+    }
+
+    let deletedCount = 0;
+    const errors: string[] = [];
+    for (const [bucket, paths] of groupedToDelete.entries()) {
       try {
         const { error } = await supabase.storage.from(bucket).remove(paths);
         if (error) {
@@ -846,6 +2209,11 @@ async function startServer() {
   });
 
   app.delete("/api/orders", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     const orderCodes = Array.isArray(req.body?.orderIds)
       ? req.body.orderIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
@@ -853,8 +2221,7 @@ async function startServer() {
     const dbIds = Array.isArray(req.body?.dbIds)
       ? req.body.dbIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
       : [];
-    const storeId =
-      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+
     if (!supabase || orderCodes.length === 0) {
       res.status(400).json({
         ok: false,
@@ -863,12 +2230,41 @@ async function startServer() {
       });
       return;
     }
+
     try {
-      const codeSet = new Set(orderCodes.map((c: string) => c.trim()));
-      const idSet = new Set(dbIds.map((d: string) => d.trim()));
-      let reqQuery = supabase.from("return_requests").select("*");
-      if (storeId) reqQuery = reqQuery.eq("store_id", storeId);
-      const { data: reqRows } = await reqQuery;
+      const { data: candidateOrders, error: ordFetchErr } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .in("order_code", orderCodes);
+
+      if (ordFetchErr) {
+        res.status(400).json({ ok: false, error: ordFetchErr.message });
+        return;
+      }
+
+      const ownedOrders = (Array.isArray(candidateOrders) ? (candidateOrders as Record<string, unknown>[]) : [])
+        .filter((o) => orderMatchesCustomer(o, session.sub, session.phone));
+
+      if (ownedOrders.length === 0) {
+        res.status(403).json({ ok: false, error: "No matching orders owned by your account." });
+        return;
+      }
+
+      const ownedCodes = ownedOrders
+        .map((o) => (typeof o.order_code === "string" ? o.order_code.trim() : ""))
+        .filter(Boolean);
+      const codeSet = new Set(ownedCodes);
+      const idSet = new Set([
+        ...dbIds.map((d: string) => d.trim()),
+        ...ownedOrders.map((o) => String(o.id ?? "").trim()).filter(Boolean),
+      ]);
+
+      const { data: reqRows } = await supabase
+        .from("return_requests")
+        .select("*")
+        .eq("store_id", session.store_id);
+
       const deletedReturnRequestIds: string[] = [];
       const proofUrls: string[] = [];
 
@@ -892,58 +2288,53 @@ async function startServer() {
         }
       }
 
-      if (proofUrls.length > 0) {
-        const byBucket = new Map<string, string[]>();
-        for (const raw of proofUrls) {
-          try {
-            const parsed = new URL(raw);
-            const m = /^\/storage\/v1\/object\/(?:public|sign|authenticated\/)?([^/]+)\/(.+)$/.exec(parsed.pathname);
-            if (!m) continue;
-            const bucket = decodeURIComponent(m[1]);
-            const objPath = decodeURIComponent(m[2]).replace(/^\/+/, "");
-            if (!objPath || objPath.includes("..")) continue;
-            const arr = byBucket.get(bucket) || [];
-            arr.push(objPath);
-            byBucket.set(bucket, arr);
-          } catch {
-            // ignore non-URL
-          }
-        }
-        for (const [bucket, paths] of byBucket.entries()) {
-          await supabase.storage.from(bucket).remove(paths);
-        }
-      }
-
+      // Delete DB rows FIRST so failed DB deletes never leave broken storage URLs
       if (deletedReturnRequestIds.length > 0) {
-        let delReq = supabase
+        const { error: rrDelErr } = await supabase
           .from("return_requests")
           .delete()
+          .eq("store_id", session.store_id)
           .in("id", deletedReturnRequestIds);
-        if (storeId) delReq = delReq.eq("store_id", storeId);
-        await delReq;
+        if (rrDelErr) {
+          res.status(400).json({ ok: false, error: rrDelErr.message });
+          return;
+        }
       }
 
-      let ordDel = supabase
+      const { error: ordDelErr } = await supabase
         .from("orders")
         .delete()
-        .in("order_code", orderCodes);
-      if (storeId) ordDel = ordDel.eq("store_id", storeId);
-      const { error } = await ordDel;
-      if (error) {
-        res.status(400).json({ ok: false, connected: true, error: error.message });
+        .eq("store_id", session.store_id)
+        .in("order_code", ownedCodes);
+
+      if (ordDelErr) {
+        res.status(400).json({ ok: false, connected: true, error: ordDelErr.message });
         return;
       }
+
+      // Only remove unshared allowlisted storage files AFTER DB rows are confirmed deleted
+      if (proofUrls.length > 0) {
+        await removeUnsharedStoreStorageObjects(
+          supabase,
+          session.store_id,
+          proofUrls,
+          "return-proofs"
+        );
+      }
+
       res.json({ ok: true, connected: true, deletedReturnRequestIds });
-    } catch (err) {
+    } catch {
       res.status(500).json({
         ok: false,
         connected: true,
-        error: err instanceof Error ? err.message : "Failed to delete orders.",
+        error: "Failed to delete orders.",
       });
     }
   });
 
+  // =========================================================================
   // Live Supabase Reviews Endpoints
+  // =========================================================================
   app.get("/api/reviews", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
@@ -953,6 +2344,7 @@ async function startServer() {
       res.json({ reviews: [], connected: Boolean(supabase), errorMessage: null });
       return;
     }
+    const session = getRequestSession(req);
     try {
       const { data, error } = await supabase
         .from("reviews")
@@ -963,41 +2355,39 @@ async function startServer() {
         return;
       }
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-      res.json({
-        reviews: sortServerRowsNewestFirst(rows),
-        connected: true,
-        errorMessage: null,
+      const sanitized = sortServerRowsNewestFirst(rows).map((r) => {
+        const isOwner = Boolean(
+          session &&
+            session.store_id === storeId &&
+            phonesMatchServer(r.customer_phone, session.phone)
+        );
+        return {
+          ...r,
+          // Mask other shoppers' phone numbers
+          customer_phone: isOwner ? r.customer_phone : "",
+          is_owner: isOwner,
+        };
       });
-    } catch (err) {
-      res.json({
-        reviews: [],
-        connected: false,
-        errorMessage: err instanceof Error ? err.message : "Failed to fetch reviews.",
-      });
+      res.json({ reviews: sanitized, connected: true, errorMessage: null });
+    } catch {
+      res.json({ reviews: [], connected: false, errorMessage: "Failed to fetch reviews." });
     }
   });
 
   app.post("/api/reviews", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     if (!supabase) {
-      res.status(503).json({
-        ok: false,
-        error: "Supabase credentials are not configured.",
-      });
+      res.status(503).json({ ok: false, error: "Supabase credentials are not configured." });
       return;
     }
     const body = req.body as Record<string, unknown> | undefined;
-    if (
-      !body ||
-      typeof body.store_id !== "string" ||
-      !body.store_id.trim() ||
-      typeof body.product_id !== "string" ||
-      !body.product_id.trim()
-    ) {
-      res.status(400).json({
-        ok: false,
-        error: "Missing store_id or product_id in review payload.",
-      });
+    if (!body || typeof body.product_id !== "string" || !body.product_id.trim()) {
+      res.status(400).json({ ok: false, error: "Missing product_id in review payload." });
       return;
     }
 
@@ -1007,8 +2397,22 @@ async function startServer() {
         )
       : [];
 
+    if (mediaUrls.length > 0) {
+      const mediaCheck = await verifyMediaUrlsNotHijacked(supabase, {
+        storeId: session.store_id,
+        sessionSub: session.sub,
+        sessionPhone: session.phone,
+        urls: mediaUrls,
+        fallbackBucket: "review-media",
+      });
+      if (!mediaCheck.ok) {
+        res.status(403).json({ ok: false, error: mediaCheck.error || "Invalid media URLs." });
+        return;
+      }
+    }
+
     const insertRow = {
-      store_id: body.store_id.trim(),
+      store_id: session.store_id,
       product_id: body.product_id.trim(),
       product_name:
         typeof body.product_name === "string" ? body.product_name.trim() : "Product",
@@ -1016,13 +2420,10 @@ async function startServer() {
         typeof body.product_image === "string" ? body.product_image.trim() : "",
       order_id: typeof body.order_id === "string" ? body.order_id.trim() : "",
       customer_name:
-        typeof body.customer_name === "string"
+        typeof body.customer_name === "string" && body.customer_name.trim()
           ? body.customer_name.trim()
           : "Customer",
-      customer_phone:
-        typeof body.customer_phone === "string"
-          ? normalizeServerPhone(body.customer_phone)
-          : "",
+      customer_phone: session.phone,
       rating: Math.min(5, Math.max(1, Number(body.rating) || 1)),
       comment: typeof body.comment === "string" ? body.comment.trim() : "",
       media_urls: mediaUrls,
@@ -1041,21 +2442,20 @@ async function startServer() {
         ok: true,
         review: Array.isArray(data) && data.length > 0 ? data[0] : insertRow,
       });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : "Failed to submit review.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to submit review." });
     }
   });
 
   app.patch("/api/reviews/:id", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     if (!supabase) {
-      res.status(503).json({
-        ok: false,
-        error: "Supabase credentials are not configured.",
-      });
+      res.status(503).json({ ok: false, error: "Supabase credentials are not configured." });
       return;
     }
     const reviewId = (req.params.id || "").trim();
@@ -1065,23 +2465,59 @@ async function startServer() {
       return;
     }
 
-    const mediaUrls = Array.isArray(body.media_urls)
-      ? body.media_urls.filter(
-          (u: unknown): u is string => typeof u === "string" && u.trim().length > 0
-        )
-      : [];
-
-    const updateRow = {
-      rating: Math.min(5, Math.max(1, Number(body.rating) || 1)),
-      comment: typeof body.comment === "string" ? body.comment.trim() : "",
-      media_urls: mediaUrls,
-      updated_at: new Date().toISOString(),
-    };
-
     try {
+      const { data: existing } = await supabase
+        .from("reviews")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .eq("id", reviewId)
+        .maybeSingle();
+
+      if (!existing) {
+        res.status(404).json({ ok: false, error: "Review not found." });
+        return;
+      }
+      if (!phonesMatchServer((existing as Record<string, unknown>).customer_phone, session.phone)) {
+        res.status(403).json({ ok: false, error: "Access denied." });
+        return;
+      }
+
+      // Partial update: only modify fields explicitly present in body (never wipe media_urls)
+      const updateRow: Record<string, unknown> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (body.rating !== undefined) {
+        updateRow.rating = Math.min(5, Math.max(1, Number(body.rating) || 1));
+      }
+      if (body.comment !== undefined) {
+        updateRow.comment = typeof body.comment === "string" ? body.comment.trim() : "";
+      }
+      if (body.media_urls !== undefined) {
+        const nextMediaUrls = Array.isArray(body.media_urls)
+          ? body.media_urls.filter(
+              (u: unknown): u is string => typeof u === "string" && u.trim().length > 0
+            )
+          : [];
+        if (nextMediaUrls.length > 0) {
+          const mediaCheck = await verifyMediaUrlsNotHijacked(supabase, {
+            storeId: session.store_id,
+            sessionSub: session.sub,
+            sessionPhone: session.phone,
+            urls: nextMediaUrls,
+            fallbackBucket: "review-media",
+          });
+          if (!mediaCheck.ok) {
+            res.status(403).json({ ok: false, error: mediaCheck.error || "Invalid media URLs." });
+            return;
+          }
+        }
+        updateRow.media_urls = nextMediaUrls;
+      }
+
       const { data, error } = await supabase
         .from("reviews")
         .update(updateRow)
+        .eq("store_id", session.store_id)
         .eq("id", reviewId)
         .select("*");
       if (error) {
@@ -1092,50 +2528,63 @@ async function startServer() {
         ok: true,
         review: Array.isArray(data) && data.length > 0 ? data[0] : null,
       });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : "Failed to update review.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to update review." });
     }
   });
 
   app.delete("/api/reviews/:id", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     const reviewId = (req.params.id || "").trim();
-    const storeId =
-      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
     if (!supabase || !reviewId) {
       res.status(400).json({ ok: false, error: "Missing Supabase connection or review ID." });
       return;
     }
     try {
-      let query = supabase.from("reviews").delete().eq("id", reviewId);
-      if (storeId) query = query.eq("store_id", storeId);
-      const { error } = await query;
+      const { data: existing } = await supabase
+        .from("reviews")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .eq("id", reviewId)
+        .maybeSingle();
+      if (!existing) {
+        res.status(404).json({ ok: false, error: "Review not found." });
+        return;
+      }
+      if (!phonesMatchServer((existing as Record<string, unknown>).customer_phone, session.phone)) {
+        res.status(403).json({ ok: false, error: "Access denied." });
+        return;
+      }
+
+      const { error } = await supabase
+        .from("reviews")
+        .delete()
+        .eq("store_id", session.store_id)
+        .eq("id", reviewId);
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
         return;
       }
       res.json({ ok: true });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : "Failed to delete review.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to delete review." });
     }
   });
 
+  // =========================================================================
   // Live Supabase Store Notifications Endpoints
+  // =========================================================================
   app.get("/api/notifications", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
     const storeId =
       typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
-    const customerPhone =
-      typeof req.query.customer_phone === "string"
-        ? normalizeServerPhone(req.query.customer_phone)
-        : "";
+    const session = getRequestSession(req);
 
     if (!supabase || !storeId) {
       res.json({
@@ -1153,14 +2602,11 @@ async function startServer() {
         .eq("store_id", storeId);
 
       if (error) {
-        res.json({
-          notifications: [],
-          connected: true,
-          errorMessage: error.message,
-        });
+        res.json({ notifications: [], connected: true, errorMessage: error.message });
         return;
       }
 
+      const authedPhone = session && session.store_id === storeId ? session.phone : "";
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
       const matched = rows.filter((row) => {
         const rawType = (
@@ -1181,18 +2627,16 @@ async function startServer() {
         ) {
           return false;
         }
+        if (row.is_broadcast === true) return true;
         const rawPhone =
           (typeof row.customer_phone === "string" && row.customer_phone) ||
           (typeof row.phone === "string" && row.phone) ||
           (typeof row.target_phone === "string" && row.target_phone) ||
           "";
-        if (!rawPhone.trim() || row.is_broadcast === true) return true;
-        if (!customerPhone) return false;
-        const norm = normalizeServerPhone(rawPhone);
-        return (
-          Boolean(norm) &&
-          (norm === customerPhone || norm.slice(-10) === customerPhone.slice(-10))
-        );
+        // Never leak blank-phone non-broadcast rows to unrelated users
+        if (!rawPhone.trim()) return false;
+        if (!authedPhone) return false;
+        return phonesMatchServer(rawPhone, authedPhone);
       });
 
       res.json({
@@ -1200,26 +2644,42 @@ async function startServer() {
         connected: true,
         errorMessage: null,
       });
-    } catch (err) {
+    } catch {
       res.json({
         notifications: [],
         connected: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to fetch notifications.",
+        errorMessage: "Failed to fetch notifications.",
       });
     }
   });
 
   app.post("/api/notifications", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
-    if (!supabase || !req.body?.store_id) {
-      res.status(400).json({ ok: false });
+    if (!supabase) {
+      res.status(503).json({ ok: false, error: "Supabase is not configured." });
       return;
     }
+
+    const body = req.body as Record<string, unknown>;
+    const insertRow: Record<string, unknown> = {
+      store_id: session.store_id,
+      customer_phone: session.phone,
+      title: typeof body.title === "string" ? body.title.trim().slice(0, 200) : "Notification",
+      message: typeof body.message === "string" ? body.message.trim().slice(0, 1000) : "",
+      type: typeof body.type === "string" ? body.type.trim().slice(0, 40) : "order",
+      is_read: false,
+      is_broadcast: false,
+    };
+
     try {
       const { data, error } = await supabase
         .from("store_notifications")
-        .insert([req.body])
+        .insert([insertRow])
         .select("*");
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
@@ -1235,68 +2695,159 @@ async function startServer() {
   });
 
   app.patch("/api/notifications", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     const ids = Array.isArray(req.body?.ids)
-      ? req.body.ids.filter((id: unknown): id is string => typeof id === "string")
+      ? req.body.ids.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
       : [];
     if (!supabase || ids.length === 0) {
-      res.json({ ok: false });
+      res.status(400).json({ ok: false });
       return;
     }
     try {
+      const { data: rows } = await supabase
+        .from("store_notifications")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .in("id", ids);
+      const allowedIds = (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [])
+        .filter((r) =>
+          phonesMatchServer(r.customer_phone ?? r.phone ?? r.target_phone, session.phone)
+        )
+        .map((r) => String(r.id));
+      if (allowedIds.length === 0) {
+        res.json({ ok: true });
+        return;
+      }
       const { error } = await supabase
         .from("store_notifications")
         .update({ is_read: true })
-        .in("id", ids);
+        .eq("store_id", session.store_id)
+        .in("id", allowedIds);
       res.json({ ok: !error });
     } catch {
-      res.json({ ok: false });
+      res.status(500).json({ ok: false });
     }
   });
 
   app.delete("/api/notifications", async (req, res) => {
-    const supabase = getServerSupabase();
-    const storeId =
+    const requestedStoreId =
       typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
+    const supabase = getServerSupabase();
     const ids = Array.isArray(req.body?.ids)
       ? req.body.ids.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
       : [];
-    if (!supabase || !storeId || ids.length === 0) {
-      res.status(400).json({ ok: false, error: "Missing store_id or notification IDs." });
+    if (!supabase || ids.length === 0) {
+      res.status(400).json({ ok: false, error: "Missing notification IDs." });
       return;
     }
     try {
+      const { data: rows } = await supabase
+        .from("store_notifications")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .in("id", ids);
+      const allowedIds = (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [])
+        .filter(
+          (r) =>
+            r.is_broadcast !== true &&
+            phonesMatchServer(r.customer_phone ?? r.phone ?? r.target_phone, session.phone)
+        )
+        .map((r) => String(r.id));
+      if (allowedIds.length === 0) {
+        res.status(403).json({ ok: false, error: "No deletable notifications owned by your account." });
+        return;
+      }
       const { error } = await supabase
         .from("store_notifications")
         .delete()
-        .eq("store_id", storeId)
-        .in("id", ids);
+        .eq("store_id", session.store_id)
+        .in("id", allowedIds);
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
         return;
       }
       res.json({ ok: true });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : "Failed to delete notifications.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to delete notifications." });
     }
   });
 
-  // Live Supabase Store Messages Endpoints
+  // =========================================================================
+  // Live Supabase Store Messages Endpoints (NEVER leak blank-phone rows)
+  // =========================================================================
+  app.post("/api/messages/guest", (req, res) => {
+    setNoCacheHeaders(res);
+    const body = (req.body || {}) as Record<string, unknown>;
+    const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
+    const phone = normalizeBDPhoneServer(body.customer_phone);
+    if (!storeId || !/^01[3-9]\d{8}$/.test(phone)) {
+      res.status(400).json({ ok: false, error: "Valid store_id and 11-digit mobile number are required." });
+      return;
+    }
+    // Bind guest chat strictly to an opaque random thread token (never grant access to existing phone history)
+    const existingGuest = getGuestChatSession(req);
+    const reuseToken =
+      existingGuest &&
+      existingGuest.store_id === storeId &&
+      phonesMatchServer(existingGuest.phone, phone)
+        ? existingGuest.token
+        : undefined;
+    setGuestChatCookie(req, res, storeId, phone, reuseToken);
+    res.json({ ok: true, phone });
+  });
+
   app.get("/api/messages", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
     const storeId =
       typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
-    const customerPhone =
+    const queryPhone =
       typeof req.query.customer_phone === "string"
-        ? normalizeServerPhone(req.query.customer_phone)
+        ? normalizeBDPhoneServer(req.query.customer_phone)
         : "";
+    const session = getRequestSession(req);
+    const guestSession = getGuestChatSession(req);
 
     if (!supabase || !storeId) {
       res.json({ messages: [], connected: Boolean(supabase), errorMessage: null });
+      return;
+    }
+
+    if (session && session.store_id !== storeId) {
+      res.status(403).json({ messages: [], connected: true, errorMessage: "Access denied for this store." });
+      return;
+    }
+
+    let effectivePhone = "";
+    if (session) {
+      if (queryPhone && !phonesMatchServer(queryPhone, session.phone)) {
+        res.status(403).json({ messages: [], connected: true, errorMessage: "Access denied." });
+        return;
+      }
+      effectivePhone = session.phone;
+    } else if (guestSession && guestSession.store_id === storeId) {
+      if (queryPhone && !phonesMatchServer(queryPhone, guestSession.phone)) {
+        res.status(403).json({ messages: [], connected: true, errorMessage: "Access denied." });
+        return;
+      }
+      effectivePhone = guestSession.phone;
+    } else if (!queryPhone) {
+      res.json({ messages: [], connected: true, errorMessage: null });
+      return;
+    } else {
+      res.status(401).json({
+        messages: [],
+        connected: true,
+        errorMessage: "Authentication required to view messages.",
+      });
       return;
     }
 
@@ -1312,16 +2863,21 @@ async function startServer() {
       }
 
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+      const guestAllowedIds =
+        !session && guestSession && guestSession.store_id === storeId
+          ? getGuestThreadMessageIds(guestSession.token, storeId)
+          : null;
       const matched = rows.filter((row) => {
         const rawPhone =
-          typeof row.customer_phone === "string" ? row.customer_phone : "";
-        if (!rawPhone.trim()) return true;
-        if (!customerPhone) return false;
-        const norm = normalizeServerPhone(rawPhone);
-        return (
-          Boolean(norm) &&
-          (norm === customerPhone || norm.slice(-10) === customerPhone.slice(-10))
-        );
+          typeof row.customer_phone === "string" ? row.customer_phone.trim() : "";
+        // STRICT: never return blank-phone rows
+        if (!rawPhone) return false;
+        if (!phonesMatchServer(rawPhone, effectivePhone)) return false;
+        if (guestAllowedIds !== null) {
+          const rowId = typeof row.id === "string" ? row.id.trim() : String(row.id ?? "").trim();
+          return Boolean(rowId) && guestAllowedIds.has(rowId);
+        }
+        return true;
       });
 
       res.json({
@@ -1329,34 +2885,87 @@ async function startServer() {
         connected: true,
         errorMessage: null,
       });
-    } catch (err) {
+    } catch {
       res.json({
         messages: [],
         connected: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to fetch store messages.",
+        errorMessage: "Failed to fetch store messages.",
       });
     }
   });
 
   app.post("/api/messages", async (req, res) => {
     const supabase = getServerSupabase();
-    if (!supabase || !req.body?.store_id || !req.body?.message) {
-      res.status(400).json({ ok: false });
+    const body = (req.body || {}) as Record<string, unknown>;
+    const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
+    const messageText = typeof body.message === "string" ? body.message.trim() : "";
+    const session = getRequestSession(req);
+
+    if (!supabase || !storeId || !messageText) {
+      res.status(400).json({ ok: false, error: "store_id and message are required." });
       return;
     }
+    if (session && session.store_id !== storeId) {
+      res.status(403).json({ ok: false, error: "Access denied for this store." });
+      return;
+    }
+
+    const customerPhone = session
+      ? session.phone
+      : normalizeBDPhoneServer(body.customer_phone);
+    if (!/^01[3-9]\d{8}$/.test(customerPhone)) {
+      res.status(400).json({ ok: false, error: "A valid 11-digit mobile number is required." });
+      return;
+    }
+
+    let activeGuestSession = !session ? getGuestChatSession(req) : null;
+    if (!session) {
+      const reuseToken =
+        activeGuestSession &&
+        activeGuestSession.store_id === storeId &&
+        phonesMatchServer(activeGuestSession.phone, customerPhone)
+          ? activeGuestSession.token
+          : undefined;
+      if (!reuseToken) {
+        activeGuestSession = setGuestChatCookie(req, res, storeId, customerPhone);
+      }
+    }
+
+    // Explicit allowlist + forced sender_role: "customer"
+    const insertRow = {
+      store_id: storeId,
+      customer_phone: customerPhone,
+      customer_name:
+        typeof body.customer_name === "string" && body.customer_name.trim()
+          ? body.customer_name.trim().slice(0, 120)
+          : "Customer",
+      message: messageText.slice(0, 2000),
+      sender_role: "customer",
+      is_read: false,
+    };
+
     try {
       const { data, error } = await supabase
         .from("store_messages")
-        .insert([req.body])
+        .insert([insertRow])
         .select("*");
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
         return;
       }
+      const created = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      const createdId =
+        created &&
+        (created as Record<string, unknown>).id !== null &&
+        (created as Record<string, unknown>).id !== undefined
+          ? String((created as Record<string, unknown>).id).trim()
+          : "";
+      if (!session && activeGuestSession && createdId) {
+        recordGuestThreadMessageId(activeGuestSession.token, storeId, createdId);
+      }
       res.json({
         ok: true,
-        message: Array.isArray(data) && data.length > 0 ? data[0] : null,
+        message: created,
       });
     } catch {
       res.status(500).json({ ok: false });
@@ -1368,41 +2977,97 @@ async function startServer() {
     const storeId =
       typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
     const ids = Array.isArray(req.body?.ids)
-      ? req.body.ids.filter((id: unknown): id is string => typeof id === "string")
+      ? req.body.ids.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
       : [];
-    if (!supabase || ids.length === 0) {
-      res.json({ ok: false });
+    const session = getRequestSession(req);
+    const guestSession = getGuestChatSession(req);
+
+    if (!supabase || !storeId || ids.length === 0) {
+      res.status(400).json({ ok: false });
       return;
     }
+    if (session && session.store_id !== storeId) {
+      res.status(403).json({ ok: false });
+      return;
+    }
+
+    const phone = session
+      ? session.phone
+      : guestSession && guestSession.store_id === storeId
+      ? guestSession.phone
+      : "";
+    if (!phone || phone.length < 10) {
+      res.status(401).json({ ok: false, error: "Authentication required." });
+      return;
+    }
+
     try {
-      let query = supabase
+      const { data: rows } = await supabase
+        .from("store_messages")
+        .select("*")
+        .eq("store_id", storeId)
+        .in("id", ids);
+      const guestAllowedIds =
+        !session && guestSession && guestSession.store_id === storeId
+          ? getGuestThreadMessageIds(guestSession.token, storeId)
+          : null;
+      const allowedIds = (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [])
+        .filter((r) => {
+          if (!phonesMatchServer(r.customer_phone, phone)) return false;
+          if (guestAllowedIds !== null) {
+            return guestAllowedIds.has(String(r.id));
+          }
+          return true;
+        })
+        .map((r) => String(r.id));
+      if (allowedIds.length === 0) {
+        res.json({ ok: true });
+        return;
+      }
+      const { error } = await supabase
         .from("store_messages")
         .update({ is_read: true })
-        .in("id", ids);
-      if (storeId) {
-        query = query.eq("store_id", storeId);
-      }
-      const { error } = await query;
+        .eq("store_id", storeId)
+        .in("id", allowedIds);
       res.json({ ok: !error });
     } catch {
-      res.json({ ok: false });
+      res.status(500).json({ ok: false });
     }
   });
 
   app.delete("/api/messages/:id", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     const messageId = (req.params.id || "").trim();
-    const storeId =
-      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
-    if (!supabase || !storeId || !messageId) {
-      res.status(400).json({ ok: false, error: "Missing store_id or message ID." });
+    if (!supabase || !messageId) {
+      res.status(400).json({ ok: false, error: "Missing message ID." });
       return;
     }
     try {
+      const { data: existing } = await supabase
+        .from("store_messages")
+        .select("*")
+        .eq("store_id", session.store_id)
+        .eq("id", messageId)
+        .maybeSingle();
+      if (!existing) {
+        res.status(404).json({ ok: false, error: "Message not found." });
+        return;
+      }
+      const rec = existing as Record<string, unknown>;
+      if (rec.sender_role !== "customer" || !phonesMatchServer(rec.customer_phone, session.phone)) {
+        res.status(403).json({ ok: false, error: "Access denied." });
+        return;
+      }
+
       const { error } = await supabase
         .from("store_messages")
         .delete()
-        .eq("store_id", storeId)
+        .eq("store_id", session.store_id)
         .eq("id", messageId)
         .eq("sender_role", "customer");
       if (error) {
@@ -1410,27 +3075,24 @@ async function startServer() {
         return;
       }
       res.json({ ok: true });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : "Failed to delete message.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to delete message." });
     }
   });
 
-  // Live Supabase Return Requests Endpoints
+  // =========================================================================
+  // Live Supabase Return Requests Endpoints (Auth + Ownership + Allowlist)
+  // =========================================================================
   app.get("/api/return-requests", async (req, res) => {
     setNoCacheHeaders(res);
-    const supabase = getServerSupabase();
-    const storeId =
+    const requestedStoreId =
       typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
-    const customerPhone =
-      typeof req.query.customer_phone === "string"
-        ? normalizeServerPhone(req.query.customer_phone)
-        : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
 
-    if (!supabase || !storeId) {
-      res.json({ requests: [], connected: Boolean(supabase), errorMessage: null });
+    const supabase = getServerSupabase();
+    if (!supabase) {
+      res.json({ requests: [], connected: false, errorMessage: null });
       return;
     }
 
@@ -1438,7 +3100,7 @@ async function startServer() {
       const { data, error } = await supabase
         .from("return_requests")
         .select("*")
-        .eq("store_id", storeId);
+        .eq("store_id", session.store_id);
 
       if (error) {
         res.json({ requests: [], connected: true, errorMessage: error.message });
@@ -1448,14 +3110,10 @@ async function startServer() {
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
       const matched = rows.filter((row) => {
         const rawPhone =
-          typeof row.customer_phone === "string" ? row.customer_phone : "";
-        if (!rawPhone.trim()) return true;
-        if (!customerPhone) return false;
-        const norm = normalizeServerPhone(rawPhone);
-        return (
-          Boolean(norm) &&
-          (norm === customerPhone || norm.slice(-10) === customerPhone.slice(-10))
-        );
+          typeof row.customer_phone === "string" ? row.customer_phone.trim() : "";
+        // STRICT: never return blank-phone rows
+        if (!rawPhone) return false;
+        return phonesMatchServer(rawPhone, session.phone);
       });
 
       res.json({
@@ -1463,26 +3121,26 @@ async function startServer() {
         connected: true,
         errorMessage: null,
       });
-    } catch (err) {
+    } catch {
       res.json({
         requests: [],
         connected: false,
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : "Failed to fetch return requests.",
+        errorMessage: "Failed to fetch return requests.",
       });
     }
   });
 
   app.post("/api/return-requests", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
     const supabase = getServerSupabase();
     const body = req.body as Record<string, unknown> | undefined;
     if (
       !supabase ||
       !body ||
-      typeof body.store_id !== "string" ||
-      !body.store_id.trim() ||
       typeof body.order_code !== "string" ||
       !body.order_code.trim() ||
       typeof body.reason !== "string" ||
@@ -1490,15 +3148,161 @@ async function startServer() {
     ) {
       res.status(400).json({
         ok: false,
-        error: "Missing store_id, order_code, or reason in return request.",
+        error: "Missing order_code or reason in return request.",
+      });
+      return;
+    }
+
+    const proofImages = Array.isArray(body.proof_images)
+      ? body.proof_images.filter(
+          (u: unknown): u is string =>
+            typeof u === "string" && u.trim().length > 0 && !u.startsWith("data:")
+        )
+      : [];
+    if (proofImages.length > 0) {
+      const mediaCheck = await verifyMediaUrlsNotHijacked(supabase, {
+        storeId: session.store_id,
+        sessionSub: session.sub,
+        sessionPhone: session.phone,
+        urls: proofImages,
+        fallbackBucket: "return-proofs",
+      });
+      if (!mediaCheck.ok) {
+        res.status(403).json({ ok: false, error: mediaCheck.error || "Invalid proof image URLs." });
+        return;
+      }
+    }
+
+    const insertRow: Record<string, unknown> = {
+      store_id: session.store_id,
+      order_code: body.order_code.trim(),
+      order_id: typeof body.order_id === "string" ? body.order_id.trim() : null,
+      customer_name:
+        typeof body.customer_name === "string" && body.customer_name.trim()
+          ? body.customer_name.trim()
+          : "Customer",
+      customer_phone: session.phone,
+      reason: body.reason.trim().slice(0, 1500),
+      request_type:
+        typeof body.request_type === "string" && body.request_type.trim()
+          ? body.request_type.trim()
+          : "Return",
+      refund_method:
+        typeof body.refund_method === "string" && body.refund_method.trim()
+          ? body.refund_method.trim()
+          : null,
+      refund_account:
+        typeof body.refund_account === "string" && body.refund_account.trim()
+          ? body.refund_account.trim()
+          : null,
+      proof_images: proofImages,
+      status: "Pending",
+    };
+
+    try {
+      const { data, error } = await supabase
+        .from("return_requests")
+        .insert([insertRow])
+        .select("*");
+      if (error) {
+        res.status(400).json({ ok: false, error: error.message });
+        return;
+      }
+      res.json({
+        ok: true,
+        request: Array.isArray(data) && data.length > 0 ? data[0] : insertRow,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to create return request." });
+    }
+  });
+
+  app.patch("/api/return-requests", async (req, res) => {
+    const requestedStoreId =
+      typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
+    const supabase = getServerSupabase();
+    const body = req.body as Record<string, unknown> | undefined;
+    if (
+      !supabase ||
+      !body ||
+      typeof body.order_code !== "string" ||
+      !body.order_code.trim() ||
+      typeof body.reason !== "string" ||
+      !body.reason.trim()
+    ) {
+      res.status(400).json({
+        ok: false,
+        error: "Missing order_code or reason in return request update.",
       });
       return;
     }
 
     try {
+      let findQ = supabase
+        .from("return_requests")
+        .select("*")
+        .eq("store_id", session.store_id);
+      findQ =
+        typeof body.id === "string" && body.id.trim()
+          ? findQ.eq("id", body.id.trim())
+          : findQ.eq("order_code", body.order_code.trim());
+      const { data: existingRows } = await findQ;
+      const existing =
+        Array.isArray(existingRows) && existingRows.length > 0
+          ? (existingRows[0] as Record<string, unknown>)
+          : null;
+      if (!existing) {
+        res.status(404).json({ ok: false, error: "Return request not found." });
+        return;
+      }
+      if (!phonesMatchServer(existing.customer_phone, session.phone)) {
+        res.status(403).json({ ok: false, error: "Access denied." });
+        return;
+      }
+
+      const proofImages = Array.isArray(body.proof_images)
+        ? body.proof_images.filter(
+            (u: unknown): u is string =>
+              typeof u === "string" && u.trim().length > 0 && !u.startsWith("data:")
+          )
+        : [];
+      if (proofImages.length > 0) {
+        const mediaCheck = await verifyMediaUrlsNotHijacked(supabase, {
+          storeId: session.store_id,
+          sessionSub: session.sub,
+          sessionPhone: session.phone,
+          urls: proofImages,
+          fallbackBucket: "return-proofs",
+        });
+        if (!mediaCheck.ok) {
+          res.status(403).json({ ok: false, error: mediaCheck.error || "Invalid proof image URLs." });
+          return;
+        }
+      }
+
+      const updates: Record<string, unknown> = {
+        reason: body.reason.trim().slice(0, 1500),
+        proof_images: proofImages,
+        status: "Pending",
+      };
+      if (typeof body.request_type === "string" && body.request_type.trim()) {
+        updates.request_type = body.request_type.trim();
+      }
+      if (body.refund_method !== undefined) {
+        updates.refund_method = body.refund_method || null;
+      }
+      if (body.refund_account !== undefined) {
+        updates.refund_account = body.refund_account || null;
+      }
+
       const { data, error } = await supabase
         .from("return_requests")
-        .insert([body])
+        .update(updates)
+        .eq("store_id", session.store_id)
+        .eq("id", String(existing.id))
         .select("*");
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
@@ -1508,116 +3312,79 @@ async function startServer() {
         ok: true,
         request: Array.isArray(data) && data.length > 0 ? data[0] : body,
       });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Failed to create return request.",
-      });
-    }
-  });
-
-  app.patch("/api/return-requests", async (req, res) => {
-    const supabase = getServerSupabase();
-    const body = req.body as Record<string, unknown> | undefined;
-    if (
-      !supabase ||
-      !body ||
-      typeof body.store_id !== "string" ||
-      !body.store_id.trim() ||
-      typeof body.order_code !== "string" ||
-      !body.order_code.trim() ||
-      typeof body.reason !== "string" ||
-      !body.reason.trim()
-    ) {
-      res.status(400).json({
-        ok: false,
-        error: "Missing store_id, order_code, or reason in return request update.",
-      });
-      return;
-    }
-
-    const updates: Record<string, unknown> = {
-      reason: body.reason.trim(),
-      proof_images: Array.isArray(body.proof_images) ? body.proof_images : [],
-      status: "Pending",
-    };
-    if (typeof body.request_type === "string" && body.request_type.trim()) {
-      updates.request_type = body.request_type.trim();
-    }
-    if (body.refund_method !== undefined) {
-      updates.refund_method = body.refund_method || null;
-    }
-    if (body.refund_account !== undefined) {
-      updates.refund_account = body.refund_account || null;
-    }
-
-    try {
-      let query = supabase
-        .from("return_requests")
-        .update(updates)
-        .eq("store_id", body.store_id.trim());
-
-      if (typeof body.id === "string" && body.id.trim()) {
-        query = query.eq("id", body.id.trim());
-      } else {
-        query = query.eq("order_code", body.order_code.trim());
-      }
-
-      const { data, error } = await query.select("*");
-      if (error) {
-        res.status(400).json({ ok: false, error: error.message });
-        return;
-      }
-      res.json({
-        ok: true,
-        request: Array.isArray(data) && data.length > 0 ? data[0] : body,
-      });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Failed to update return request.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to update return request." });
     }
   });
 
   app.delete("/api/return-requests", async (req, res) => {
-    const supabase = getServerSupabase();
-    const storeId =
+    const requestedStoreId =
       typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
+    const supabase = getServerSupabase();
     const requestId = typeof req.body?.id === "string" ? req.body.id.trim() : "";
     const orderCode =
       typeof req.body?.order_code === "string" ? req.body.order_code.trim() : "";
-    if (!supabase || !storeId || (!requestId && !orderCode)) {
-      res.status(400).json({ ok: false, error: "Missing store_id or return request identifier." });
+    if (!supabase || (!requestId && !orderCode)) {
+      res.status(400).json({ ok: false, error: "Missing return request identifier." });
       return;
     }
     try {
-      let query = supabase.from("return_requests").delete().eq("store_id", storeId);
-      query = requestId ? query.eq("id", requestId) : query.eq("order_code", orderCode);
-      const { error } = await query;
+      let findQ = supabase
+        .from("return_requests")
+        .select("*")
+        .eq("store_id", session.store_id);
+      findQ = requestId ? findQ.eq("id", requestId) : findQ.eq("order_code", orderCode);
+      const { data: existingRows } = await findQ;
+      const existing =
+        Array.isArray(existingRows) && existingRows.length > 0
+          ? (existingRows[0] as Record<string, unknown>)
+          : null;
+      if (!existing) {
+        res.status(404).json({ ok: false, error: "Return request not found." });
+        return;
+      }
+      if (!phonesMatchServer(existing.customer_phone, session.phone)) {
+        res.status(403).json({ ok: false, error: "Access denied." });
+        return;
+      }
+
+      const proofImages = Array.isArray(existing.proof_images)
+        ? existing.proof_images.filter(
+            (u: unknown): u is string => typeof u === "string" && u.trim().length > 0
+          )
+        : [];
+
+      const { error } = await supabase
+        .from("return_requests")
+        .delete()
+        .eq("store_id", session.store_id)
+        .eq("id", String(existing.id));
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
         return;
       }
+
+      if (proofImages.length > 0) {
+        await removeUnsharedStoreStorageObjects(
+          supabase,
+          session.store_id,
+          proofImages,
+          "return-proofs"
+        );
+      }
+
       res.json({ ok: true });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Failed to cancel return request.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to cancel return request." });
     }
   });
 
+  // =========================================================================
   // Live Supabase Landing Pages Endpoints
+  // =========================================================================
   app.get("/api/landing-page", async (req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
@@ -1627,11 +3394,7 @@ async function startServer() {
       typeof req.query.slug === "string" ? req.query.slug.trim() : "";
 
     if (!supabase || !storeId || !slug) {
-      res.json({
-        landingPage: null,
-        connected: Boolean(supabase),
-        errorMessage: null,
-      });
+      res.json({ landingPage: null, connected: Boolean(supabase), errorMessage: null });
       return;
     }
 
@@ -1643,55 +3406,52 @@ async function startServer() {
         .eq("is_active", true);
 
       if (error) {
-        res.json({
-          landingPage: null,
-          connected: true,
-          errorMessage: error.message,
-        });
+        res.json({ landingPage: null, connected: true, errorMessage: error.message });
         return;
       }
 
       const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
       const lowerSlug = slug.toLowerCase();
       const matched =
-        rows.find(
-          (row) =>
-            typeof row.slug === "string" && row.slug.trim() === slug
-        ) ||
-        rows.find(
-          (row) =>
-            typeof row.slug === "string" &&
-            row.slug.trim().toLowerCase() === lowerSlug
-        ) ||
+        rows.find((row) => typeof row.slug === "string" && row.slug.trim() === slug) ||
+        rows.find((row) => typeof row.slug === "string" && row.slug.trim().toLowerCase() === lowerSlug) ||
         null;
 
-      res.json({
-        landingPage: matched,
-        connected: true,
-        errorMessage: null,
-      });
-    } catch (err) {
-      res.json({
-        landingPage: null,
-        connected: false,
-        errorMessage:
-          err instanceof Error ? err.message : "Failed to fetch landing page.",
-      });
+      res.json({ landingPage: matched, connected: true, errorMessage: null });
+    } catch {
+      res.json({ landingPage: null, connected: false, errorMessage: "Failed to fetch landing page." });
     }
   });
 
   app.post("/api/landing-page/view", async (req, res) => {
     const supabase = getServerSupabase();
     const id = typeof req.body?.id === "string" ? req.body.id.trim() : "";
-    const currentViews = Number(req.body?.currentViewsCount) || 0;
     if (!supabase || !id) {
-      res.json({ ok: false });
+      res.status(400).json({ ok: false });
       return;
     }
     try {
+      const rpcRes = await supabase.rpc("increment_landing_page_views", {
+        page_id: id,
+      });
+      if (!rpcRes.error) {
+        res.json({ ok: true });
+        return;
+      }
+      // Fallback: read current authoritative count from DB instead of trusting client count
+      const { data: row } = await supabase
+        .from("landing_pages")
+        .select("views_count")
+        .eq("id", id)
+        .maybeSingle();
+      if (!row) {
+        res.status(404).json({ ok: false });
+        return;
+      }
+      const current = Number((row as Record<string, unknown>).views_count ?? 0);
       const { error } = await supabase
         .from("landing_pages")
-        .update({ views_count: Math.max(0, Math.round(currentViews)) + 1 })
+        .update({ views_count: Math.max(0, Math.round(current)) + 1 })
         .eq("id", id);
       res.json({ ok: !error });
     } catch {
@@ -1699,103 +3459,100 @@ async function startServer() {
     }
   });
 
-  // Live Supabase Store Customers Upsert Endpoint
+  // =========================================================================
+  // Live Supabase Store Customers Endpoints
+  // =========================================================================
   app.post("/api/store-customers", async (req, res) => {
     const supabase = getServerSupabase();
-    const body = req.body as Record<string, unknown> | undefined;
-    const storeId =
-      typeof body?.store_id === "string" ? body.store_id.trim() : "";
-    const phone =
-      typeof body?.phone === "string" ? normalizeServerPhone(body.phone) : "";
-    const name =
-      typeof body?.name === "string" && body.name.trim()
-        ? body.name.trim()
-        : "Customer";
-    const address =
-      typeof body?.address === "string" ? body.address.trim() : "";
+    const body =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : undefined;
+    const storeId = typeof body?.store_id === "string" ? body.store_id.trim() : "";
+    const session = getRequestSession(req);
+    if (session && storeId && session.store_id !== storeId) {
+      res.status(403).json({ ok: false, error: "Access denied for this store." });
+      return;
+    }
+    const phone = normalizeBDPhoneServer(body?.phone ?? session?.phone ?? "");
+    const rawName = typeof body?.name === "string" ? body.name.trim() : "";
+    const rawAddress = typeof body?.address === "string" ? body.address.trim() : undefined;
 
-    if (!supabase || !storeId || !phone) {
+    if (!supabase || !storeId || phone.length < 10) {
       res.status(400).json({
         ok: false,
-        error: "Missing Supabase connection, store_id, or customer phone.",
+        error: "Missing Supabase connection, store_id, or valid customer phone.",
       });
       return;
     }
 
     try {
-      const { data: existingRows } = await supabase
-        .from("store_customers")
-        .select("*")
-        .eq("store_id", storeId);
-
-      const rows = Array.isArray(existingRows)
-        ? (existingRows as Record<string, unknown>[])
-        : [];
-      const matched = rows.find((row) => {
-        const raw =
-          (typeof row.phone === "string" && row.phone) ||
-          (typeof row.mobile === "string" && row.mobile) ||
-          "";
-        const norm = normalizeServerPhone(raw);
-        return Boolean(norm) && (norm === phone || norm.slice(-10) === phone.slice(-10));
+      const canUpdateExisting = Boolean(
+        session &&
+          session.store_id === storeId &&
+          phonesMatchServer(session.phone, phone)
+      );
+      const result = await upsertStoreCustomerInSupabase(supabase, {
+        store_id: storeId,
+        name: rawName || undefined,
+        phone,
+        email: typeof body?.email === "string" ? body.email.trim() : undefined,
+        district: typeof body?.district === "string" ? body.district.trim() : undefined,
+        address: rawAddress,
+        allowUpdate: canUpdateExisting,
       });
-
-      if (matched && matched.id) {
-        const { error: updErr } = await supabase
-          .from("store_customers")
-          .update({ name, phone, address })
-          .eq("id", String(matched.id));
-        if (!updErr) {
-          res.json({ ok: true });
-          return;
-        }
-      }
-
-      const { error: insErr } = await supabase
-        .from("store_customers")
-        .insert([{ store_id: storeId, name, phone, address }]);
-      if (insErr) {
-        res.status(400).json({ ok: false, error: insErr.message });
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
         return;
       }
       res.json({ ok: true });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error ? err.message : "Failed to save store customer.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to save store customer." });
     }
   });
 
   app.delete("/api/store-customers", async (req, res) => {
-    const supabase = getServerSupabase();
-    const storeId =
+    const requestedStoreId =
       typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
-    const phone =
-      typeof req.body?.phone === "string" ? normalizeServerPhone(req.body.phone) : "";
-    if (!supabase || !storeId || !phone) {
-      res.status(400).json({ ok: false, error: "Missing store_id or customer phone." });
+    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
+    if (!session) return;
+
+    const supabase = getServerSupabase();
+    const requestedPhone = normalizeBDPhoneServer(req.body?.phone ?? session.phone);
+    if (!supabase || !requestedPhone || !phonesMatchServer(requestedPhone, session.phone)) {
+      res.status(403).json({ ok: false, error: "Access denied." });
       return;
     }
-    const matchesTarget = (raw: unknown): boolean => {
-      const norm = normalizeServerPhone(raw);
-      return Boolean(norm) && (norm === phone || norm.slice(-10) === phone.slice(-10));
-    };
+
+    const matchesTarget = (raw: unknown): boolean => phonesMatchServer(raw, session.phone);
+
     try {
       const { data: custRows } = await supabase
         .from("store_customers")
         .select("*")
-        .eq("store_id", storeId);
-      const custIds = (Array.isArray(custRows) ? (custRows as Record<string, unknown>[]) : [])
-        .filter((r) => matchesTarget(r.phone ?? r.mobile ?? r.customer_phone))
+        .eq("store_id", session.store_id);
+      const matchedCustRows = (Array.isArray(custRows) ? (custRows as Record<string, unknown>[]) : [])
+        .filter((r) => matchesTarget(r.phone ?? r.mobile ?? r.customer_phone));
+      const custIds = matchedCustRows
         .map((r) => (typeof r.id === "string" ? r.id : ""))
         .filter(Boolean);
+      const avatarUrls = new Set<string>();
+      const authRecord = findCustomerAuthById(session.store_id, session.sub);
+      if (authRecord?.avatarUrl?.trim()) {
+        avatarUrls.add(authRecord.avatarUrl.trim());
+      }
+      for (const row of matchedCustRows) {
+        if (typeof row.avatar_url === "string" && row.avatar_url.trim()) {
+          avatarUrls.add(row.avatar_url.trim());
+        } else if (typeof row.avatar === "string" && row.avatar.trim()) {
+          avatarUrls.add(row.avatar.trim());
+        }
+      }
       if (custIds.length > 0) {
         const { error } = await supabase
           .from("store_customers")
           .delete()
-          .eq("store_id", storeId)
+          .eq("store_id", session.store_id)
           .in("id", custIds);
         if (error) {
           res.status(400).json({ ok: false, error: error.message });
@@ -1806,7 +3563,7 @@ async function startServer() {
       const { data: msgRows } = await supabase
         .from("store_messages")
         .select("*")
-        .eq("store_id", storeId);
+        .eq("store_id", session.store_id);
       const msgIds = (Array.isArray(msgRows) ? (msgRows as Record<string, unknown>[]) : [])
         .filter((r) => matchesTarget(r.customer_phone ?? r.phone))
         .map((r) => (typeof r.id === "string" ? r.id : ""))
@@ -1815,7 +3572,7 @@ async function startServer() {
         const { error } = await supabase
           .from("store_messages")
           .delete()
-          .eq("store_id", storeId)
+          .eq("store_id", session.store_id)
           .in("id", msgIds);
         if (error) {
           res.status(400).json({ ok: false, error: error.message });
@@ -1826,7 +3583,7 @@ async function startServer() {
       const { data: notifRows } = await supabase
         .from("store_notifications")
         .select("*")
-        .eq("store_id", storeId);
+        .eq("store_id", session.store_id);
       const notifIds = (Array.isArray(notifRows) ? (notifRows as Record<string, unknown>[]) : [])
         .filter(
           (r) =>
@@ -1839,7 +3596,7 @@ async function startServer() {
         const { error } = await supabase
           .from("store_notifications")
           .delete()
-          .eq("store_id", storeId)
+          .eq("store_id", session.store_id)
           .in("id", notifIds);
         if (error) {
           res.status(400).json({ ok: false, error: error.message });
@@ -1847,20 +3604,34 @@ async function startServer() {
         }
       }
 
+      if (avatarUrls.size > 0) {
+        const byBucket = new Map<string, string[]>();
+        for (const url of avatarUrls) {
+          const parsed = parseStorageObjectPath(url);
+          if (!parsed) continue;
+          const list = byBucket.get(parsed.bucket) || [];
+          list.push(parsed.path);
+          byBucket.set(parsed.bucket, list);
+        }
+        for (const [bucket, paths] of byBucket.entries()) {
+          await supabase.storage.from(bucket).remove(paths).catch(() => {});
+        }
+      }
+
+      deleteCustomerAuthByPhone(session.store_id, session.phone);
+      clearSessionCookie(req, res);
       res.json({ ok: true });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error ? err.message : "Failed to delete customer data.",
-      });
+    } catch {
+      res.status(500).json({ ok: false, error: "Failed to delete customer data." });
     }
   });
 
+  // =========================================================================
   // Server-side Honest Visual Image Search endpoint using Gemini Vision
+  // =========================================================================
   app.post("/api/image-search", async (req, res) => {
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
+      const apiKey = (process.env.GEMINI_API_KEY || "").trim();
       if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
         res.status(503).json({
           error: "Visual search AI key not configured.",
@@ -1884,6 +3655,7 @@ async function startServer() {
           ? mimeType
           : "image/jpeg";
 
+      const modelId = (process.env.GEMINI_IMAGE_SEARCH_MODEL || "gemini-4-hydrogen").trim();
       const ai = new GoogleGenAI({
         apiKey,
         httpOptions: {
@@ -1914,7 +3686,7 @@ RULES:
 4. "relatedProductIds": Provide up to 6 catalog IDs ranked by visual, color, material, or category similarity (do not repeat IDs already in exactMatchIds).`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-4-hydrogen",
+        model: modelId,
         contents: {
           parts: [
             {
@@ -2003,7 +3775,9 @@ RULES:
     }
   });
 
-  // Platform Settings Endpoint (fetches cached AI Assistant logo URL)
+  // =========================================================================
+  // Platform Settings Endpoint
+  // =========================================================================
   app.get("/api/platform-settings", async (_req, res) => {
     setNoCacheHeaders(res);
     const supabase = getServerSupabase();
@@ -2031,48 +3805,231 @@ RULES:
     }
   });
 
-  // Isolated Customer AI Shopping Assistant Gateway Proxy (ZERO fake AI replies)
+  // =========================================================================
+  // AI Assistant Gateway Proxy (verified seller auth + customer-friendly 503)
+  // =========================================================================
   app.post("/api/ai-assistant", async (req, res) => {
     setNoCacheHeaders(res);
-    const { role, store_id, message, history, language } = (req.body || {}) as {
-      role?: string;
-      store_id?: string;
-      message?: string;
-      history?: Array<{ role: string; content: string }>;
-      language?: string;
+    const body = (
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {}
+    ) as {
+      role?: unknown;
+      store_id?: unknown;
+      message?: unknown;
+      history?: unknown;
+      language?: unknown;
+      lang?: unknown;
+      action?: unknown;
+      action_id?: unknown;
     };
 
-    if (!store_id || typeof store_id !== "string" || !store_id.trim()) {
-      res.status(400).json({
-        ok: false,
-        error: "Missing active store_id.",
-      });
+    const rawLang =
+      typeof body.lang === "string"
+        ? body.lang
+        : typeof body.language === "string"
+        ? body.language
+        : "";
+    const lang: "bn" | "en" =
+      rawLang.trim().toLowerCase() === "bn" ? "bn" : "en";
+    const requestedRole =
+      typeof body.role === "string" ? body.role.trim().toLowerCase() : "customer";
+    const isSeller = requestedRole === "seller";
+    const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    const action =
+      body.action === "confirm" || body.action === "cancel"
+        ? body.action
+        : undefined;
+    const actionId =
+      typeof body.action_id === "string" ? body.action_id.trim() : "";
+
+    if (!storeId) {
+      res.status(400).json({ ok: false, error: "Missing active store_id." });
       return;
     }
-    if (!message || typeof message !== "string" || !message.trim()) {
-      res.status(400).json({
-        ok: false,
-        error: "Message is required.",
-      });
+
+    let sellerUserId = "";
+    let sellerStoreName = "";
+
+    if (isSeller) {
+      const authHeader =
+        typeof req.headers.authorization === "string"
+          ? req.headers.authorization.trim()
+          : "";
+      const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader);
+      const accessToken = bearerMatch ? bearerMatch[1].trim() : "";
+      if (!accessToken) {
+        res.status(401).json({
+          ok: false,
+          error:
+            lang === "bn"
+              ? "সেলার এআই অ্যাসিস্ট্যান্ট ব্যবহার করতে অনুগ্রহ করে লগইন করুন।"
+              : "Seller authentication required.",
+        });
+        return;
+      }
+
+      const supabase = getServerSupabase();
+      if (!supabase) {
+        res.status(503).json({
+          ok: false,
+          notDeployed: true,
+          error:
+            lang === "bn"
+              ? "সার্ভার কনফিগারেশন অনুপস্থিত থাকায় সেলার এআই অ্যাসিস্ট্যান্ট সাময়িকভাবে অনুপলব্ধ।"
+              : "Seller AI assistant is temporarily unavailable because the server backend is not configured.",
+        });
+        return;
+      }
+
+      const { data: userData, error: authErr } =
+        await supabase.auth.getUser(accessToken);
+      const user = userData?.user;
+      if (authErr || !user?.id) {
+        res.status(401).json({
+          ok: false,
+          error:
+            lang === "bn"
+              ? "অবৈধ বা মেয়াদোত্তীর্ণ সেলার সেশন। অনুগ্রহ করে আবার লগইন করুন।"
+              : "Invalid or expired seller session. Please sign in again.",
+        });
+        return;
+      }
+
+      const { data: storeRow, error: storeErr } = await supabase
+        .from("stores")
+        .select("id, owner_id, user_id, name")
+        .eq("id", storeId)
+        .maybeSingle();
+
+      if (storeErr) {
+        const isInvalidUuid = storeErr.code === "22P02";
+        res.status(isInvalidUuid ? 400 : 500).json({
+          ok: false,
+          error: isInvalidUuid
+            ? lang === "bn"
+              ? "অবৈধ স্টোর আইডি।"
+              : "Invalid store_id."
+            : lang === "bn"
+            ? "স্টোরের মালিকানা যাচাই করা যায়নি।"
+            : "Unable to verify store ownership.",
+        });
+        return;
+      }
+
+      if (!storeRow) {
+        res.status(404).json({
+          ok: false,
+          error: lang === "bn" ? "স্টোর পাওয়া যায়নি।" : "Store not found.",
+        });
+        return;
+      }
+
+      const rec = storeRow as Record<string, unknown>;
+      const ownerId =
+        typeof rec.owner_id === "string" && rec.owner_id.trim()
+          ? rec.owner_id.trim()
+          : typeof rec.user_id === "string" && rec.user_id.trim()
+          ? rec.user_id.trim()
+          : "";
+      if (!ownerId || ownerId !== user.id) {
+        res.status(403).json({
+          ok: false,
+          error:
+            lang === "bn"
+              ? "এই স্টোরের জন্য আপনার অনুমতি নেই।"
+              : "Access denied for this store.",
+        });
+        return;
+      }
+
+      sellerUserId = user.id;
+      sellerStoreName = typeof rec.name === "string" ? rec.name.trim() : "";
+
+      if (action) {
+        if (!actionId) {
+          res.status(400).json({
+            ok: false,
+            error: "action_id is required when confirming or cancelling an action.",
+          });
+          return;
+        }
+      } else if (!message) {
+        res.status(400).json({ ok: false, error: "Message is required." });
+        return;
+      }
+    } else if (!message) {
+      res.status(400).json({ ok: false, error: "Message is required." });
       return;
     }
 
     const gatewayUrl = (
+      process.env.MASTAR_AI_GATEWAY_URL ||
       process.env.VEXISO_AI_GATEWAY_URL ||
       process.env.AI_ASSISTANT_EDGE_FUNCTION_URL ||
       ""
     ).trim();
+    const gatewayKey = (
+      process.env.MASTAR_AI_GATEWAY_KEY ||
+      process.env.VEXISO_AI_GATEWAY_KEY ||
+      ""
+    ).trim();
 
-    if (!gatewayUrl) {
+    if (!gatewayUrl || (isSeller && !gatewayKey)) {
       res.status(503).json({
         ok: false,
         notDeployed: true,
-        error:
-          language === "bn"
-            ? "এআই অ্যাসিস্ট্যান্ট লাইভ গেটওয়ে এখনো ডিপ্লয় করা হয়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন অথবা Account → Settings → Help & Support থেকে Live Chat ব্যবহার করুন।"
-            : "The live AI Assistant gateway Edge Function is not deployed yet. Please try again later or use Live Chat inside Account → Settings → Help & Support.",
+        error: isSeller
+          ? lang === "bn"
+            ? "সেলার এআই অ্যাসিস্ট্যান্ট গেটওয়ে এখনো যুক্ত করা হয়নি। সার্ভারে গেটওয়ে URL এবং API কী কনফিগার করুন।"
+            : "Seller AI assistant gateway is not connected yet. Please configure the AI gateway URL and API key on the server."
+          : lang === "bn"
+          ? "এআই অ্যাসিস্ট্যান্ট সাময়িকভাবে অনুপলব্ধ। যেকোনো সহায়তার জন্য আমাদের লাইভ চ্যাটে যোগাযোগ করুন।"
+          : "AI assistant is temporarily unavailable. You can reach us anytime via Live Chat.",
       });
       return;
+    }
+
+    const safeHistory = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (item): item is { role: string; content: string } =>
+              Boolean(item) &&
+              typeof item === "object" &&
+              ((item as Record<string, unknown>).role === "user" ||
+                (item as Record<string, unknown>).role === "assistant") &&
+              typeof (item as Record<string, unknown>).content === "string"
+          )
+          .slice(-12)
+          .map((item) => ({
+            role: item.role,
+            content: item.content.slice(0, 4000),
+          }))
+      : [];
+
+    const upstreamPayload: Record<string, unknown> = {
+      // Never blindly trust req.body.role: only verified sellers get role "seller"
+      role: isSeller ? "seller" : "customer",
+      store_id: storeId,
+      history: safeHistory,
+      language: lang,
+      lang,
+    };
+
+    if (isSeller) {
+      upstreamPayload.seller_user_id = sellerUserId;
+      upstreamPayload.store_name = sellerStoreName;
+      if (action) {
+        upstreamPayload.action = action;
+        upstreamPayload.action_id = actionId;
+      }
+      if (message) {
+        upstreamPayload.message = message;
+      }
+    } else {
+      upstreamPayload.message = message;
     }
 
     try {
@@ -2080,35 +4037,40 @@ RULES:
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(process.env.VEXISO_AI_GATEWAY_KEY
-            ? { Authorization: `Bearer ${process.env.VEXISO_AI_GATEWAY_KEY}` }
-            : {}),
+          ...(gatewayKey ? { Authorization: `Bearer ${gatewayKey}` } : {}),
         },
-        body: JSON.stringify({
-          role: role === "customer" ? "customer" : "customer",
-          store_id: store_id.trim(),
-          message: message.trim(),
-          history: Array.isArray(history) ? history.slice(-12) : [],
-          language: language === "bn" ? "bn" : "en",
-        }),
+        body: JSON.stringify(upstreamPayload),
       });
-      const data = await upstream.json().catch(() => ({}));
-      if (!upstream.ok) {
-        res.status(upstream.status).json({
+      const rawData = await upstream.json().catch(() => ({}));
+      const dataObj =
+        rawData && typeof rawData === "object" && !Array.isArray(rawData)
+          ? (rawData as Record<string, unknown>)
+          : {};
+      if (!upstream.ok || dataObj.ok === false) {
+        res.status(!upstream.ok ? upstream.status : 502).json({
           ok: false,
           error:
-            (data && typeof data.error === "string" && data.error) ||
-            "AI Assistant gateway returned an error.",
+            (typeof dataObj.error === "string" && dataObj.error) ||
+            (isSeller
+              ? "Seller AI assistant is temporarily unavailable. Please try again shortly."
+              : "AI assistant is temporarily unavailable. Please try again later."),
         });
         return;
       }
-      res.json({ ok: true, ...data });
+      res.json({ ...dataObj, ok: true });
     } catch {
       res.status(502).json({
         ok: false,
-        error: "Could not reach AI Assistant gateway service.",
+        error: isSeller
+          ? "Could not reach the seller AI assistant gateway right now. Please try again shortly."
+          : "Could not reach AI assistant right now. Please try Live Chat.",
       });
     }
+  });
+
+  // Return JSON 404 for any unmatched /api/* route (never fall through to SPA index.html)
+  app.all("/api/*", (_req, res) => {
+    res.status(404).json({ ok: false, error: "API endpoint not found." });
   });
 
   if (!isProd) {
@@ -2119,7 +4081,9 @@ RULES:
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, "dist");
+    const distPath = fs.existsSync(path.join(__dirname, "index.html"))
+      ? __dirname
+      : path.resolve(__dirname, "dist");
     app.use(express.static(distPath));
     app.get("*", (_req, res) => {
       res.sendFile(path.join(distPath, "index.html"));

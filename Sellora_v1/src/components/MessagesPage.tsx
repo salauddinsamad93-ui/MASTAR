@@ -286,8 +286,8 @@ export default function MessagesPage({
     return handle ? `https://t.me/${handle}` : null;
   }, [store.telegramNumber, store.supportLinks?.telegram]);
 
-  // Guest identity fallback if user is not signed in
-  const guestStorageKey = `vexiso_chat_guest_${store.slug || store.id || "default"}`;
+  // Guest identity fallback if user is not signed in (matches App.tsx getGuestChatStorageKey)
+  const guestStorageKey = `mastar_chat_guest_${(store.slug || store.id || "default").trim().toLowerCase()}`;
   const [guestName, setGuestName] = useState(() => {
     try {
       const raw = localStorage.getItem(guestStorageKey);
@@ -380,11 +380,28 @@ export default function MessagesPage({
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [draftText, effectiveSurface]);
 
-  const handleSaveGuestIdentity = (e: React.FormEvent) => {
+  const [guestError, setGuestError] = useState("");
+  const forceCloseDeleteMsgRef = useRef(false);
+
+  const handleSaveGuestIdentity = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = guestName.trim();
-    const cleanPhone = guestPhone.replace(/[^\d]/g, "");
-    if (!cleanName || cleanPhone.length < 10) return;
+    const digits = guestPhone.replace(/[^\d]/g, "");
+    const cleanPhone =
+      digits.startsWith("00880") && digits.length === 15
+        ? `0${digits.slice(5)}`
+        : digits.startsWith("880") && digits.length === 13
+        ? `0${digits.slice(3)}`
+        : digits;
+    if (!cleanName || !/^01[3-9]\d{8}$/.test(cleanPhone)) {
+      setGuestError(
+        language === "bn"
+          ? "অনুগ্রহ করে আপনার নাম এবং সঠিক ১১-ডিজিট মোবাইল নম্বর দিন।"
+          : "Please enter your name and a valid 11-digit mobile number."
+      );
+      return;
+    }
+    setGuestError("");
     setGuestName(cleanName);
     setGuestPhone(cleanPhone);
     setEditingGuest(false);
@@ -395,6 +412,19 @@ export default function MessagesPage({
       );
     } catch {
       // ignore
+    }
+    try {
+      await fetch("/api/messages/guest", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_id: store.id,
+          customer_phone: cleanPhone,
+        }),
+      });
+    } catch {
+      // non-blocking
     }
     onUpdateGuestChatIdentity?.({ name: cleanName, phone: cleanPhone });
   };
@@ -429,7 +459,8 @@ export default function MessagesPage({
     "messages-delete-chat-confirm",
     Boolean(confirmDeleteMsg),
     () => {
-      if (!isDeletingMsg) {
+      if (forceCloseDeleteMsgRef.current || !isDeletingMsg) {
+        forceCloseDeleteMsgRef.current = false;
         setConfirmDeleteMsg(null);
       }
     },
@@ -446,6 +477,7 @@ export default function MessagesPage({
         setDeleteMsgError(res.errorMessage || "Failed to delete message.");
         return;
       }
+      forceCloseDeleteMsgRef.current = true;
       closeDeleteMsgLayer();
     } finally {
       setIsDeletingMsg(false);
@@ -495,7 +527,7 @@ export default function MessagesPage({
     store.name?.trim() || (language === "bn" ? "বিক্রেতা" : "Seller");
 
   return (
-    <main className="w-full max-w-4xl mx-auto px-3 sm:px-5 py-4 sm:py-6 min-h-[65dvh] space-y-3.5 overflow-x-clip">
+    <main className="w-full max-w-4xl mx-auto px-3 sm:px-5 pt-4 sm:pt-6 pb-24 md:pb-8 min-h-[65dvh] space-y-3.5 overflow-x-clip">
       {onBack && (
         <div className="bg-white rounded-xl border border-zinc-200/80 px-3.5 py-2.5 flex items-center gap-3 shadow-xs">
           <button
@@ -640,31 +672,46 @@ export default function MessagesPage({
           {needsGuestIdentity && (
             <form
               onSubmit={handleSaveGuestIdentity}
-              className="px-4 py-3 bg-amber-50/70 border-b border-amber-200/70 space-y-2"
+              noValidate
+              className="px-4 py-3 bg-amber-50/70 dark:bg-amber-950/40 border-b border-amber-200/70 dark:border-amber-800/60 space-y-2"
             >
-              <p className="text-xs font-semibold text-amber-950">
+              <p className="text-xs font-semibold text-amber-950 dark:text-amber-100">
                 {t.liveChatGuestPrompt}
               </p>
+              {guestError && (
+                <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
+                  {guestError}
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <input
                   type="text"
                   value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
+                  onChange={(e) => {
+                    setGuestName(e.target.value);
+                    if (guestError) setGuestError("");
+                  }}
                   placeholder={t.liveChatYourName}
-                  required
-                  className="sm:col-span-5 h-9 px-3 rounded-lg border border-zinc-300 bg-white text-xs sm:text-sm text-zinc-900 focus:border-brand outline-none"
+                  className="sm:col-span-5 h-9 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:border-brand outline-none"
                 />
                 <input
                   type="tel"
-                  inputMode="numeric"
-                  maxLength={11}
+                  inputMode="tel"
+                  maxLength={15}
                   value={guestPhone}
-                  onChange={(e) =>
-                    setGuestPhone(e.target.value.replace(/[^\d]/g, ""))
-                  }
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^\d]/g, "");
+                    const normalized =
+                      digits.startsWith("00880") && digits.length === 15
+                        ? `0${digits.slice(5)}`
+                        : digits.startsWith("880") && digits.length === 13
+                        ? `0${digits.slice(3)}`
+                        : digits.slice(0, 14);
+                    setGuestPhone(normalized);
+                    if (guestError) setGuestError("");
+                  }}
                   placeholder={t.liveChatYourPhone}
-                  required
-                  className="sm:col-span-5 h-9 px-3 rounded-lg border border-zinc-300 bg-white text-xs sm:text-sm font-mono text-zinc-900 focus:border-brand outline-none"
+                  className="sm:col-span-5 h-9 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm font-mono text-zinc-900 dark:text-zinc-100 focus:border-brand outline-none"
                 />
                 <button
                   type="submit"
@@ -677,7 +724,13 @@ export default function MessagesPage({
           )}
 
           {/* Scrollable Message Bubbles */}
-          <div className="h-[52vh] min-h-[300px] max-h-[520px] overflow-y-auto bg-[#f5f6f8] p-3.5 sm:p-4 space-y-2.5">
+          <div
+            className={`${
+              needsGuestIdentity
+                ? "h-[24vh] min-h-[140px] sm:h-[42vh]"
+                : "h-[40vh] min-h-[200px] sm:h-[52vh]"
+            } max-h-[520px] overflow-y-auto bg-[#f5f6f8] dark:bg-[#0f1216] p-3 sm:p-4 space-y-2.5`}
+          >
             {sortedChatMessages.length === 0 ? (
               store.autoWelcomeMessage?.trim() ? (
                 <div className="space-y-4">

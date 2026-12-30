@@ -1,9 +1,9 @@
 -- =============================================================================
--- MASTAR (Vexiso Seller Admin Panel + Sellora Storefront)
+-- MASTAR (MASTAR WEB SELLER + MASTAR Storefront)
 -- Initial Supabase PostgreSQL Schema, RLS Policies, Storage Buckets & Seed Data
 -- =============================================================================
 -- Generated from:
---   - vexiso-seller/src/lib/supabase.ts & src/types/vexiso.ts
+--   - vexiso-seller/src/lib/supabase.ts & src/types/mastar.ts
 --   - Sellora_v1/src/lib/supabase.ts, src/types/store.ts & server.ts
 --
 -- SECURITY NOTE:
@@ -521,7 +521,7 @@ create table if not exists public.platform_settings (
   nagad_number text not null default '',
   rocket_number text not null default '',
   payment_instructions text not null default '',
-  platform_name text not null default 'Vexiso',
+  platform_name text not null default 'MASTAR',
   platform_logo_url text,
   platform_brand_color text default '#0F766E',
   support_whatsapp text,
@@ -1147,9 +1147,9 @@ insert into public.platform_settings (
 )
 values (
   'main',
-  'Vexiso',
+  'MASTAR',
   '#0F766E',
-  'Welcome to Vexiso Seller Admin Panel!',
+  'Welcome to MASTAR WEB SELLER!',
   'Send payment via bKash/Nagad/Rocket and submit your Transaction ID.'
 )
 on conflict (id) do nothing;

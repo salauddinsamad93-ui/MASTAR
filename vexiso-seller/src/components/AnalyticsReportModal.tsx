@@ -23,8 +23,8 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { formatDateTime, formatTaka, getCategoryLabel, ORDER_STATUS_META } from '../lib/i18n';
-import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { formatDateTime, formatTaka, getCategoryLabel, ORDER_STATUS_META, toBengaliDigits } from '../lib/i18n';
+import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import {
   getOrderChannel,
   KpiReportType,
@@ -32,7 +32,7 @@ import {
   OrderChannel,
   OrderRecord,
   ProductRecord,
-} from '../types/vexiso';
+} from '../types/mastar';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface AnalyticsReportModalProps {
@@ -109,77 +109,19 @@ const REPORT_META: Record<
   },
 };
 
-export function estimateOrderSales(order: OrderRecord): number {
-  if (order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded') return 0;
-  const items = Array.isArray(order.items) ? order.items : [];
-  if (items.length > 0) {
-    return Math.round(
-      items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0)
-    );
-  }
-  if (typeof order.subtotal === 'number' && order.subtotal > 0) {
-    return Math.round(order.subtotal);
-  }
-  return Math.round(
-    Math.max(
-      0,
-      Number(order.total_amount || 0) -
-        Number(order.delivery_charge || 0) +
-        Number(order.discount_amount || 0)
-    )
-  );
-}
+import {
+  estimateOrderCost,
+  estimateOrderDiscount,
+  estimateOrderProfit,
+  estimateOrderSales,
+} from '../lib/analyticsMath';
 
-export function estimateOrderDiscount(order: OrderRecord): number {
-  if (order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded') return 0;
-  return Math.round(Math.max(0, Number(order.discount_amount || 0)));
-}
-
-export function estimateOrderCost(
-  order: OrderRecord,
-  productMap: Map<string, ProductRecord>
-): number {
-  if (order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded') return 0;
-  const items = Array.isArray(order.items) ? order.items : [];
-  if (items.length === 0) {
-    return Math.round(estimateOrderSales(order) * 0.75);
-  }
-  let cost = 0;
-  for (const item of items) {
-    const matched =
-      (item.product_id && productMap.get(item.product_id)) ||
-      Array.from(productMap.values()).find(
-        (p) => p.title.toLowerCase() === (item.title || '').toLowerCase()
-      );
-    const qty = Number(item.quantity || 1);
-    const sellPrice = Number(item.price || matched?.selling_price || 0);
-    const rawCost =
-      matched?.buying_price ??
-      matched?.cost_price ??
-      matched?.purchase_price ??
-      matched?.cost;
-    if (
-      rawCost != null &&
-      Number.isFinite(Number(rawCost)) &&
-      Number(rawCost) >= 0
-    ) {
-      cost += Number(rawCost) * qty;
-    } else {
-      cost += sellPrice * qty * 0.75;
-    }
-  }
-  return Math.round(cost);
-}
-
-export function estimateOrderProfit(
-  order: OrderRecord,
-  productMap: Map<string, ProductRecord>
-): number {
-  if (order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded') return 0;
-  return Math.round(
-    estimateOrderSales(order) - estimateOrderCost(order, productMap) - estimateOrderDiscount(order)
-  );
-}
+export {
+  estimateOrderCost,
+  estimateOrderDiscount,
+  estimateOrderProfit,
+  estimateOrderSales,
+};
 
 function toInputDateString(date: Date): string {
   const y = date.getFullYear();
@@ -227,9 +169,9 @@ function formatCompactAxisTick(value: number, isCurrency: boolean): string {
 function formatHourBucket(hour: number, lang: Language): string {
   if (lang === 'bn') {
     if (hour === 0) return '১২ রাত';
-    if (hour < 12) return `${hour} সকাল`;
+    if (hour < 12) return `${toBengaliDigits(hour)} সকাল`;
     if (hour === 12) return '১২ দুপুর';
-    return `${hour - 12} বিকাল`;
+    return `${toBengaliDigits(hour - 12)} বিকাল`;
   }
   if (hour === 0) return '12 AM';
   if (hour < 12) return `${hour} AM`;
@@ -284,6 +226,7 @@ export function AnalyticsReportModal({
 
   const { stepBack } = useBackNav();
   useBackLayer(Boolean(confirmTarget), () => setConfirmTarget(null));
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open || confirmTarget || deleting) return;
@@ -593,8 +536,8 @@ export function AnalyticsReportModal({
   if (!open) return null;
 
   const isCurrency = reportType === 'revenue' || reportType === 'profit';
-  const gradientId = `vexiso-area-primary-${reportType}`;
-  const secondaryGradientId = `vexiso-area-secondary-${reportType}`;
+  const gradientId = `mastar-area-primary-${reportType}`;
+  const secondaryGradientId = `mastar-area-secondary-${reportType}`;
 
   const rangeHeading = `${formatShortDate(startDate, lang)} – ${formatShortDate(endDate, lang)}`;
 
@@ -1072,7 +1015,7 @@ export function AnalyticsReportModal({
                                 setConfirmTarget({ kind: 'product', id: p.id, label: p.title })
                               }
                               aria-label={`Delete ${p.title}`}
-                              className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                              className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1144,7 +1087,7 @@ export function AnalyticsReportModal({
                               })
                             }
                             aria-label={`Delete order ${o.id}`}
-                            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>

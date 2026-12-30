@@ -90,6 +90,7 @@ const STOPWORDS = new Set([
   "রঙ",
 ]);
 
+const MAX_FINGERPRINT_CACHE_SIZE = 150;
 const fingerprintCache = new Map<string, Promise<ImageFingerprint | null>>();
 
 /**
@@ -268,7 +269,12 @@ export function extractImageFingerprint(
   }
 
   const cached = fingerprintCache.get(cleanSrc);
-  if (cached) return cached;
+  if (cached) {
+    // Refresh insertion order for simple LRU eviction
+    fingerprintCache.delete(cleanSrc);
+    fingerprintCache.set(cleanSrc, cached);
+    return cached;
+  }
 
   const task = new Promise<ImageFingerprint | null>((resolve) => {
     let settled = false;
@@ -294,6 +300,18 @@ export function extractImageFingerprint(
     img.src = cleanSrc;
   });
 
+  // Never keep failed/timed-out null results cached forever so transient failures can retry
+  task.then((result) => {
+    if (result === null && fingerprintCache.get(cleanSrc) === task) {
+      fingerprintCache.delete(cleanSrc);
+    }
+  });
+
+  while (fingerprintCache.size >= MAX_FINGERPRINT_CACHE_SIZE) {
+    const oldestKey = fingerprintCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    fingerprintCache.delete(oldestKey);
+  }
   fingerprintCache.set(cleanSrc, task);
   return task;
 }
@@ -359,7 +377,6 @@ export function tokenizeText(raw: string): string[] {
   for (const part of parts) {
     const clean = part.trim();
     if (clean.length < 2) continue;
-    if (/^\d+$/.test(clean) && clean.length < 2) continue;
     if (STOPWORDS.has(clean)) continue;
     if (!seen.has(clean)) {
       seen.add(clean);

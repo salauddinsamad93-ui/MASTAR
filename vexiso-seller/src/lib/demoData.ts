@@ -12,7 +12,7 @@ import {
   hardDeleteDemoReview,
   upsertStoreProduct,
 } from './supabase';
-import { OrderRecord, OrderStatus, ProductRecord, ReviewRecord } from '../types/vexiso';
+import { OrderRecord, OrderStatus, ProductRecord, ReviewRecord } from '../types/mastar';
 
 // Crisp local inline SVG studio illustrations for items #7 and #8 (zero external URLs)
 const POWERBANK_SVG_DATA = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -41,7 +41,7 @@ const DEMO_PRODUCT_TITLES = [
 ];
 
 function demoStorageKey(storeId: string): string {
-  return `vexiso_demo_registry_${storeId}`;
+  return `mastar_demo_registry_${storeId}`;
 }
 
 export function loadDemoRegistry(storeId: string): DemoRegistry {

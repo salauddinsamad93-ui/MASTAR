@@ -135,6 +135,7 @@ export default function ProductVideoPlayer({
   const t = getTranslations(language);
   const instanceId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const wasNativeFsRef = useRef(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState(false);
   const isFullscreen = isNativeFullscreen || isCssFullscreen;
@@ -166,6 +167,7 @@ export default function ProductVideoPlayer({
   }, []);
 
   const handlePopCloseFullscreen = useCallback(() => {
+    wasNativeFsRef.current = false;
     setIsCssFullscreen(false);
     setIsNativeFullscreen(false);
     void exitNativeFullscreenIfActive();
@@ -185,13 +187,13 @@ export default function ProductVideoPlayer({
       };
       const fsEl = document.fullscreenElement || doc.webkitFullscreenElement;
       const activeHere = Boolean(fsEl && fsEl === wrapperRef.current);
-      setIsNativeFullscreen((prev) => {
-        if (prev && !activeHere) {
-          // Native fullscreen exited externally (e.g., ESC key) -> pop history layer if still open
-          closeFsLayer();
-        }
-        return activeHere;
-      });
+      const wasActive = wasNativeFsRef.current;
+      wasNativeFsRef.current = activeHere;
+      setIsNativeFullscreen(activeHere);
+      if (wasActive && !activeHere) {
+        // Native fullscreen exited externally (e.g., ESC key) -> pop history layer once
+        closeFsLayer();
+      }
     };
 
     document.addEventListener("fullscreenchange", handleFsChange);
@@ -229,7 +231,10 @@ export default function ProductVideoPlayer({
       enteredNative = false;
     }
 
-    if (!enteredNative) {
+    if (enteredNative) {
+      wasNativeFsRef.current = true;
+      setIsNativeFullscreen(true);
+    } else {
       setIsCssFullscreen(true);
     }
   };
