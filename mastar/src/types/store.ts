@@ -468,6 +468,12 @@ export type HomepageSectionKey =
   | "just_for_you"
   | `custom:${string}`;
 
+export type StorefrontThemePresetId =
+  | "nordic"
+  | "heritage"
+  | "kinetic"
+  | "precision";
+
 export interface HomepageSectionConfig {
   key: HomepageSectionKey;
   visible: boolean;
@@ -533,6 +539,7 @@ export interface StoreInfo {
   freeCancelEnabled?: boolean;
   freeCancelHours?: number;
   primaryColor?: string;
+  themePreset?: StorefrontThemePresetId;
   returnPolicyEnabled: boolean;
   customReturnPolicy?: string;
   customRefundPolicy?: string;

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -82,9 +82,11 @@ import {
   normalizeHeroBanners,
   normalizePaymentConfig,
   normalizeSectionOrder,
+  normalizeStorefrontThemePreset,
   normalizeSupportLinks,
   parseCustomCategoriesField,
   ProductRecord,
+  StorefrontThemePresetId,
   StoreRecord,
   SupportLinksConfig,
 } from '../types/mastar';
@@ -140,12 +142,89 @@ const BUILTIN_SECTION_LABELS: Record<
 };
 
 const BRAND_PRESETS = [
+  '#111113', // Nordic Ink
+  '#C85A28', // Warm Heritage Terracotta
+  '#1E40AF', // Precision Tech Blue
   '#0F766E', // MASTAR Teal
   '#E11D48', // Crimson Commerce
-  '#EA580C', // MASTAR Tangerine
-  '#1D4ED8', // Royal Blue
-  '#111827', // Monochrome Slate
   '#15803D', // Heritage Green
+];
+
+const STOREFRONT_THEME_PRESETS: {
+  id: StorefrontThemePresetId;
+  nameEn: string;
+  nameBn: string;
+  descEn: string;
+  descBn: string;
+  defaultPrimary: string;
+  swatches: {
+    canvas: string;
+    surface: string;
+    ink: string;
+    sale: string;
+    trust: string;
+  };
+}[] = [
+  {
+    id: 'nordic',
+    nameEn: 'Nordic Gallery',
+    nameBn: 'নর্ডিক গ্যালারি',
+    descEn: 'Minimal luxury & crisp neutrals',
+    descBn: 'মিনিমাল ও পরিচ্ছন্ন প্রিমিয়াম লুক',
+    defaultPrimary: '#111113',
+    swatches: {
+      canvas: '#F5F5F7',
+      surface: '#FFFFFF',
+      ink: '#1D1D1F',
+      sale: '#C81E1E',
+      trust: '#15803D',
+    },
+  },
+  {
+    id: 'heritage',
+    nameEn: 'Warm Heritage',
+    nameBn: 'ওয়ার্ম হেরিটেজ',
+    descEn: 'Warm craft for fashion & home',
+    descBn: 'ফ্যাশন ও হোম ব্র্যান্ডের উষ্ণ থিম',
+    defaultPrimary: '#C85A28',
+    swatches: {
+      canvas: '#F5F2EC',
+      surface: '#FCFBF9',
+      ink: '#1C1917',
+      sale: '#B91C1C',
+      trust: '#166534',
+    },
+  },
+  {
+    id: 'kinetic',
+    nameEn: 'Kinetic DTC',
+    nameBn: 'কাইনেটিক ডিটিসি',
+    descEn: 'High-contrast streetwear energy',
+    descBn: 'বোল্ড কনট্রাস্ট স্পোর্টস ও ডিটিসি',
+    defaultPrimary: '#0F0F10',
+    swatches: {
+      canvas: '#F6F6F6',
+      surface: '#FFFFFF',
+      ink: '#0F0F10',
+      sale: '#D01345',
+      trust: '#0D9488',
+    },
+  },
+  {
+    id: 'precision',
+    nameEn: 'Precision Tech',
+    nameBn: 'প্রিসিশন টেক',
+    descEn: 'Crisp slate-blue for gadgets',
+    descBn: 'গ্যাজেট ও ইলেকট্রনিক্সের জন্য',
+    defaultPrimary: '#1E40AF',
+    swatches: {
+      canvas: '#F1F5F9',
+      surface: '#FFFFFF',
+      ink: '#0F172A',
+      sale: '#DC2626',
+      trust: '#059669',
+    },
+  },
 ];
 
 const INTERVAL_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -242,6 +321,26 @@ export function DesignView({
 
   const [logoUrl, setLogoUrl] = useState(store.logo_url || '');
   const [primaryColor, setPrimaryColor] = useState(store.primary_color || DEFAULT_MASTAR_BRAND_COLOR);
+  const persistedThemePreset = normalizeStorefrontThemePreset(
+    existingPayCfgInit.storefront?.theme_preset
+  );
+  const [themePreset, setThemePreset] = useState<StorefrontThemePresetId>(persistedThemePreset);
+  const lastSyncedPresetRef = useRef<{ storeId: string; preset: StorefrontThemePresetId }>({
+    storeId: store.id,
+    preset: persistedThemePreset,
+  });
+  useEffect(() => {
+    const nextPreset = normalizeStorefrontThemePreset(
+      normalizePaymentConfig(store.payment_config).storefront?.theme_preset
+    );
+    if (
+      lastSyncedPresetRef.current.storeId !== store.id ||
+      lastSyncedPresetRef.current.preset !== nextPreset
+    ) {
+      lastSyncedPresetRef.current = { storeId: store.id, preset: nextPreset };
+      setThemePreset(nextPreset);
+    }
+  }, [store.id, store.payment_config]);
   const [customDomain, setCustomDomain] = useState(store.custom_domain || '');
   const initialSupport = normalizeSupportLinks(store);
 
@@ -841,6 +940,7 @@ export function DesignView({
       },
       storefront: {
         ...existingPayCfg.storefront,
+        theme_preset: themePreset,
         announcement_enabled: announcementEnabled,
         announcement_text: announcementText.trim(),
         announcement_direction: announcementDirection,
@@ -1387,6 +1487,113 @@ export function DesignView({
                 ? 'দোকানের রঙ, লোগো ও টপ অ্যানাউন্সমেন্ট স্ক্রোলিং ডিরেকশন সেট করুন'
                 : 'Configure your brand color, logo, custom domain, and announcement marquee direction'}
             </p>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {lang === 'bn' ? 'স্টোরফ্রন্ট থিম প্রিসেট' : 'Storefront Theme Preset'}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn'
+                  ? 'আপনার দোকানের সামগ্রিক রঙ ও স্টাইল বাছাই করুন (আপনার কাস্টম ব্র্যান্ড কালার অক্ষুণ্ণ থাকবে)'
+                  : 'Choose the overall canvas, surface & typography style. Your custom brand color stays applied.'}
+              </p>
+            </div>
+            {(() => {
+              const activePresetObj = STOREFRONT_THEME_PRESETS.find((p) => p.id === themePreset);
+              if (
+                !activePresetObj ||
+                activePresetObj.defaultPrimary.toLowerCase() === primaryColor.toLowerCase()
+              ) {
+                return null;
+              }
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrimaryColor(activePresetObj.defaultPrimary);
+                    setSavedNotice(false);
+                  }}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                >
+                  {lang === 'bn'
+                    ? `প্রিসেট কালার ব্যবহার করুন (${activePresetObj.defaultPrimary})`
+                    : `Use preset accent (${activePresetObj.defaultPrimary})`}
+                </button>
+              );
+            })()}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            {STOREFRONT_THEME_PRESETS.map((preset) => {
+              const selected = themePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setThemePreset(preset.id);
+                    setSavedNotice(false);
+                  }}
+                  aria-pressed={selected}
+                  className={`text-left rounded-xl border p-3 transition-all cursor-pointer space-y-2.5 ${
+                    selected
+                      ? 'border-slate-900 dark:border-slate-100 ring-2 ring-slate-900/15 dark:ring-slate-100/20 bg-slate-50/70 dark:bg-slate-800/80'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500'
+                  }`}
+                >
+                  {/* Mini Storefront Palette Preview */}
+                  <div
+                    className="h-12 rounded-lg p-2 border border-black/10 flex flex-col justify-between"
+                    style={{ backgroundColor: preset.swatches.canvas }}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className="h-2.5 w-10 rounded-full"
+                        style={{ backgroundColor: preset.swatches.ink }}
+                      />
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-white/60"
+                        style={{ backgroundColor: preset.defaultPrimary }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="h-3.5 flex-1 rounded-sm border border-black/5"
+                        style={{ backgroundColor: preset.swatches.surface }}
+                      />
+                      <span
+                        className="h-3.5 w-6 rounded-full"
+                        style={{ backgroundColor: preset.swatches.sale }}
+                      />
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: preset.swatches.trust }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {lang === 'bn' ? preset.nameBn : preset.nameEn}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                        {lang === 'bn' ? preset.descBn : preset.descEn}
+                      </p>
+                    </div>
+                    {selected && (
+                      <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 

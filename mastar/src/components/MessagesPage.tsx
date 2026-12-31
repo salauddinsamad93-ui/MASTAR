@@ -599,8 +599,8 @@ export default function MessagesPage({
             <span
               className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center tabular-nums ${
                 activeSurface === "chat"
-                  ? "bg-white text-zinc-950"
-                  : "bg-[#EF4444] text-white"
+                  ? "bg-brand-fg text-brand"
+                  : "bg-sale text-white"
               }`}
             >
               {unreadChatCount}
@@ -628,8 +628,8 @@ export default function MessagesPage({
             <span
               className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center tabular-nums ${
                 activeSurface === "alerts"
-                  ? "bg-white text-zinc-950"
-                  : "bg-[#EF4444] text-white"
+                  ? "bg-brand-fg text-brand"
+                  : "bg-sale text-white"
               }`}
             >
               {unreadCount}

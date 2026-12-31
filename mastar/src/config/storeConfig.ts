@@ -55,6 +55,7 @@ export const DEFAULT_STORE_SETTINGS: StoreInfo = {
   freeCancelEnabled: true,
   freeCancelHours: 12,
   primaryColor: "",
+  themePreset: "nordic",
   returnPolicyEnabled: false,
   customReturnPolicy: undefined,
   customRefundPolicy: undefined,

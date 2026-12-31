@@ -264,7 +264,7 @@ export default function ImageSearchModal({
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pt-4 px-4 pb-6 sm:p-5 space-y-5">
           {products.length === 0 ? (
             <div className="py-10 text-center flex flex-col items-center justify-center gap-2.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#f5f5f5] text-zinc-400 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-surface-muted text-zinc-400 flex items-center justify-center">
                 <PackageOpen className="w-6 h-6" />
               </div>
               <p className="text-sm font-bold text-zinc-900">
@@ -424,7 +424,7 @@ export default function ImageSearchModal({
                                     {t.outOfStock}
                                   </span>
                                 ) : discountPct > 0 ? (
-                                  <span className="absolute top-1.5 left-1.5 bg-[#E11D48] text-white text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums pointer-events-none">
+                                  <span className="absolute top-1.5 left-1.5 bg-sale text-white text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums pointer-events-none">
                                     -{discountPct}%
                                   </span>
                                 ) : null}
@@ -448,11 +448,11 @@ export default function ImageSearchModal({
                                   </p>
                                 </div>
                                 <div>
-                                  <p className="text-sm font-extrabold text-[#F85606] tabular-nums">
+                                  <p className="text-sm font-extrabold text-price tabular-nums">
                                     {formatTaka(product.selling_price)}
                                   </p>
                                   <div className="flex items-center gap-1 text-[10px] text-zinc-500 mt-0.5">
-                                    <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                                    <Star className="w-3 h-3 fill-rating text-rating" />
                                     <span className="tabular-nums">
                                       {product.rating.toFixed(1)}
                                     </span>
@@ -492,7 +492,7 @@ export default function ImageSearchModal({
                                 <button
                                   type="button"
                                   onClick={() => onQuickAdd(product)}
-                                  className="w-full h-7 rounded-md bg-[#f5f5f5] hover:bg-brand hover:text-brand-fg text-zinc-800 text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                                  className="w-full h-7 rounded-md bg-surface-muted hover:bg-brand hover:text-brand-fg text-zinc-800 text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                                 >
                                   <ShoppingCart className="w-3 h-3" />
                                   <span>{t.addToCart}</span>

@@ -1205,7 +1205,7 @@ export default function SettingsPage({
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-brand/10 transition-colors text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-[#f5f5f5] text-zinc-700 flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-lg bg-surface-muted text-zinc-700 flex items-center justify-center shrink-0">
                         <Icon className="w-4 h-4 text-brand" />
                       </span>
                       <div className="min-w-0">
@@ -1227,7 +1227,7 @@ export default function SettingsPage({
                       className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-brand/10 transition-colors text-left"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 rounded-lg bg-[#f5f5f5] text-zinc-700 flex items-center justify-center shrink-0">
+                        <span className="w-9 h-9 rounded-lg bg-surface-muted text-zinc-700 flex items-center justify-center shrink-0">
                           <AppearanceIcon className="w-4 h-4 text-brand" />
                         </span>
                         <div className="min-w-0">

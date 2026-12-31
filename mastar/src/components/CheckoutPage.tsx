@@ -992,7 +992,7 @@ export default function CheckoutPage({
                       {t.standardDistrictRate}
                     </span>
                   </div>
-                  <span className="text-xs sm:text-sm font-bold text-[#F85606] tabular-nums shrink-0">
+                  <span className="text-xs sm:text-sm font-bold text-price tabular-nums shrink-0">
                     {address.district ? formatTaka(standardDeliveryCharge) : "—"}
                   </span>
                 </label>
@@ -1020,7 +1020,7 @@ export default function CheckoutPage({
                           {area.name}
                         </span>
                       </div>
-                      <span className="text-xs sm:text-sm font-bold text-[#F85606] tabular-nums shrink-0">
+                      <span className="text-xs sm:text-sm font-bold text-price tabular-nums shrink-0">
                         {formatTaka(area.charge)}
                       </span>
                     </label>

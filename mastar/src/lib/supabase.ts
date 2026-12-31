@@ -28,6 +28,7 @@ import {
   ReturnRequestRecord,
   StoreBanner,
   StoreCustomerUpsertInput,
+  StorefrontThemePresetId,
   StoreInfo,
   StoreMessageRecord,
   StorePaymentConfig,
@@ -36,11 +37,17 @@ import {
   VariantTreeOption,
 } from "../types/store";
 import { processImageFile } from "../utils/imageUpload";
+import {
+  applyStorefrontPreset,
+  DEFAULT_THEME_PRESET_ID,
+  resolveEffectiveThemePreset,
+  sanitizeThemePresetId,
+} from "./themePresets";
 
 const DEFAULT_SUBDOMAIN = "deshbajar.mastarstore.com";
 const TENANT_ROOT_SUFFIX = ".mastarstore.com";
 const LEGACY_TENANT_SUFFIXES = [".vexiso.com"];
-const DEFAULT_FALLBACK_THEME_COLOR = "#18181b";
+const DEFAULT_FALLBACK_THEME_COLOR = "#111113";
 
 export const RESOLVED_SUPABASE_URL = (
   import.meta.env.VITE_SUPABASE_URL || ""
@@ -127,39 +134,109 @@ export function sanitizeThemeColor(raw: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * Returns dark slate `#0f172a` for bright colors (like cyan `#00E5FF`, yellow, lime)
- * and crisp `#ffffff` for darker colors so text/icons on primary buttons stay legible.
- */
-export function getContrastTextColor(color: string): "#0f172a" | "#ffffff" {
-  const hex = color.trim();
-  let r = 0;
-  let g = 229;
-  let b = 255;
-
-  const shortHex = /^#([0-9a-fA-F]{3})$/.exec(hex);
-  const fullHex = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(hex);
-  const rgbMatch = /^rgba?\(\s*(\d+)\s*[,\s]\s*(\d+)\s*[,\s]\s*(\d+)/i.exec(hex);
+function parseColorToRgb(color: string): [number, number, number] | null {
+  const clean = color.trim();
+  const shortHex = /^#([0-9a-fA-F]{3})$/.exec(clean);
+  const fullHex = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(clean);
+  const rgbMatch =
+    /^rgba?\(\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)/i.exec(
+      clean
+    );
+  const hslMatch =
+    /^hsla?\(\s*(-?[\d.]+)(deg|rad|turn|grad)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%/i.exec(
+      clean
+    );
 
   if (shortHex) {
-    r = parseInt(shortHex[1][0] + shortHex[1][0], 16);
-    g = parseInt(shortHex[1][1] + shortHex[1][1], 16);
-    b = parseInt(shortHex[1][2] + shortHex[1][2], 16);
-  } else if (fullHex) {
-    r = parseInt(fullHex[1].slice(0, 2), 16);
-    g = parseInt(fullHex[1].slice(2, 4), 16);
-    b = parseInt(fullHex[1].slice(4, 6), 16);
-  } else if (rgbMatch) {
-    r = Number(rgbMatch[1]);
-    g = Number(rgbMatch[2]);
-    b = Number(rgbMatch[3]);
-  } else {
-    return "#0f172a";
+    return [
+      parseInt(shortHex[1][0] + shortHex[1][0], 16),
+      parseInt(shortHex[1][1] + shortHex[1][1], 16),
+      parseInt(shortHex[1][2] + shortHex[1][2], 16),
+    ];
   }
+  if (fullHex) {
+    return [
+      parseInt(fullHex[1].slice(0, 2), 16),
+      parseInt(fullHex[1].slice(2, 4), 16),
+      parseInt(fullHex[1].slice(4, 6), 16),
+    ];
+  }
+  if (rgbMatch) {
+    const parseChannel = (token: string) => {
+      const value = token.endsWith("%")
+        ? (parseFloat(token) / 100) * 255
+        : Number(token);
+      return Math.min(255, Math.max(0, Math.round(value)));
+    };
+    return [
+      parseChannel(rgbMatch[1]),
+      parseChannel(rgbMatch[2]),
+      parseChannel(rgbMatch[3]),
+    ];
+  }
+  if (hslMatch) {
+    let h = parseFloat(hslMatch[1]);
+    const unit = (hslMatch[2] || "deg").toLowerCase();
+    if (unit === "rad") h = (h * 180) / Math.PI;
+    else if (unit === "turn") h = h * 360;
+    else if (unit === "grad") h = h * 0.9;
+    h = ((h % 360) + 360) % 360;
+    const s = Math.min(1, Math.max(0, parseFloat(hslMatch[3]) / 100));
+    const l = Math.min(1, Math.max(0, parseFloat(hslMatch[4]) / 100));
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let rPrime = 0;
+    let gPrime = 0;
+    let bPrime = 0;
+    if (h < 60) [rPrime, gPrime, bPrime] = [c, x, 0];
+    else if (h < 120) [rPrime, gPrime, bPrime] = [x, c, 0];
+    else if (h < 180) [rPrime, gPrime, bPrime] = [0, c, x];
+    else if (h < 240) [rPrime, gPrime, bPrime] = [0, x, c];
+    else if (h < 300) [rPrime, gPrime, bPrime] = [x, 0, c];
+    else [rPrime, gPrime, bPrime] = [c, 0, x];
+    return [
+      Math.round((rPrime + m) * 255),
+      Math.round((gPrime + m) * 255),
+      Math.round((bPrime + m) * 255),
+    ];
+  }
+  return null;
+}
 
-  // Perceived luminance (0..1)
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance >= 0.58 ? "#0f172a" : "#ffffff";
+function getRelativeLuminance(r: number, g: number, b: number): number {
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+function getWcagContrastRatio(lum1: number, lum2: number): number {
+  return (Math.max(lum1, lum2) + 0.05) / (Math.min(lum1, lum2) + 0.05);
+}
+
+const SLATE_900_LUM = getRelativeLuminance(15, 23, 42); // #0f172a
+
+function pickAccessibleForeground(
+  r: number,
+  g: number,
+  b: number
+): "#0f172a" | "#ffffff" {
+  const lum = getRelativeLuminance(r, g, b);
+  const whiteRatio = getWcagContrastRatio(lum, 1);
+  const darkRatio = getWcagContrastRatio(lum, SLATE_900_LUM);
+  return darkRatio > whiteRatio ? "#0f172a" : "#ffffff";
+}
+
+/**
+ * Returns dark slate `#0f172a` or crisp `#ffffff` by comparing exact WCAG 2.1
+ * contrast ratios so text/icons on primary buttons stay legible in both Light & Dark mode.
+ */
+export function getContrastTextColor(color: string): "#0f172a" | "#ffffff" {
+  const rgb = parseColorToRgb(color);
+  if (!rgb) return "#0f172a";
+  return pickAccessibleForeground(rgb[0], rgb[1], rgb[2]);
 }
 
 /**
@@ -303,6 +380,7 @@ export interface CachedStoreTheme {
   name: string;
   logoUrl?: string;
   primaryColor: string;
+  themePreset?: StorefrontThemePresetId;
   announcementText?: string;
 }
 
@@ -349,6 +427,7 @@ export function readCachedStoreTheme(slugKey?: string): CachedStoreTheme | null 
           ? parsed.logoUrl.trim()
           : undefined,
       primaryColor: validColor,
+      themePreset: sanitizeThemePresetId(parsed.themePreset),
       announcementText:
         typeof parsed.announcementText === "string"
           ? parsed.announcementText
@@ -418,6 +497,7 @@ export function writeCachedStoreTheme(
     name: store.name,
     logoUrl: store.logoUrl,
     primaryColor: validColor,
+    themePreset: sanitizeThemePresetId(store.themePreset),
     announcementText: store.announcementText,
   };
 
@@ -476,21 +556,108 @@ export function subscribeToStoreUpdates(
   };
 }
 
+export function resolveDarkModeBrandColor(color: string): {
+  bg: string;
+  hover: string;
+  fg: "#0f172a" | "#111113" | "#ffffff";
+} {
+  const hex = (color || "").trim() || DEFAULT_FALLBACK_THEME_COLOR;
+  const rgb = parseColorToRgb(hex);
+
+  if (!rgb) {
+    return {
+      bg: hex,
+      hover: `color-mix(in srgb, ${hex} 88%, white)`,
+      fg: getContrastTextColor(hex),
+    };
+  }
+
+  const [r, g, b] = rgb;
+  const relLum = getRelativeLuminance(r, g, b);
+  const maxC = Math.max(r, g, b);
+  const minC = Math.min(r, g, b);
+  const saturation = maxC === 0 ? 0 : (maxC - minC) / maxC;
+
+  // Very dark near-neutral brand accents (e.g. Nordic #111113, Kinetic #0F0F10)
+  // invert to crisp off-white ink on dark canvases for accessible contrast.
+  if (relLum < 0.09 && saturation < 0.25) {
+    return {
+      bg: "#f4f4f5",
+      hover: "#e4e4e7",
+      fg: "#111113",
+    };
+  }
+
+  // Dark chromatic brand accents (e.g. Precision Tech #1E40AF) lighten softly
+  // so borders, rings, and buttons remain clearly legible against dark surfaces.
+  if (relLum < 0.14) {
+    const mixWhite = (channel: number, factor: number) =>
+      Math.round(channel + (255 - channel) * factor);
+    const lr = mixWhite(r, 0.42);
+    const lg = mixWhite(g, 0.42);
+    const lb = mixWhite(b, 0.42);
+    const darkHex = `#${lr.toString(16).padStart(2, "0")}${lg
+      .toString(16)
+      .padStart(2, "0")}${lb.toString(16).padStart(2, "0")}`;
+    const fg = pickAccessibleForeground(lr, lg, lb);
+    const hoverMix = fg === "#0f172a" ? "white" : "black";
+    return {
+      bg: darkHex,
+      hover: `color-mix(in srgb, ${darkHex} 88%, ${hoverMix})`,
+      fg,
+    };
+  }
+
+  const fg = pickAccessibleForeground(r, g, b);
+  // Keep hover state contrast strong and visually distinct:
+  // lift dark-fg colors slightly toward white (unless near-white), darken white-fg colors.
+  const hover =
+    fg === "#0f172a"
+      ? relLum > 0.85
+        ? `color-mix(in srgb, ${hex} 90%, black)`
+        : `color-mix(in srgb, ${hex} 88%, white)`
+      : `color-mix(in srgb, ${hex} 88%, black)`;
+
+  return {
+    bg: hex,
+    hover,
+    fg,
+  };
+}
+
 export function applyStoreThemeCssVariables(
   primaryColor?: string,
-  storeName?: string
+  storeName?: string,
+  themePreset?: StorefrontThemePresetId
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const validColor = sanitizeThemeColor(primaryColor);
+  const preset = applyStorefrontPreset(themePreset);
+  const validColor = sanitizeThemeColor(primaryColor) || preset.defaultPrimary;
   if (validColor) {
     const fgColor = getContrastTextColor(validColor);
-    root.style.setProperty("--store-primary", validColor);
-    root.style.setProperty(
-      "--store-primary-hover",
-      `color-mix(in srgb, ${validColor} 86%, black)`
-    );
-    root.style.setProperty("--store-primary-fg", fgColor);
+    const lightRgb = parseColorToRgb(validColor);
+    const lightLum = lightRgb
+      ? getRelativeLuminance(lightRgb[0], lightRgb[1], lightRgb[2])
+      : 0;
+    const lightHover =
+      fgColor === "#0f172a" && lightLum <= 0.85
+        ? `color-mix(in srgb, ${validColor} 88%, white)`
+        : `color-mix(in srgb, ${validColor} 88%, black)`;
+    const darkTokens = resolveDarkModeBrandColor(validColor);
+
+    root.style.setProperty("--store-primary-light", validColor);
+    root.style.setProperty("--store-primary-light-hover", lightHover);
+    root.style.setProperty("--store-primary-light-fg", fgColor);
+
+    root.style.setProperty("--store-primary-dark", darkTokens.bg);
+    root.style.setProperty("--store-primary-dark-hover", darkTokens.hover);
+    root.style.setProperty("--store-primary-dark-fg", darkTokens.fg);
+
+    // Remove legacy single-mode inline overrides so html.dark switches instantly
+    root.style.removeProperty("--store-primary");
+    root.style.removeProperty("--store-primary-hover");
+    root.style.removeProperty("--store-primary-fg");
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
@@ -1297,6 +1464,28 @@ export function normalizeSupabaseStore(
     nagadNumber: nagadMerchant,
   };
 
+  const rawPayStorefront = parseJsonIfString<Record<string, unknown>>(
+    rawPaymentConfig?.storefront,
+    {}
+  );
+
+  const themePreset: StorefrontThemePresetId =
+    sanitizeThemePresetId(
+      pickString(
+        row.theme_preset,
+        row.themePreset,
+        themeObj?.preset,
+        themeObj?.theme_preset,
+        themeObj?.themePreset,
+        rawPayStorefront?.theme_preset,
+        rawPayStorefront?.themePreset,
+        settingsObj?.theme_preset,
+        settingsObj?.themePreset
+      )
+    ) ?? DEFAULT_THEME_PRESET_ID;
+
+  const resolvedPreset = resolveEffectiveThemePreset(themePreset);
+
   const primaryColor =
     sanitizeThemeColor(
       pickString(
@@ -1312,7 +1501,7 @@ export function normalizeSupabaseStore(
         settingsObj?.primaryColor,
         settingsObj?.theme_color
       )
-    ) || DEFAULT_FALLBACK_THEME_COLOR;
+    ) || resolvedPreset.defaultPrimary || DEFAULT_FALLBACK_THEME_COLOR;
 
   const rawPolicies = parseJsonIfString<Record<string, unknown>>(
     row.store_policies ?? settingsObj?.store_policies,
@@ -1667,6 +1856,7 @@ export function normalizeSupabaseStore(
     freeCancelEnabled,
     freeCancelHours,
     primaryColor,
+    themePreset,
     returnPolicyEnabled,
     customReturnPolicy,
     customRefundPolicy,
@@ -5006,7 +5196,7 @@ function normalizeLandingPagePackages(
 
 export function normalizeSupabaseLandingPage(
   row: Record<string, unknown>,
-  fallbackAccentColor = "#F85606"
+  fallbackAccentColor = DEFAULT_FALLBACK_THEME_COLOR
 ): LandingPageRecord {
   const showCountdownRaw = row.show_countdown;
   const showCountdown =
@@ -5049,7 +5239,7 @@ export function normalizeSupabaseLandingPage(
         pickString(row.accent_color, row.primary_color, row.theme_color)
       ) ||
       sanitizeThemeColor(fallbackAccentColor) ||
-      "#F85606",
+      DEFAULT_FALLBACK_THEME_COLOR,
     cta_text: pickString(row.cta_text, row.button_text) || "অর্ডার করুন",
     show_countdown: showCountdown,
     countdown_mode: countdownMode,

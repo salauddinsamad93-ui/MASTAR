@@ -164,7 +164,7 @@ export default function SimilarProductsSheet({
             <p className="text-xs font-semibold text-zinc-900 group-hover:text-brand truncate transition-colors">
               {sourceProduct.name}
             </p>
-            <p className="text-xs font-extrabold text-[#F85606] tabular-nums">
+            <p className="text-xs font-extrabold text-price tabular-nums">
               {formatTaka(sourceProduct.selling_price)}
             </p>
           </div>
@@ -228,7 +228,7 @@ export default function SimilarProductsSheet({
                             {t.outOfStock}
                           </span>
                         ) : discountPct > 0 ? (
-                          <span className="absolute top-1.5 left-1.5 bg-[#E11D48] text-white text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums pointer-events-none">
+                          <span className="absolute top-1.5 left-1.5 bg-sale text-white text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums pointer-events-none">
                             -{discountPct}%
                           </span>
                         ) : null}
@@ -253,11 +253,11 @@ export default function SimilarProductsSheet({
                         </div>
 
                         <div>
-                          <p className="text-sm font-extrabold text-[#F85606] tabular-nums">
+                          <p className="text-sm font-extrabold text-price tabular-nums">
                             {formatTaka(product.selling_price)}
                           </p>
                           <div className="flex items-center gap-1 text-[10px] text-zinc-500 mt-0.5">
-                            <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B] shrink-0" />
+                            <Star className="w-3 h-3 fill-rating text-rating shrink-0" />
                             <span className="tabular-nums">
                               {product.rating.toFixed(1)}
                             </span>
@@ -297,7 +297,7 @@ export default function SimilarProductsSheet({
                         <button
                           type="button"
                           onClick={() => onQuickAdd(product)}
-                          className="w-full h-8 rounded-md bg-[#f5f5f5] hover:bg-brand hover:text-brand-fg text-zinc-800 text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                          className="w-full h-8 rounded-md bg-surface-muted hover:bg-brand hover:text-brand-fg text-zinc-800 text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                         >
                           <ShoppingCart className="w-3 h-3" />
                           <span>{t.addToCart}</span>

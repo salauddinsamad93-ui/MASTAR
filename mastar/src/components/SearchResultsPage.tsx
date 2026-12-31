@@ -337,7 +337,7 @@ export default function SearchResultsPage({
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="lg:hidden h-9 px-3.5 rounded-lg bg-[#f5f5f5] border border-zinc-300 text-xs font-semibold text-zinc-800 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="lg:hidden h-9 px-3.5 rounded-lg bg-surface-muted border border-zinc-300 text-xs font-semibold text-zinc-800 flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-brand" />
               <span>{t.filters}</span>
@@ -354,7 +354,7 @@ export default function SearchResultsPage({
             onClick={() => setSortSheetOpen(true)}
             aria-label="Sort products"
             aria-haspopup="dialog"
-            className="flex-1 sm:flex-initial h-9 px-3 rounded-lg bg-[#f5f5f5] border border-zinc-300 hover:border-brand text-xs sm:text-sm font-medium text-zinc-800 inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
+            className="flex-1 sm:flex-initial h-9 px-3 rounded-lg bg-surface-muted border border-zinc-300 hover:border-brand text-xs sm:text-sm font-medium text-zinc-800 inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5 truncate">
               <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />

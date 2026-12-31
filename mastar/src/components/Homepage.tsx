@@ -12,6 +12,10 @@ import {
   ArrowUpDown,
   RotateCcw,
   ChevronDown,
+  Truck,
+  Banknote,
+  ShieldCheck,
+  Undo2,
 } from "lucide-react";
 import {
   CategoryId,
@@ -112,62 +116,64 @@ function FlashSaleCard({
           onOpenProduct(product);
         }
       }}
-      style={NO_CALLOUT_WRAPPER_STYLE}
-      className="w-[140px] sm:w-[168px] shrink-0 rounded-lg border border-zinc-200/80 hover:border-brand bg-white overflow-hidden flex flex-col text-left transition-all group cursor-pointer select-none touch-manipulation"
+      style={{
+        ...NO_CALLOUT_WRAPPER_STYLE,
+        borderRadius: "var(--sf-radius-card, 1rem)",
+      }}
+      className="w-[148px] sm:w-[176px] shrink-0 sf-card sf-card-hover border overflow-hidden flex flex-col text-left group cursor-pointer select-none touch-manipulation"
     >
-      <div className="relative aspect-square w-full bg-zinc-100 overflow-hidden">
+      <div className="relative aspect-square w-full bg-surface-muted overflow-hidden">
         <ProductVisual
           src={getProductImageUrl(product)}
           alt={product.name}
-          className="group-hover:scale-105 transition-transform duration-200"
+          className="group-hover:scale-[1.04] transition-transform duration-300 ease-out"
         />
-        {remainingStock === 0 && (
-          <span className="absolute bottom-1.5 left-1.5 bg-zinc-950/85 text-white text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums">
+        {remainingStock === 0 ? (
+          <span className="absolute bottom-2 left-2 bg-ink/85 backdrop-blur-sm text-surface text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
             {outOfStockText}
           </span>
-        )}
+        ) : discountPct > 0 ? (
+          <span className="absolute top-2 left-2 bg-sale text-white text-[10.5px] font-bold px-2 py-0.5 rounded-full tabular-nums leading-tight shadow-xs">
+            -{discountPct}%
+          </span>
+        ) : product.is_flash_sale ? (
+          <span className="absolute top-2 left-2 bg-sale text-white text-[10px] font-bold px-2 py-0.5 rounded-full leading-tight shadow-xs">
+            FLASH
+          </span>
+        ) : null}
       </div>
 
-      <div className="p-2 sm:p-2.5 flex flex-col gap-1 flex-1 justify-between">
+      <div className="p-2.5 sm:p-3 flex flex-col gap-1.5 flex-1 justify-between">
         <div className="space-y-1">
-          <p className="text-[11px] sm:text-xs font-medium text-zinc-800 group-hover:text-brand line-clamp-1 transition-colors">
+          <p className="text-[12px] sm:text-[13px] font-medium text-ink group-hover:text-brand line-clamp-1 transition-colors">
             {product.name}
           </p>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-sm sm:text-[15px] font-extrabold text-[#F85606] tabular-nums leading-none">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-sm sm:text-[15px] font-bold text-price tracking-tight tabular-nums leading-none">
               {formatTaka(product.selling_price)}
             </span>
-            {discountPct > 0 ? (
-              <span className="bg-[#E11D48] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded tabular-nums leading-none">
-                -{discountPct}%
+            {product.compare_at_price > product.selling_price && (
+              <span className="text-[10.5px] text-ink-muted line-through tabular-nums leading-none">
+                {formatTaka(product.compare_at_price)}
               </span>
-            ) : product.is_flash_sale ? (
-              <span className="bg-[#E11D48] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded leading-none">
-                FLASH
-              </span>
-            ) : null}
+            )}
           </div>
-          {product.compare_at_price > product.selling_price && (
-            <span className="block text-[10px] text-zinc-400 line-through tabular-nums">
-              {formatTaka(product.compare_at_price)}
-            </span>
-          )}
         </div>
 
         <div className="pt-1 space-y-1">
-          <div className="w-full h-1.5 rounded-full bg-rose-100 dark:bg-rose-950/60 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-sale-soft overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#F85606]"
+              className="h-full rounded-full bg-sale transition-all duration-300"
               style={{ width: `${claimedPercent}%` }}
             />
           </div>
           <div className="flex items-center justify-between gap-1 text-[10px] font-semibold leading-none tabular-nums">
-            <span className="text-[#EF4444]">
+            <span className="text-sale">
               {language === "bn"
                 ? `${claimedPercent}% বিক্রি`
                 : `${claimedPercent}% claimed`}
             </span>
-            <span className="text-[#F85606]">
+            <span className="text-ink-muted">
               {language === "bn"
                 ? `${remainingStock}টি বাকি`
                 : `${remainingStock} left`}
@@ -216,36 +222,39 @@ function TopRankingCard({
           onOpenProduct(product);
         }
       }}
-      style={NO_CALLOUT_WRAPPER_STYLE}
-      className="w-[140px] sm:w-[168px] shrink-0 rounded-lg border border-zinc-200/80 hover:border-brand bg-white overflow-hidden flex flex-col text-left transition-all group cursor-pointer select-none touch-manipulation"
+      style={{
+        ...NO_CALLOUT_WRAPPER_STYLE,
+        borderRadius: "var(--sf-radius-card, 1rem)",
+      }}
+      className="w-[148px] sm:w-[176px] shrink-0 sf-card sf-card-hover border overflow-hidden flex flex-col text-left group cursor-pointer select-none touch-manipulation"
     >
-      <div className="relative aspect-[4/3] w-full bg-zinc-100 overflow-hidden">
+      <div className="relative aspect-[4/3] w-full bg-surface-muted overflow-hidden">
         <ProductVisual
           src={getProductImageUrl(product)}
           alt={product.name}
-          className="group-hover:scale-105 transition-transform duration-200"
+          className="group-hover:scale-[1.04] transition-transform duration-300 ease-out"
         />
         <span
-          className={`absolute top-1.5 left-1.5 min-w-[26px] h-6 px-1.5 rounded-md text-[11px] font-extrabold flex items-center justify-center tabular-nums ${medalClass}`}
+          className={`absolute top-2 left-2 min-w-[26px] h-6 px-2 rounded-full text-[11px] font-bold flex items-center justify-center tabular-nums ${medalClass}`}
         >
           #{rank}
         </span>
       </div>
 
-      <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between gap-1">
+      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-1.5">
         <div>
-          <p className="text-[10px] font-semibold text-[#F59E0B] truncate">
+          <p className="text-[10.5px] font-semibold text-ink-muted truncate">
             {categoryLabel}
           </p>
-          <p className="text-xs font-semibold text-zinc-900 group-hover:text-brand line-clamp-2 leading-snug mt-0.5 transition-colors">
+          <p className="text-[12px] sm:text-[13px] font-semibold text-ink group-hover:text-brand line-clamp-2 leading-snug mt-0.5 transition-colors">
             {product.name}
           </p>
         </div>
         <div className="flex items-baseline justify-between gap-1 pt-1">
-          <span className="text-sm font-extrabold text-[#F85606] tabular-nums">
+          <span className="text-sm font-bold text-price tracking-tight tabular-nums">
             {formatTaka(product.selling_price)}
           </span>
-          <span className="text-[10px] text-zinc-500 tabular-nums whitespace-nowrap">
+          <span className="text-[10.5px] text-ink-muted tabular-nums whitespace-nowrap">
             {soldText}
           </span>
         </div>
@@ -753,18 +762,18 @@ export default function Homepage({
           id="section-categories"
           key="section-categories"
           aria-label={t.categoriesHeading}
-          className="bg-white border-b border-zinc-200/80 scroll-mt-20"
+          className="bg-surface/90 border-b border-subtle scroll-mt-20"
         >
           <div className="max-w-7xl mx-auto px-3 sm:px-5">
-            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2.5 sf-scroll-fade-r">
               {categories.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => onSelectCategory(cat)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f5f5f5] hover:bg-brand hover:text-brand-fg text-zinc-800 text-xs sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand group"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-muted hover:bg-brand hover:text-brand-fg text-ink-secondary border border-subtle/80 hover:border-brand text-xs sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand group"
                 >
-                  <Tag className="w-3.5 h-3.5 text-brand group-hover:text-brand-fg shrink-0 transition-colors" />
+                  <Tag className="w-3 h-3 text-ink-muted group-hover:text-brand-fg shrink-0 transition-colors" />
                   <span>{getCategoryLabel(cat, language)}</span>
                 </button>
               ))}
@@ -778,17 +787,17 @@ export default function Homepage({
         id="section-categories"
         key="section-categories"
         aria-label={t.categoriesHeading}
-        className="bg-white rounded-xl border border-zinc-200/80 px-3 py-2 scroll-mt-20"
+        className="sf-card rounded-2xl border px-3.5 py-2.5 scroll-mt-20"
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sf-scroll-fade-r">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => onSelectCategory(cat)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f5f5f5] hover:bg-brand hover:text-brand-fg text-zinc-800 text-xs sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand group"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-muted hover:bg-brand hover:text-brand-fg text-ink-secondary border border-subtle/80 hover:border-brand text-xs sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand group"
             >
-              <Tag className="w-3.5 h-3.5 text-brand group-hover:text-brand-fg shrink-0 transition-colors" />
+              <Tag className="w-3 h-3 text-ink-muted group-hover:text-brand-fg shrink-0 transition-colors" />
               <span>{getCategoryLabel(cat, language)}</span>
             </button>
           ))}
@@ -797,9 +806,125 @@ export default function Homepage({
     );
   };
 
+  const renderTrustMicroStrip = () => {
+    if (!store) return null;
+    const items: {
+      id: string;
+      icon: React.FC<{ className?: string }>;
+      title: string;
+      subtitle: string;
+    }[] = [];
+
+    const hasDeliveryInfo =
+      store.deliveryInsideDhaka !== null ||
+      store.deliveryOutsideDhaka !== null ||
+      Boolean(store.deliveryTimeInside) ||
+      Boolean(store.deliveryTimeOutside);
+
+    if (hasDeliveryInfo) {
+      const insideFee =
+        store.deliveryInsideDhaka === 0
+          ? language === "bn"
+            ? "ঢাকায় ফ্রি"
+            : "Free in Dhaka"
+          : store.deliveryInsideDhaka !== null
+          ? `${language === "bn" ? "ঢাকায়" : "Dhaka"} ${formatTaka(
+              store.deliveryInsideDhaka
+            )}`
+          : "";
+      const deliveryTime = store.deliveryTimeInside || store.deliveryTimeOutside || "";
+      items.push({
+        id: "delivery",
+        icon: Truck,
+        title: language === "bn" ? "সারা দেশে ডেলিভারি" : "Nationwide Delivery",
+        subtitle:
+          [insideFee, deliveryTime].filter(Boolean).join(" · ") ||
+          (language === "bn" ? "দ্রুত হোম ডেলিভারি" : "Fast doorstep shipping"),
+      });
+    }
+
+    if (store.codEnabled !== false) {
+      items.push({
+        id: "cod",
+        icon: Banknote,
+        title: language === "bn" ? "ক্যাশ অন ডেলিভারি" : "Cash on Delivery",
+        subtitle:
+          language === "bn" ? "পণ্য হাতে পেয়ে পেমেন্ট" : "Pay when you receive",
+      });
+    }
+
+    if (store.freeCancelEnabled !== false) {
+      const hours = store.freeCancelHours ?? 12;
+      items.push({
+        id: "cancel",
+        icon: ShieldCheck,
+        title: language === "bn" ? "সহজ বাতিলকরণ" : "Free Cancellation",
+        subtitle:
+          language === "bn"
+            ? `${hours} ঘণ্টার মধ্যে বাতিল`
+            : `Cancel within ${hours}h`,
+      });
+    }
+
+    if (store.returnPolicyEnabled) {
+      items.push({
+        id: "return",
+        icon: Undo2,
+        title: language === "bn" ? "সহজ রিটার্ন" : "Easy Returns",
+        subtitle:
+          language === "bn" ? "সুরক্ষিত কেনাকাটা" : "Protected order policy",
+      });
+    }
+
+    if (items.length === 0) return null;
+
+    const smColsClass =
+      items.length === 1
+        ? "sm:grid-cols-1"
+        : items.length === 2
+        ? "sm:grid-cols-2"
+        : items.length === 3
+        ? "sm:grid-cols-3"
+        : "sm:grid-cols-2 lg:grid-cols-4";
+
+    return (
+      <section
+        aria-label={language === "bn" ? "স্টোরের সুবিধাসমূহ" : "Store benefits"}
+        className={`flex sm:grid ${smColsClass} gap-2.5 overflow-x-auto sm:overflow-visible snap-x snap-mandatory scroll-px-3 -mx-3 px-3 sm:mx-0 sm:px-0 pb-0.5 sm:pb-0 no-scrollbar`}
+      >
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.id}
+              className={`sf-card rounded-2xl border px-3.5 py-3 flex items-center gap-3 min-w-0 snap-start ${
+                items.length === 1
+                  ? "w-full"
+                  : "shrink-0 sm:shrink w-auto max-w-[78vw] sm:max-w-none"
+              }`}
+            >
+              <span className="w-9 h-9 rounded-xl bg-trust-soft text-trust flex items-center justify-center shrink-0">
+                <Icon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-[13px] font-semibold text-ink leading-tight break-words sm:truncate">
+                  {item.title}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5 leading-snug break-words sm:truncate">
+                  {item.subtitle}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    );
+  };
+
   const renderHeroSection = () => {
     if (effectiveBanners.length === 0) return null;
     const hasMultiple = effectiveBanners.length > 1;
+    const trustMicroStrip = renderTrustMicroStrip();
     return (
       <section
         key="section-hero"
@@ -811,7 +936,7 @@ export default function Homepage({
         }}
       >
         <div
-          className="relative rounded-xl overflow-hidden shadow-xs touch-pan-y select-none"
+          className="group relative rounded-2xl overflow-hidden shadow-sm touch-pan-y select-none border border-subtle/60"
           onTouchStart={(e) => {
             if (e.touches[0]) handleHeroPointerStart(e.touches[0].clientX);
           }}
@@ -836,7 +961,7 @@ export default function Homepage({
               transform: `translate3d(calc(-${activeSlideIndex * 100}% + ${heroDragOffset}px), 0, 0)`,
               transition: isHeroDragging
                 ? "none"
-                : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+                : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           >
             {effectiveBanners.map((slide, index) => {
@@ -866,31 +991,41 @@ export default function Homepage({
                   }`}
                 >
                   {isFullImageStyle ? (
-                    <div className="relative bg-zinc-900 h-[156px] sm:h-[230px] md:h-[260px]">
+                    <div
+                      className={`relative bg-zinc-900 ${
+                        hasMultiple
+                          ? "h-[210px] sm:h-[280px] md:h-[340px]"
+                          : "h-[190px] sm:h-[280px] md:h-[340px]"
+                      }`}
+                    >
                       <ProductVisual
                         src={slide.image}
                         alt={slide.title || "Store banner"}
                         className="w-full h-full object-cover"
                       />
                       {(slide.title || slide.subtitle || slide.cta) && (
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 py-3 sm:px-7 sm:py-5 flex items-end justify-between gap-3">
-                          <div className="min-w-0">
+                        <div
+                          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 sm:px-9 pt-10 sm:pt-12 flex items-end justify-between gap-3 sm:gap-4 ${
+                            hasMultiple ? "pb-10 sm:pb-12" : "pb-4 sm:pb-7"
+                          }`}
+                        >
+                          <div className="min-w-0 max-w-2xl">
                             {slide.title &&
                               (index === activeSlideIndex ? (
-                                <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-1">
+                                <h1 className="text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-[-0.03em] leading-[1.1] text-white line-clamp-2">
                                   {language === "bn"
                                     ? slide.titleBn || slide.title
                                     : slide.title}
                                 </h1>
                               ) : (
-                                <h2 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-1">
+                                <h2 className="text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-[-0.03em] leading-[1.1] text-white line-clamp-2">
                                   {language === "bn"
                                     ? slide.titleBn || slide.title
                                     : slide.title}
                                 </h2>
                               ))}
                             {slide.subtitle && (
-                              <p className="text-xs sm:text-sm text-white/90 line-clamp-1 mt-0.5">
+                              <p className="text-xs sm:text-sm md:text-base text-white/85 line-clamp-1 mt-1.5">
                                 {language === "bn"
                                   ? slide.subtitleBn || slide.subtitle
                                   : slide.subtitle}
@@ -898,7 +1033,7 @@ export default function Homepage({
                             )}
                           </div>
                           {slide.cta && clickable && (
-                            <span className="inline-flex items-center gap-1 bg-brand text-brand-fg font-semibold text-xs px-3 py-1.5 rounded-md whitespace-nowrap shrink-0">
+                            <span className="keep-light inline-flex items-center gap-1.5 bg-white hover:bg-white/90 text-zinc-950 font-bold text-xs sm:text-sm px-4 sm:px-5 py-2 sm:py-2.5 rounded-full whitespace-nowrap shrink-0 shadow-md transition-colors">
                               <span>
                                 {language === "bn"
                                   ? slide.ctaBn || slide.cta
@@ -913,34 +1048,42 @@ export default function Homepage({
                   ) : (
                     <div
                       className={`relative bg-gradient-to-r ${
-                        slide.gradient || "from-zinc-900 via-zinc-800 to-zinc-900"
-                      } text-white h-[148px] sm:h-[215px]`}
+                        slide.gradient || "from-zinc-950 via-zinc-900 to-zinc-800"
+                      } text-white ${
+                        hasMultiple
+                          ? "h-[205px] sm:h-[260px] md:h-[310px]"
+                          : "h-[185px] sm:h-[260px] md:h-[310px]"
+                      }`}
                     >
                       <div className="grid grid-cols-12 h-full items-stretch">
-                        <div className="col-span-8 sm:col-span-7 p-4 sm:px-8 sm:py-6 flex flex-col justify-between z-10">
-                          <div className="space-y-1 sm:space-y-1.5">
+                        <div
+                          className={`col-span-8 sm:col-span-7 px-5 pt-5 sm:px-10 sm:pt-8 flex flex-col justify-between z-10 ${
+                            hasMultiple ? "pb-10 sm:pb-12" : "pb-5 sm:pb-8"
+                          }`}
+                        >
+                          <div className="space-y-1.5 sm:space-y-2.5">
                             {(slide.kicker || slide.kickerBn) && (
-                              <p className="text-[11px] sm:text-xs font-medium text-white/80 truncate">
+                              <p className="inline-flex items-center text-[10.5px] sm:text-xs font-semibold tracking-wide uppercase text-white/80 truncate">
                                 {language === "bn"
                                   ? slide.kickerBn || slide.kicker
                                   : slide.kicker}
                               </p>
                             )}
                             {index === activeSlideIndex ? (
-                              <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-2">
+                              <h1 className="text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-[-0.03em] leading-[1.1] text-white line-clamp-2">
                                 {language === "bn"
                                   ? slide.titleBn || slide.title
                                   : slide.title}
                               </h1>
                             ) : (
-                              <h2 className="text-base sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight text-white line-clamp-2">
+                              <h2 className="text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-[-0.03em] leading-[1.1] text-white line-clamp-2">
                                 {language === "bn"
                                   ? slide.titleBn || slide.title
                                   : slide.title}
                               </h2>
                             )}
                             {(slide.subtitle || slide.subtitleBn) && (
-                              <p className="hidden sm:block text-xs sm:text-sm text-zinc-200/90 line-clamp-1">
+                              <p className="hidden sm:block text-xs sm:text-sm md:text-base text-white/80 line-clamp-2 max-w-lg">
                                 {language === "bn"
                                   ? slide.subtitleBn || slide.subtitle
                                   : slide.subtitle}
@@ -956,7 +1099,7 @@ export default function Homepage({
                                   e.stopPropagation();
                                   handleBannerNavigate(slide);
                                 }}
-                                className="inline-flex items-center gap-1.5 bg-brand hover:bg-brand-hover text-brand-fg font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                className="keep-light inline-flex items-center gap-1.5 bg-white hover:bg-white/90 text-zinc-950 font-bold text-xs sm:text-sm px-4 sm:px-6 py-2 sm:py-2.5 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-md"
                               >
                                 <span>
                                   {language === "bn"
@@ -975,7 +1118,7 @@ export default function Homepage({
                             alt={slide.title}
                             className="w-full h-full object-cover"
                           />
-                          <div className="absolute inset-y-0 left-0 w-10 sm:w-16 bg-gradient-to-r from-zinc-900/70 to-transparent pointer-events-none" />
+                          <div className="absolute inset-y-0 left-0 w-12 sm:w-20 bg-gradient-to-r from-zinc-950/75 to-transparent pointer-events-none" />
                         </div>
                       </div>
                     </div>
@@ -998,7 +1141,7 @@ export default function Homepage({
                   );
                 }}
                 aria-label="Previous slide"
-                className="hidden sm:flex absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/60 text-white items-center justify-center transition-colors z-10 cursor-pointer"
+                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/20 hover:bg-white/35 backdrop-blur-md text-white items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus-visible:opacity-100 z-10 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -1009,12 +1152,12 @@ export default function Homepage({
                   setSlideIdx((prev) => (prev + 1) % effectiveBanners.length);
                 }}
                 aria-label="Next slide"
-                className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/60 text-white items-center justify-center transition-colors z-10 cursor-pointer"
+                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/20 hover:bg-white/35 backdrop-blur-md text-white items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus-visible:opacity-100 z-10 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
 
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/25 backdrop-blur-[2px] z-10">
+              <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/30 backdrop-blur-md z-10">
                 {effectiveBanners.map((s, idx) => (
                   <button
                     key={s.id}
@@ -1026,8 +1169,8 @@ export default function Homepage({
                     aria-label={`Banner ${idx + 1}`}
                     className={`h-1.5 rounded-full transition-all cursor-pointer ${
                       idx === activeSlideIndex
-                        ? "w-5 bg-brand"
-                        : "w-1.5 bg-white/60 hover:bg-white/90"
+                        ? "w-6 bg-white"
+                        : "w-1.5 bg-white/50 hover:bg-white/85"
                     }`}
                   />
                 ))}
@@ -1035,6 +1178,9 @@ export default function Homepage({
             </>
           )}
         </div>
+        {trustMicroStrip && (
+          <div className="mt-3 sm:mt-4">{trustMicroStrip}</div>
+        )}
       </section>
     );
   };
@@ -1050,18 +1196,18 @@ export default function Homepage({
         id={`custom-section-${sec.id}`}
         key={`custom-section-${sec.id}`}
         aria-labelledby={`custom-heading-${sec.id}`}
-        className="bg-white rounded-xl border border-zinc-200/80 p-3 sm:p-4 space-y-3 scroll-mt-20"
+        className="sf-card rounded-2xl border p-4 sm:p-5 space-y-3.5 scroll-mt-20"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2
               id={`custom-heading-${sec.id}`}
-              className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-950"
+              className="text-base sm:text-lg font-bold tracking-tight text-ink"
             >
               {sec.title}
             </h2>
             {sec.subtitle && (
-              <p className="text-xs text-zinc-500 mt-0.5 line-clamp-1">
+              <p className="text-xs sm:text-sm text-ink-muted mt-0.5 line-clamp-1">
                 {sec.subtitle}
               </p>
             )}
@@ -1069,7 +1215,7 @@ export default function Homepage({
         </div>
 
         {sec.layout === "grid" ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
             {matchedProducts.map((product) => (
               <ProductCard
                 key={`cs-${sec.id}-${product.id}`}
@@ -1084,11 +1230,11 @@ export default function Homepage({
             ))}
           </div>
         ) : (
-          <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+          <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1 sf-scroll-fade-r">
             {matchedProducts.map((product) => (
               <div
                 key={`cs-${sec.id}-${product.id}`}
-                className="w-[155px] sm:w-[190px] shrink-0"
+                className="w-[162px] sm:w-[200px] shrink-0"
               >
                 <ProductCard
                   product={product}
@@ -1114,16 +1260,16 @@ export default function Homepage({
         id="section-flash-sale"
         key="section-flash-sale"
         aria-labelledby="flash-sale-heading"
-        className="bg-white rounded-xl border border-zinc-200/80 p-3 sm:p-4 space-y-3 scroll-mt-20"
+        className="sf-card rounded-2xl border p-4 sm:p-5 space-y-3.5 scroll-mt-20"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/50 text-[#F59E0B] flex items-center justify-center shrink-0">
-              <Zap className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-sale-soft text-sale flex items-center justify-center shrink-0">
+              <Zap className="w-3.5 h-3.5 fill-current" />
             </span>
             <h2
               id="flash-sale-heading"
-              className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-950"
+              className="text-base sm:text-lg font-bold tracking-tight text-ink"
             >
               {t.flashSale}
             </h2>
@@ -1132,14 +1278,14 @@ export default function Homepage({
           <button
             type="button"
             onClick={onOpenFlashSaleMore}
-            className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold text-link hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{t.shopMore}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1 sf-scroll-fade-r">
           {flashSaleProducts.map((product) => {
             const discountPct =
               product.compare_at_price > product.selling_price &&
@@ -1175,16 +1321,16 @@ export default function Homepage({
         id="section-top-selling"
         key="section-top-selling"
         aria-labelledby="top-ranking-heading"
-        className="bg-white rounded-xl border border-zinc-200/80 p-3 sm:p-4 space-y-3 scroll-mt-20"
+        className="sf-card rounded-2xl border p-4 sm:p-5 space-y-3.5 scroll-mt-20"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/50 text-[#F59E0B] flex items-center justify-center shrink-0">
-              <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-surface-muted text-rating flex items-center justify-center shrink-0">
+              <Trophy className="w-3.5 h-3.5" />
             </span>
             <h2
               id="top-ranking-heading"
-              className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-950"
+              className="text-base sm:text-lg font-bold tracking-tight text-ink"
             >
               {t.topRanking}
             </h2>
@@ -1193,24 +1339,24 @@ export default function Homepage({
           <button
             type="button"
             onClick={onOpenTopRankingAll}
-            className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold text-link hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{t.viewAll}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1 sf-scroll-fade-r">
           {topRankingProducts.map((product, idx) => {
             const rank = idx + 1;
             const medalClass =
               rank === 1
-                ? "bg-[#F59E0B] text-white shadow"
+                ? "bg-ink text-surface shadow-sm"
                 : rank === 2
-                ? "bg-amber-500 text-white shadow"
+                ? "bg-ink/75 text-surface shadow-xs"
                 : rank === 3
-                ? "bg-amber-600 text-white shadow"
-                : "bg-zinc-900/85 text-[#F59E0B]";
+                ? "bg-ink/60 text-surface shadow-xs"
+                : "bg-surface/90 backdrop-blur-sm text-ink border border-subtle";
 
             return (
               <TopRankingCard
@@ -1235,17 +1381,17 @@ export default function Homepage({
       id="section-just-for-you"
       key="section-just-for-you"
       aria-labelledby="just-for-you-heading"
-      className="space-y-3 pt-1 scroll-mt-20"
+      className="space-y-3.5 pt-1 scroll-mt-20"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <h2
             id="just-for-you-heading"
-            className="text-base sm:text-lg font-bold tracking-tight text-zinc-900"
+            className="text-lg sm:text-xl font-bold tracking-tight text-ink"
           >
             {t.justForYou}
           </h2>
-          <span className="bg-zinc-200/80 text-zinc-800 text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-md tabular-nums whitespace-nowrap">
+          <span className="bg-surface-muted border border-subtle text-ink-secondary text-[11px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums whitespace-nowrap">
             {language === "bn"
               ? `${filteredJustForYouFeed.length}টি পণ্য`
               : `${filteredJustForYouFeed.length} items`}
@@ -1257,16 +1403,16 @@ export default function Homepage({
           onClick={() => setSortSheetOpen(true)}
           aria-label="Sort Just For You products"
           aria-haspopup="dialog"
-          className="h-8 sm:h-9 px-3 rounded-lg bg-white border border-zinc-200 hover:border-brand text-xs font-semibold text-zinc-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          className="h-9 px-3.5 rounded-full bg-surface border border-subtle hover:border-brand text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
         >
-          <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <ArrowUpDown className="w-3.5 h-3.5 text-ink-muted shrink-0" />
           <span>{activeSortLabel}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0" />
         </button>
       </div>
 
       {/* Quick Filter Pills + Interactive Max Price Range Slider */}
-      <div className="bg-white rounded-xl border border-zinc-200/80 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="sf-card rounded-2xl border p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 flex-wrap">
           {(
             [
@@ -1295,10 +1441,10 @@ export default function Homepage({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleJfyPill(pill.id)}
-                className={`h-8 px-3 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                className={`h-8 px-3.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   active
                     ? "bg-brand text-brand-fg border-brand shadow-xs"
-                    : "bg-[#f5f5f5] hover:bg-zinc-200/70 text-zinc-700 border-zinc-200/90"
+                    : "bg-surface-muted hover:bg-surface border-subtle hover:border-subtle-strong text-ink-secondary"
                 }`}
               >
                 {pill.label}
@@ -1310,7 +1456,7 @@ export default function Homepage({
             <button
               type="button"
               onClick={resetJfyFilters}
-              className="h-8 px-2.5 rounded-full text-xs font-semibold text-brand hover:bg-brand/10 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-8 px-3 rounded-full text-xs font-semibold text-link hover:bg-surface-muted inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3 h-3" />
               <span>{language === "bn" ? "রিসেট" : "Reset"}</span>
@@ -1320,13 +1466,13 @@ export default function Homepage({
 
         <div className="w-full lg:w-72 shrink-0 space-y-1">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-zinc-700 tabular-nums">
+            <span className="font-medium text-ink-secondary tabular-nums">
               {language === "bn" ? "সর্বোচ্চ দাম:" : "Max Price:"}{" "}
-              <span className="text-brand font-extrabold">
+              <span className="text-price font-bold">
                 {formatTaka(effectiveMaxPrice)}
               </span>
             </span>
-            <span className="text-[11px] text-zinc-400 tabular-nums">
+            <span className="text-[11px] text-ink-muted tabular-nums">
               {formatTaka(sliderMinPrice)} – {formatTaka(highestProductPrice)}
             </span>
           </div>
@@ -1344,8 +1490,8 @@ export default function Homepage({
       </div>
 
       {filteredJustForYouFeed.length === 0 ? (
-        <div className="bg-white rounded-xl border border-zinc-200/80 px-5 py-10 text-center space-y-3">
-          <p className="text-sm font-semibold text-zinc-800">
+        <div className="sf-card rounded-2xl border px-5 py-12 text-center space-y-3">
+          <p className="text-sm font-semibold text-ink">
             {language === "bn"
               ? "এই ফিল্টার অনুযায়ী কোনো পণ্য পাওয়া যায়নি"
               : "No products match your selected filters"}
@@ -1353,14 +1499,14 @@ export default function Homepage({
           <button
             type="button"
             onClick={resetJfyFilters}
-            className="px-4 py-2 rounded-lg bg-brand text-brand-fg hover:bg-brand-hover text-xs font-bold transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-full bg-brand text-brand-fg hover:bg-brand-hover text-xs font-semibold transition-colors cursor-pointer"
           >
             {language === "bn" ? "ফিল্টার রিসেট করুন" : "Reset Filters"}
           </button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
             {visibleJustForYou.map((product) => (
               <ProductCard
                 key={`jfy-${product.id}`}
@@ -1381,7 +1527,7 @@ export default function Homepage({
             className="pt-4 flex flex-col items-center justify-center"
           >
             {isLoadingMore ? (
-              <div className="inline-flex items-center gap-2 text-xs font-medium text-zinc-500 py-2">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-ink-muted py-2">
                 <Loader2 className="w-4 h-4 animate-spin text-brand" />
                 <span>{t.loadingMore}</span>
               </div>
@@ -1396,12 +1542,12 @@ export default function Homepage({
                     )
                   )
                 }
-                className="px-6 py-2 rounded-md border border-brand text-brand hover:bg-brand hover:text-brand-fg text-xs sm:text-sm font-semibold transition-colors"
+                className="px-6 py-2.5 rounded-full border border-subtle-strong bg-surface hover:bg-brand hover:border-brand hover:text-brand-fg text-ink text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
                 {t.loadMoreProducts}
               </button>
             ) : (
-              <p className="text-xs text-zinc-400 py-2">
+              <p className="text-xs text-ink-muted py-2">
                 {t.allProductsViewed}
               </p>
             )}
@@ -1417,10 +1563,10 @@ export default function Homepage({
         <section
           key="section-loading-products"
           aria-label="Loading products"
-          className="bg-white rounded-xl border border-zinc-200/80 p-8 sm:p-12 flex flex-col items-center justify-center gap-3 text-center"
+          className="sf-card rounded-2xl border p-8 sm:p-12 flex flex-col items-center justify-center gap-3 text-center"
         >
           <Loader2 className="w-7 h-7 animate-spin text-brand" />
-          <p className="text-sm font-medium text-zinc-600">
+          <p className="text-sm font-medium text-ink-secondary">
             {language === "bn" ? "পণ্য লোড হচ্ছে..." : "Loading products..."}
           </p>
         </section>
@@ -1431,27 +1577,27 @@ export default function Homepage({
       <section
         key="section-empty-products"
         aria-label="No products available yet"
-        className="bg-white rounded-xl border border-zinc-200/80 px-6 py-16 sm:py-20 text-center flex flex-col items-center justify-center gap-3"
+        className="sf-card rounded-2xl border px-6 py-16 sm:py-20 text-center flex flex-col items-center justify-center gap-3"
       >
-        <div className="w-14 h-14 rounded-2xl bg-[#f5f5f5] text-zinc-400 flex items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-surface-muted text-ink-muted flex items-center justify-center">
           <PackageOpen className="w-7 h-7" />
         </div>
         <div className="space-y-1 max-w-sm">
           {activeSectionOrder.some((s) => s.key === "hero") &&
           effectiveBanners.some((b) => Boolean(b.title)) ? (
-            <h2 className="text-lg sm:text-xl font-bold text-zinc-900">
+            <h2 className="text-lg sm:text-xl font-bold text-ink">
               {language === "bn"
                 ? "এখনো কোনো পণ্য যুক্ত করা হয়নি"
                 : "No products available yet"}
             </h2>
           ) : (
-            <h1 className="text-lg sm:text-xl font-bold text-zinc-900">
+            <h1 className="text-lg sm:text-xl font-bold text-ink">
               {language === "bn"
                 ? "এখনো কোনো পণ্য যুক্ত করা হয়নি"
                 : "No products available yet"}
             </h1>
           )}
-          <p className="text-xs sm:text-sm text-zinc-500">
+          <p className="text-xs sm:text-sm text-ink-muted">
             {language === "bn"
               ? "নতুন পণ্য যুক্ত হলে এখানে দেখা যাবে।"
               : "Check back soon for new arrivals."}
@@ -1460,7 +1606,7 @@ export default function Homepage({
         <button
           type="button"
           onClick={onRefreshProducts}
-          className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-zinc-200 hover:border-brand text-xs sm:text-sm font-semibold text-zinc-700 hover:text-brand bg-white transition-colors"
+          className="mt-2 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-subtle-strong hover:border-brand text-xs sm:text-sm font-semibold text-ink hover:text-brand bg-surface transition-colors cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>{language === "bn" ? "রিফ্রেশ করুন" : "Refresh"}</span>
@@ -1477,12 +1623,14 @@ export default function Homepage({
     productShelfKeys.has(s.key)
   );
   const showEmptyOrLoadingFallback = isLoadingProducts || products.length === 0;
+  const hasVisibleHero = mainSections.some((s) => s.key === "hero") && effectiveBanners.length > 0;
 
   return (
-    <div className="bg-[#f5f5f5]">
+    <div className="bg-canvas">
       {isTopCategories && renderCategoriesSection(true)}
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-5 pt-3 pb-8 space-y-4 sm:space-y-5">
+      <main className="max-w-7xl mx-auto px-3 sm:px-5 pt-4 pb-10 space-y-5 sm:space-y-6">
+        {!hasVisibleHero && renderTrustMicroStrip()}
         {mainSections.map((sec, idx) => {
           if (sec.key === "categories") {
             return renderCategoriesSection(false);

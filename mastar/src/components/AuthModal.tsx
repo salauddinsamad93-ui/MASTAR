@@ -360,7 +360,7 @@ export default function AuthModal({
           )}
 
           {/* Segmented Tab Switcher */}
-          <div className="grid grid-cols-2 p-1 bg-[#f5f5f5] dark:bg-zinc-900 rounded-lg">
+          <div className="grid grid-cols-2 p-1 bg-surface-muted dark:bg-zinc-900 rounded-lg">
             <button
               type="button"
               onClick={() => {

@@ -47,7 +47,6 @@ import { formatTaka, normalizeBDPhone } from "../utils/formatters";
 import {
   createReturnRequestInSupabase,
   deleteStorageFilesByUrls,
-  getComplementaryColor,
   getProductImageUrl,
   isVideoMediaUrl,
   updateReturnRequestInSupabase,
@@ -312,7 +311,7 @@ function RecentlyViewedCard({
             {outOfStockText}
           </span>
         ) : discountPct > 0 ? (
-          <span className="absolute top-1.5 left-1.5 bg-[#E11D48] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums">
+          <span className="absolute top-1.5 left-1.5 bg-sale text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums">
             -{discountPct}%
           </span>
         ) : null}
@@ -323,7 +322,7 @@ function RecentlyViewedCard({
           {product.name}
         </p>
         <div className="flex items-baseline gap-1.5">
-          <span className="text-sm font-extrabold text-[#F85606] tabular-nums">
+          <span className="text-sm font-extrabold text-price tabular-nums">
             {formatTaka(product.selling_price)}
           </span>
           {product.compare_at_price > product.selling_price && (
@@ -1205,7 +1204,7 @@ function OrderHistoryCard({
                                   <Star
                                     className={`w-5 h-5 ${
                                       starVal <= reviewRating
-                                        ? "fill-[#F59E0B] text-[#F59E0B]"
+                                        ? "fill-rating text-rating"
                                         : "text-zinc-300"
                                     }`}
                                   />
@@ -1395,7 +1394,7 @@ function OrderHistoryCard({
                                     key={starIdx}
                                     className={`w-3.5 h-3.5 ${
                                       starIdx < existingReview.rating
-                                        ? "fill-[#F59E0B] text-[#F59E0B]"
+                                        ? "fill-rating text-rating"
                                         : "text-zinc-300"
                                     }`}
                                   />
@@ -1421,7 +1420,7 @@ function OrderHistoryCard({
                                     setReviewMediaUrls(savedMedia);
                                     setReviewError(null);
                                   }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline"
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-link hover:underline"
                                 >
                                   <Pencil className="w-3 h-3" />
                                   <span>{t.editReview}</span>
@@ -1584,7 +1583,7 @@ function OrderHistoryCard({
                     {t.advanceDiscount}: -{formatTaka(order.advance_discount)}
                   </p>
                 )}
-                <p className="text-sm sm:text-base font-extrabold text-[#F85606] tabular-nums">
+                <p className="text-sm sm:text-base font-extrabold text-price tabular-nums">
                   {t.grandTotal}: {formatTaka(order.grand_total)}
                 </p>
               </div>
@@ -1651,7 +1650,7 @@ function OrderHistoryCard({
 export default function AccountPage({
   storeId,
   storeName,
-  primaryColor = "#18181b",
+  primaryColor: _primaryColor = "#18181b",
   currentUser,
   avatarUrl,
   language,
@@ -2008,7 +2007,7 @@ export default function AccountPage({
       icon: Clock,
       count: bucketCounts.pending_12h,
       circleTone: "bg-amber-50 text-amber-600 group-hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 dark:group-hover:bg-amber-900/60",
-      badgeTone: "bg-[#EF4444] text-white",
+      badgeTone: "bg-sale text-white",
       labelHoverTone: "group-hover:text-amber-700 dark:group-hover:text-amber-300",
     },
     {
@@ -2017,7 +2016,7 @@ export default function AccountPage({
       icon: Package,
       count: bucketCounts.to_ship,
       circleTone: "bg-sky-50 text-sky-600 group-hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-400 dark:group-hover:bg-sky-900/60",
-      badgeTone: "bg-[#EF4444] text-white",
+      badgeTone: "bg-sale text-white",
       labelHoverTone: "group-hover:text-sky-700 dark:group-hover:text-sky-300",
     },
     {
@@ -2026,7 +2025,7 @@ export default function AccountPage({
       icon: Truck,
       count: bucketCounts.to_receive,
       circleTone: "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-400 dark:group-hover:bg-indigo-900/60",
-      badgeTone: "bg-[#EF4444] text-white",
+      badgeTone: "bg-sale text-white",
       labelHoverTone: "group-hover:text-indigo-700 dark:group-hover:text-indigo-300",
     },
     {
@@ -2035,7 +2034,7 @@ export default function AccountPage({
       icon: Star,
       count: bucketCounts.to_review,
       circleTone: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400 dark:group-hover:bg-emerald-900/60",
-      badgeTone: "bg-[#EF4444] text-white",
+      badgeTone: "bg-sale text-white",
       labelHoverTone: "group-hover:text-emerald-700 dark:group-hover:text-emerald-300",
     },
     {
@@ -2044,7 +2043,7 @@ export default function AccountPage({
       icon: RotateCcw,
       count: bucketCounts.returns_cancellations,
       circleTone: "bg-rose-50 text-rose-600 group-hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400 dark:group-hover:bg-rose-900/60",
-      badgeTone: "bg-[#EF4444] text-white",
+      badgeTone: "bg-sale text-white",
       labelHoverTone: "group-hover:text-rose-700 dark:group-hover:text-rose-300",
     },
   ];
@@ -2309,7 +2308,7 @@ export default function AccountPage({
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="bg-white rounded-xl border border-zinc-200/80 p-8 sm:p-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[#f5f5f5] text-zinc-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-surface-muted text-zinc-400 flex items-center justify-center mx-auto">
               <Package className="w-6 h-6" />
             </div>
             <p className="text-base font-bold text-zinc-900">
@@ -3117,15 +3116,19 @@ export default function AccountPage({
       />
 
       {/* 1. Top Profile Header Card with Back Arrow, Clickable Avatar Upload, Name, Wishlist & Settings Gear */}
-      <section className="bg-gradient-to-br from-brand to-brand-hover text-brand-fg rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
-        <div className="flex items-start justify-between gap-3">
+      <section className="relative overflow-hidden sf-card border rounded-2xl p-4 sm:p-5 space-y-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-brand/10 blur-3xl"
+        />
+        <div className="relative flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
                 aria-label={t.back}
-                className="w-9 h-9 rounded-full bg-brand-fg/10 hover:bg-brand-fg/20 text-brand-fg flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full bg-surface-muted hover:bg-subtle text-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
@@ -3149,9 +3152,9 @@ export default function AccountPage({
                   ? "ছবি পরিবর্তন করতে সাইন ইন করুন"
                   : "Sign in to change photo"
               }
-              className="relative group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-fg rounded-full disabled:opacity-70"
+              className="relative group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full disabled:opacity-70"
             >
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-brand-fg/10 border-2 border-brand-fg/35 text-brand-fg font-extrabold text-base sm:text-lg flex items-center justify-center overflow-hidden shadow-xs">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-brand/12 border-2 border-brand/30 text-brand font-extrabold text-base sm:text-lg flex items-center justify-center overflow-hidden shadow-xs">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
@@ -3164,7 +3167,7 @@ export default function AccountPage({
                   <User className="w-6 h-6" />
                 )}
               </div>
-              <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white text-zinc-900 border border-zinc-200 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+              <span className="keep-light absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white text-zinc-900 border border-zinc-200 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
                 {avatarUploading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
@@ -3176,22 +3179,22 @@ export default function AccountPage({
             <div className="min-w-0">
               {currentUser ? (
                 <>
-                  <h1 className="text-base sm:text-xl font-extrabold text-brand-fg truncate">
+                  <h1 className="text-base sm:text-xl font-extrabold text-ink truncate">
                     {currentUser.fullName}
                   </h1>
-                  <p className="text-xs text-brand-fg/80 mt-0.5">
+                  <p className="text-xs text-ink-muted mt-0.5">
                     {t.verifiedCustomer}
                   </p>
                 </>
               ) : (
-                <div className="space-y-1.5">
-                  <h1 className="text-base sm:text-lg font-extrabold text-brand-fg">
+                <div className="space-y-2">
+                  <h1 className="text-base sm:text-lg font-extrabold text-ink">
                     {t.welcomeGuest(storeName)}
                   </h1>
                   <button
                     type="button"
                     onClick={() => onOpenAuth("login")}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-white/90 dark:hover:bg-zinc-800 text-xs font-bold transition-colors shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-brand hover:bg-brand-hover text-brand-fg border border-black/10 dark:border-white/10 text-xs font-bold transition-colors shadow-xs cursor-pointer"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>{t.signInRegister}</span>
@@ -3207,33 +3210,32 @@ export default function AccountPage({
             onClick={onOpenSettings}
             aria-label={t.settings}
             title={t.settings}
-            className="w-10 h-10 rounded-full bg-brand-fg/10 hover:bg-brand-fg/20 text-brand-fg flex items-center justify-center shrink-0 transition-colors"
+            className="w-10 h-10 rounded-full bg-surface-muted hover:bg-subtle text-ink-secondary hover:text-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             <Settings className="w-5 h-5" />
           </button>
         </div>
 
         {avatarUploadError && (
-          <p className="text-xs font-mono bg-white/95 text-rose-700 dark:text-rose-300 rounded-lg px-3 py-1.5 break-words">
+          <p className="relative text-xs font-mono bg-sale-soft text-sale border border-sale/25 rounded-lg px-3 py-1.5 break-words">
             {avatarUploadError}
           </p>
         )}
 
-        {/* Complementary-Color Quick Link Bar: Wishlist */}
-        <div className="pt-1">
+        {/* Harmonized Theme Quick Link Pill: Wishlist */}
+        <div className="relative pt-1">
           <button
             type="button"
             onClick={() => setWishlistOpen(true)}
-            style={getComplementaryColor(primaryColor || "#18181b")}
-            className="w-full sm:w-auto sm:min-w-[220px] rounded-xl px-4 py-2.5 flex items-center justify-between gap-4 shadow-sm hover:opacity-95 active:scale-[0.99] transition-all text-left"
+            className="w-full sm:w-auto sm:min-w-[220px] rounded-xl bg-surface-muted hover:bg-subtle/80 border border-subtle text-ink px-4 py-2.5 flex items-center justify-between gap-4 active:scale-[0.99] transition-all text-left cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Heart className="w-4 h-4 shrink-0" />
+              <Heart className="w-4 h-4 shrink-0 text-sale" />
               <span className="text-xs sm:text-sm font-semibold truncate">
                 {t.wishlist}
               </span>
             </div>
-            <span className="text-sm font-extrabold tabular-nums">
+            <span className="text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-full bg-surface border border-subtle text-ink">
               {wishlistProducts.length}
             </span>
           </button>
@@ -3249,7 +3251,7 @@ export default function AccountPage({
           <button
             type="button"
             onClick={() => setOrdersViewFilter("all")}
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-link hover:underline whitespace-nowrap shrink-0"
           >
             <span>{t.viewAllOrders}</span>
             <ChevronRight className="w-4 h-4" />
@@ -3324,7 +3326,7 @@ export default function AccountPage({
             <button
               type="button"
               onClick={onOpenRecentlyViewed}
-              className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-link hover:underline whitespace-nowrap shrink-0"
             >
               <span>{t.viewAll}</span>
               <ChevronRight className="w-4 h-4" />
@@ -3405,7 +3407,7 @@ export default function AccountPage({
             <div className="p-4 overflow-y-auto space-y-2.5">
               {wishlistProducts.length === 0 ? (
                 <div className="py-8 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-[#f5f5f5] text-zinc-400 flex items-center justify-center mx-auto">
+                  <div className="w-12 h-12 rounded-full bg-surface-muted text-zinc-400 flex items-center justify-center mx-auto">
                     <Heart className="w-5 h-5" />
                   </div>
                   <p className="text-sm font-bold text-zinc-900">
@@ -3448,7 +3450,7 @@ export default function AccountPage({
                           {item.name}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-sm font-extrabold text-[#F85606] tabular-nums">
+                          <span className="text-sm font-extrabold text-price tabular-nums">
                             {formatTaka(item.selling_price)}
                           </span>
                           {item.stock === 0 && (

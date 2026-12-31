@@ -184,7 +184,7 @@ export default function LandingPageView({
   const t = getTranslations(language);
   const [logoFailed, setLogoFailed] = useState(false);
 
-  const accentColor = landingPage.accent_color || store.primaryColor || "#F85606";
+  const accentColor = landingPage.accent_color || store.primaryColor || "#111113";
   const accentFg = getContrastTextColor(accentColor);
   const accentSoftBg = `color-mix(in srgb, ${accentColor} 10%, white)`;
   const accentBorder = `color-mix(in srgb, ${accentColor} 38%, white)`;
@@ -1093,7 +1093,7 @@ export default function LandingPageView({
               {/* Quick Price Anchor from first package or linked product */}
               {effectivePackages[0] && effectivePackages[0].price > 0 && (
                 <div className="inline-flex items-baseline justify-center lg:justify-start gap-2.5 px-4 py-2 rounded-xl border border-zinc-200 bg-[#FAF9F7]">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#F85606] tabular-nums">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-price tabular-nums">
                     {formatTaka(effectivePackages[0].price)}
                   </span>
                   {effectivePackages[0].compareAtPrice &&
@@ -1284,7 +1284,7 @@ export default function LandingPageView({
                           key={star}
                           className={`w-4 h-4 ${
                             star <= Math.round(avgRating || 5)
-                              ? "fill-[#F59E0B] text-[#F59E0B]"
+                              ? "fill-rating text-rating"
                               : "text-zinc-300"
                           }`}
                         />
@@ -1340,7 +1340,7 @@ export default function LandingPageView({
                                 key={s}
                                 className={`w-3.5 h-3.5 ${
                                   s <= rev.rating
-                                    ? "fill-[#F59E0B] text-[#F59E0B]"
+                                    ? "fill-rating text-rating"
                                     : "text-zinc-300"
                                 }`}
                               />
@@ -1517,7 +1517,7 @@ export default function LandingPageView({
                   )}
                 <div className="flex justify-between gap-2 pt-2 border-t border-zinc-200 font-extrabold text-base">
                   <span className="text-zinc-900">{t.grandTotal}</span>
-                  <span className="text-[#F85606] tabular-nums">
+                  <span className="text-price tabular-nums">
                     {formatTaka(confirmedOrder.grand_total)}
                   </span>
                 </div>
@@ -1675,7 +1675,7 @@ export default function LandingPageView({
                                   {pkg.title}
                                 </p>
                                 {pkg.badge && (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#E11D48] text-white text-[10px] font-bold">
+                                  <span className="px-1.5 py-0.5 rounded bg-sale text-white text-[10px] font-bold">
                                     {pkg.badge}
                                   </span>
                                 )}
@@ -1694,7 +1694,7 @@ export default function LandingPageView({
                           </div>
 
                           <div className="text-right shrink-0 tabular-nums">
-                            <p className="text-base font-extrabold text-[#F85606]">
+                            <p className="text-base font-extrabold text-price">
                               {formatTaka(pkg.price)}
                             </p>
                             {pkg.compareAtPrice &&
@@ -1877,7 +1877,7 @@ export default function LandingPageView({
                                 {language === "bn" ? "ঢাকার ভেতরে" : "Inside Dhaka"}
                               </span>
                             </span>
-                            <span className="text-xs sm:text-sm font-bold text-[#F85606] tabular-nums">
+                            <span className="text-xs sm:text-sm font-bold text-price tabular-nums">
                               {formatTaka(pkgInsideFee)}
                             </span>
                           </label>
@@ -1903,7 +1903,7 @@ export default function LandingPageView({
                                 {language === "bn" ? "ঢাকার বাইরে" : "Outside Dhaka"}
                               </span>
                             </span>
-                            <span className="text-xs sm:text-sm font-bold text-[#F85606] tabular-nums">
+                            <span className="text-xs sm:text-sm font-bold text-price tabular-nums">
                               {formatTaka(pkgOutsideFee)}
                             </span>
                           </label>
@@ -1936,7 +1936,7 @@ export default function LandingPageView({
                                   />
                                   <span className="truncate">{area.name}</span>
                                 </span>
-                                <span className="text-xs sm:text-sm font-bold text-[#F85606] tabular-nums shrink-0">
+                                <span className="text-xs sm:text-sm font-bold text-price tabular-nums shrink-0">
                                   {formatTaka(area.fee)}
                                 </span>
                               </label>
@@ -2367,7 +2367,7 @@ export default function LandingPageView({
                       )}
                       <div className="flex justify-between text-lg font-extrabold text-zinc-950 pt-2.5 border-t border-zinc-200">
                         <span>{t.grandTotal}</span>
-                        <span className="text-[#F85606] tabular-nums">
+                        <span className="text-price tabular-nums">
                           {formatTaka(grandTotal)}
                         </span>
                       </div>

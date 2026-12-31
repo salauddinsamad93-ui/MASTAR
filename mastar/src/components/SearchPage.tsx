@@ -94,7 +94,7 @@ export default function SearchPage({
               onChange={(e) => setInputVal(e.target.value)}
               placeholder={t.typeToSearch}
               aria-label={t.searchBtn}
-              className="w-full h-10 pl-9 pr-18 text-sm bg-[#f5f5f5] focus:bg-white rounded-lg border border-zinc-200 focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition-all text-zinc-900 placeholder:text-zinc-500"
+              className="w-full h-10 pl-9 pr-18 text-sm bg-surface-muted focus:bg-white rounded-lg border border-zinc-200 focus:border-brand focus:ring-2 focus:ring-brand/15 outline-none transition-all text-zinc-900 placeholder:text-zinc-500"
             />
 
             <div className="absolute right-1.5 flex items-center gap-0.5">
@@ -220,7 +220,7 @@ export default function SearchPage({
                   {searchHistory.map((term) => (
                     <div
                       key={term}
-                      className="inline-flex items-center rounded-lg bg-[#f5f5f5] border border-zinc-200/80 hover:border-brand/50 transition-colors max-w-full overflow-hidden"
+                      className="inline-flex items-center rounded-lg bg-surface-muted border border-zinc-200/80 hover:border-brand/50 transition-colors max-w-full overflow-hidden"
                     >
                       <button
                         type="button"

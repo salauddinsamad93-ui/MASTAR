@@ -150,7 +150,7 @@ export default function AllReviewsView({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#f5f5f5] overflow-y-auto overflow-x-hidden"
+      className="fixed inset-0 z-50 bg-canvas overflow-y-auto overflow-x-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={isBn ? "সকল ক্রেতা রেটিং ও রিভিউ" : "All customer ratings and reviews"}
@@ -172,7 +172,7 @@ export default function AllReviewsView({
             </h1>
             <p className="text-xs text-zinc-500 truncate">{product.name}</p>
           </div>
-          <div className="shrink-0 text-xs font-bold text-zinc-800 tabular-nums bg-[#f5f5f5] px-2.5 py-1 rounded-md">
+          <div className="shrink-0 text-xs font-bold text-zinc-800 tabular-nums bg-surface-muted px-2.5 py-1 rounded-md">
             {isBn ? `${product.review_count}টি রেটিং` : `${product.review_count} Ratings`}
           </div>
         </div>
@@ -197,7 +197,7 @@ export default function AllReviewsView({
                       key={i}
                       className={`w-4 h-4 ${
                         i < Math.round(product.rating)
-                          ? "fill-[#F59E0B] text-[#F59E0B]"
+                          ? "fill-rating text-rating"
                           : "text-zinc-200"
                       }`}
                     />
@@ -233,11 +233,11 @@ export default function AllReviewsView({
                   >
                     <span className="w-8 font-semibold text-zinc-700 text-left shrink-0 tabular-nums inline-flex items-center gap-0.5">
                       {star}
-                      <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                      <Star className="w-3 h-3 fill-rating text-rating" />
                     </span>
                     <div className="flex-1 h-2 bg-zinc-100 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#F59E0B] rounded-full transition-all"
+                        className="h-full bg-rating rounded-full transition-all"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -260,7 +260,7 @@ export default function AllReviewsView({
               className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap ${
                 activeTab === "all"
                   ? "border-brand bg-brand/10 text-brand"
-                  : "border-zinc-200 bg-[#f5f5f5] text-zinc-700 hover:border-zinc-300"
+                  : "border-zinc-200 bg-surface-muted text-zinc-700 hover:border-zinc-300"
               }`}
             >
               {isBn ? `সব (${reviews.length})` : `All (${reviews.length})`}
@@ -272,7 +272,7 @@ export default function AllReviewsView({
               className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
                 activeTab === "media"
                   ? "border-brand bg-brand/10 text-brand"
-                  : "border-zinc-200 bg-[#f5f5f5] text-zinc-700 hover:border-zinc-300"
+                  : "border-zinc-200 bg-surface-muted text-zinc-700 hover:border-zinc-300"
               }`}
             >
               <Camera className="w-3.5 h-3.5 shrink-0" />
@@ -289,7 +289,7 @@ export default function AllReviewsView({
               className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap ${
                 activeTab === "low"
                   ? "border-brand bg-brand/10 text-brand"
-                  : "border-zinc-200 bg-[#f5f5f5] text-zinc-700 hover:border-zinc-300"
+                  : "border-zinc-200 bg-surface-muted text-zinc-700 hover:border-zinc-300"
               }`}
             >
               {isBn ? `কম রেটিং (${lowRatingCount})` : `Low Rating (${lowRatingCount})`}
@@ -301,7 +301,7 @@ export default function AllReviewsView({
               className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
                 activeTab === "star"
                   ? "border-brand bg-brand/10 text-brand"
-                  : "border-zinc-200 bg-[#f5f5f5] text-zinc-700 hover:border-zinc-300"
+                  : "border-zinc-200 bg-surface-muted text-zinc-700 hover:border-zinc-300"
               }`}
             >
               <span>
@@ -336,7 +336,7 @@ export default function AllReviewsView({
                     className={`w-3 h-3 ${
                       selectedStar === star
                         ? "fill-white text-white"
-                        : "fill-[#F59E0B] text-[#F59E0B]"
+                        : "fill-rating text-rating"
                     }`}
                   />
                   <span className="opacity-80">({starCounts[star] || 0})</span>
@@ -420,7 +420,7 @@ export default function AllReviewsView({
                           key={i}
                           className={`w-3.5 h-3.5 ${
                             i < review.rating
-                              ? "fill-[#F59E0B] text-[#F59E0B]"
+                              ? "fill-rating text-rating"
                               : "text-zinc-200"
                           }`}
                         />

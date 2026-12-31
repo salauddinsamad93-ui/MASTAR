@@ -58,6 +58,27 @@ export interface SupportLinksConfig {
 
 export type AnnouncementDirection = 'rtl' | 'ltr' | 'static';
 
+export type StorefrontThemePresetId =
+  | 'nordic'
+  | 'heritage'
+  | 'kinetic'
+  | 'precision';
+
+export function normalizeStorefrontThemePreset(
+  raw: unknown
+): StorefrontThemePresetId {
+  const clean = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (
+    clean === 'nordic' ||
+    clean === 'heritage' ||
+    clean === 'kinetic' ||
+    clean === 'precision'
+  ) {
+    return clean;
+  }
+  return 'nordic';
+}
+
 export type HeroBannerLinkType = 'none' | 'section' | 'product' | 'url';
 
 export interface HeroBannerItem {
@@ -163,6 +184,7 @@ export interface SubscriptionRequestRecord {
 }
 
 export interface StorefrontSettings {
+  theme_preset?: StorefrontThemePresetId;
   announcement_enabled: boolean;
   announcement_text: string;
   announcement_direction?: AnnouncementDirection;
@@ -813,6 +835,7 @@ export type KpiReportType =
   | 'inventory';
 
 export const DEFAULT_STOREFRONT_SETTINGS: StorefrontSettings = {
+  theme_preset: 'nordic',
   announcement_enabled: true,
   announcement_text: 'Cash on Delivery available across Bangladesh — Fast Home Delivery',
   whatsapp_number: '',
@@ -1302,6 +1325,7 @@ export function normalizePaymentConfig(raw?: Partial<PaymentConfig> | null): Pay
     discount_type: raw?.discount_type ?? 'none',
     discount_value: Number(raw?.discount_value ?? 0),
     storefront: {
+      theme_preset: normalizeStorefrontThemePreset(raw?.storefront?.theme_preset),
       announcement_enabled:
         raw?.storefront?.announcement_enabled ?? DEFAULT_STOREFRONT_SETTINGS.announcement_enabled,
       announcement_text:
@@ -1389,6 +1413,7 @@ export function getStorefrontSettings(store: StoreRecord): StorefrontSettings {
   const nestedSections = normalizeCustomSections(sf.custom_sections);
 
   return {
+    theme_preset: normalizeStorefrontThemePreset(sf.theme_preset),
     announcement_enabled:
       sf.announcement_enabled ?? DEFAULT_STOREFRONT_SETTINGS.announcement_enabled,
     announcement_text: resolvedAnnouncement,

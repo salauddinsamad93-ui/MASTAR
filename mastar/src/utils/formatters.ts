@@ -44,12 +44,48 @@ export function isProductFreeDelivery(
   }
 
   if (product.specs && typeof product.specs === "object") {
+    const negations = [
+      "no free delivery",
+      "no free shipping",
+      "not free",
+      "not applicable",
+      "paid delivery",
+      "ফ্রি ডেলিভারি নেই",
+      "ফ্রি ডেলিভারি না",
+      "ফ্রি ডেলিভারি নয়",
+      "ফ্রি ডেলিভারি নয়",
+    ];
     for (const [k, v] of Object.entries(product.specs)) {
-      const text = `${k} ${Array.isArray(v) ? v.join(" ") : String(v)}`.toLowerCase();
+      const keyText = k.trim().toLowerCase();
+      const valText = (Array.isArray(v) ? v.join(" ") : String(v))
+        .trim()
+        .toLowerCase();
+      const combined = `${keyText} ${valText}`;
+      if (negations.some((n) => combined.includes(n))) {
+        continue;
+      }
+      const mentionsFreeKey =
+        keyText.includes("free delivery") ||
+        keyText.includes("free shipping") ||
+        keyText.includes("ফ্রি ডেলিভারি");
+      if (mentionsFreeKey) {
+        if (
+          valText === "no" ||
+          valText === "false" ||
+          valText === "0" ||
+          valText === "none" ||
+          valText === "n/a" ||
+          valText === "না" ||
+          valText === "নেই"
+        ) {
+          continue;
+        }
+        return true;
+      }
       if (
-        text.includes("free delivery") ||
-        text.includes("free shipping") ||
-        text.includes("ফ্রি ডেলিভারি")
+        valText.includes("free delivery") ||
+        valText.includes("free shipping") ||
+        valText.includes("ফ্রি ডেলিভারি")
       ) {
         return true;
       }
@@ -146,4 +182,63 @@ export function productMatchesSpecFilter(
     return val.some((item) => selectedValues.includes(String(item)));
   }
   return selectedValues.includes(String(val));
+}
+
+export interface PaymentChip {
+  id: string;
+  label: string;
+  tone: "cod" | "bkash" | "nagad" | "rocket" | "upay" | "bank" | "generic";
+}
+
+/**
+ * Dynamically builds the list of enabled payment method badges strictly from
+ * live Supabase store configuration (zero hardcoded fake payment options).
+ */
+export function getStorePaymentChips(
+  store?: StoreInfo,
+  language: "en" | "bn" = "en"
+): PaymentChip[] {
+  if (!store) return [];
+  const chips: PaymentChip[] = [];
+  const seen = new Set<string>();
+
+  const pushChip = (id: string, label: string, tone: PaymentChip["tone"]) => {
+    const key = label.trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    chips.push({ id, label, tone });
+  };
+
+  if (store.codEnabled !== false) {
+    pushChip("cod", language === "bn" ? "ক্যাশ অন ডেলিভারি" : "COD", "cod");
+  }
+
+  const resolveTone = (provider: string): PaymentChip["tone"] => {
+    const p = provider.trim().toLowerCase();
+    if (p.includes("bkash")) return "bkash";
+    if (p.includes("nagad")) return "nagad";
+    if (p.includes("rocket")) return "rocket";
+    if (p.includes("upay")) return "upay";
+    return "generic";
+  };
+
+  if (store.mobileBankingEnabled !== false && Array.isArray(store.mobileBankingAccounts)) {
+    store.mobileBankingAccounts.forEach((acc, idx) => {
+      const name = acc.provider?.trim();
+      if (name) pushChip(`mb-${idx}`, name, resolveTone(name));
+    });
+  }
+
+  if (store.paymentConfig?.bkashEnabled || store.bkashMerchant) {
+    pushChip("bkash", "bKash", "bkash");
+  }
+  if (store.paymentConfig?.nagadEnabled || store.nagadMerchant) {
+    pushChip("nagad", "Nagad", "nagad");
+  }
+
+  if (store.bankPaymentEnabled && (store.bankAccounts?.length ?? 0) > 0) {
+    pushChip("bank", language === "bn" ? "ব্যাংক" : "Bank", "bank");
+  }
+
+  return chips;
 }

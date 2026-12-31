@@ -219,7 +219,7 @@ export default function ReviewMediaLightbox({
                   key={i}
                   className={`w-3.5 h-3.5 ${
                     i < activeItem.rating
-                      ? "fill-[#F59E0B] text-[#F59E0B]"
+                      ? "fill-rating text-rating"
                       : "text-zinc-600"
                   }`}
                 />

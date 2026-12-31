@@ -432,7 +432,7 @@ export default function OrderTrackingPage({
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-sm font-extrabold text-[#F85606] tabular-nums">
+                    <p className="text-sm font-extrabold text-price tabular-nums">
                       {formatTaka(
                         (item.final_agreed_price || item.unit_price) *
                           item.quantity
@@ -508,7 +508,7 @@ export default function OrderTrackingPage({
               )}
               <div className="pt-2 mt-1 border-t border-zinc-200 flex justify-between items-center text-sm font-extrabold text-zinc-950 tabular-nums">
                 <span>{t.grandTotal}</span>
-                <span className="text-[#F85606] text-base">
+                <span className="text-price text-base">
                   {formatTaka(trackedOrder.grand_total)}
                 </span>
               </div>

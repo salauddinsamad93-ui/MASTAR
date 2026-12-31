@@ -84,7 +84,7 @@ import {
   updateReviewInSupabase,
   writeCachedStoreTheme,
 } from "./lib/supabase";
-import { normalizeBDPhone } from "./utils/formatters";
+import { getStorePaymentChips, normalizeBDPhone } from "./utils/formatters";
 import {
   initTrackingPixels,
   mergeTrackingConfig,
@@ -495,7 +495,8 @@ function StorefrontApp() {
     if (initialCachedTheme) {
       applyStoreThemeCssVariables(
         initialCachedTheme.primaryColor,
-        initialCachedTheme.name
+        initialCachedTheme.name,
+        initialCachedTheme.themePreset
       );
       return {
         ...DEFAULT_STORE_SETTINGS,
@@ -504,6 +505,7 @@ function StorefrontApp() {
         name: initialCachedTheme.name || "",
         logoUrl: initialCachedTheme.logoUrl,
         primaryColor: initialCachedTheme.primaryColor,
+        themePreset: initialCachedTheme.themePreset || "nordic",
         announcementText: initialCachedTheme.announcementText || "",
       };
     }
@@ -616,14 +618,21 @@ function StorefrontApp() {
     setFooterLogoFailed(false);
   }, [activeStore.logoUrl]);
 
-  // Apply cached or fetched store theme before paint without any default cyan fallback
-  useLayoutEffect(() => {
-    if (activeStore.primaryColor) {
-      applyStoreThemeCssVariables(activeStore.primaryColor, activeStore.name);
-    } else if (activeStore.name) {
-      applyStoreThemeCssVariables(undefined, activeStore.name);
+  // Sync HTML lang attribute so Hind Siliguri Bengali typography applies cleanly
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = language === "bn" ? "bn" : "en";
     }
-  }, [activeStore.primaryColor, activeStore.name]);
+  }, [language]);
+
+  // Apply cached or fetched store theme preset + custom seller brand color before paint
+  useLayoutEffect(() => {
+    applyStoreThemeCssVariables(
+      activeStore.primaryColor || undefined,
+      activeStore.name || undefined,
+      activeStore.themePreset
+    );
+  }, [activeStore.primaryColor, activeStore.name, activeStore.themePreset]);
 
   const loadLiveCatalog = useCallback(async () => {
     setIsLoadingStore(true);
@@ -3392,6 +3401,21 @@ function StorefrontApp() {
       ? "sm:grid-cols-2 lg:grid-cols-3"
       : "sm:grid-cols-2";
 
+  const footerPaymentChips = useMemo(
+    () => getStorePaymentChips(activeStore, language),
+    [activeStore, language]
+  );
+
+  const cartRecommendedProducts = useMemo(() => {
+    if (cart.length === 0 || products.length === 0) return [];
+    const inCartIds = new Set(cart.map((item) => item.product_id));
+    return products
+      .filter((p) => !inCartIds.has(p.id) && p.stock > 0)
+      .slice()
+      .sort((a, b) => b.sold_count - a.sold_count || b.rating - a.rating)
+      .slice(0, 4);
+  }, [cart, products]);
+
   const visibleStoreNotifications = useMemo(() => {
     const dismissedSet = new Set(dismissedDbMessageIds);
     return storeNotifications.filter((n) => !dismissedSet.has(n.id));
@@ -3437,13 +3461,15 @@ function StorefrontApp() {
   );
   const unreadMessagesCount = unreadChatCount + unreadAlertsCount;
 
-  const activeBottomTab: BottomNavTab = cartOpen
+  const activeBottomTab: BottomNavTab | null = cartOpen
     ? "cart"
-    : view === "messages"
+    : notificationsOpen || view === "messages"
     ? "messages"
     : view === "account" || view === "settings" || view === "recently_viewed"
     ? "account"
-    : "home";
+    : view === "home" && !searchPageOpen
+    ? "home"
+    : null;
 
   // Hide sticky bottom nav on Product Detail Page (where Add to Cart / Buy Now bar sits)
   const showBottomNav = view !== "product";
@@ -3628,8 +3654,8 @@ function StorefrontApp() {
 
   return (
     <div
-      className={`min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#f5f5f5] dark:bg-[#0f1216] text-zinc-900 dark:text-zinc-100 ${
-        showBottomNav ? "pb-18 md:pb-0" : ""
+      className={`min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-canvas text-ink ${
+        showBottomNav ? "pb-18 md:pb-0" : "pb-[76px] sm:pb-0"
       }`}
     >
       <Header
@@ -4156,14 +4182,14 @@ function StorefrontApp() {
         )}
       </div>
 
-      {/* Strictly Multi-Tenant Live Seller Footer (ZERO hardcoded categories, hotlines, or emails) */}
-      <footer className="mt-10 bg-white border-t border-zinc-200/80">
+      {/* Strictly Multi-Tenant Live Seller Footer (Apple / Star Tech inspired 4-column directory) */}
+      <footer className="mt-12 sf-footer-surface border-t">
         <div
-          className={`max-w-7xl mx-auto px-4 sm:px-5 py-8 grid ${footerGridClass} gap-6 text-sm`}
+          className={`max-w-7xl mx-auto px-4 sm:px-5 py-10 grid ${footerGridClass} gap-8 text-sm`}
         >
-          <div className="space-y-2">
+          <div className="space-y-3">
             {(activeStore.logoUrl || activeStore.name) && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 {activeStore.logoUrl && !footerLogoFailed && (
                   <img
                     src={activeStore.logoUrl}
@@ -4171,40 +4197,49 @@ function StorefrontApp() {
                     referrerPolicy="no-referrer"
                     loading="lazy"
                     onError={() => setFooterLogoFailed(true)}
-                    className="h-7 w-auto max-w-[38px] object-contain rounded shrink-0"
+                    className="h-8 w-auto max-w-[40px] object-contain rounded-md shrink-0"
                   />
                 )}
                 {activeStore.name && (
-                  <p className="font-display text-lg font-extrabold text-zinc-950 border-b-2 border-brand pb-0.5">
+                  <p className="font-display text-lg font-extrabold tracking-tight">
                     {activeStore.name}
                   </p>
                 )}
               </div>
             )}
             {activeStore.tagline && (
-              <p className="text-zinc-500 text-xs leading-relaxed max-w-xs">
+              <p
+                className="text-xs leading-relaxed max-w-xs"
+                style={{ color: "var(--sf-footer-muted)" }}
+              >
                 {activeStore.tagline}
               </p>
             )}
             {activeStore.address && (
-              <p className="text-zinc-500 text-xs leading-relaxed max-w-xs">
+              <p
+                className="text-xs leading-relaxed max-w-xs"
+                style={{ color: "var(--sf-footer-muted)" }}
+              >
                 {activeStore.address}
               </p>
             )}
           </div>
 
           {dynamicCategories.length > 0 && (
-            <div className="space-y-2">
-              <p className="font-semibold text-zinc-900 text-xs">
+            <div className="space-y-3">
+              <p className="font-semibold text-xs uppercase tracking-wider opacity-90">
                 {t.categoriesHeading}
               </p>
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-zinc-600">
+              <ul
+                className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs"
+                style={{ color: "var(--sf-footer-muted)" }}
+              >
                 {dynamicCategories.map((cat) => (
                   <li key={cat}>
                     <button
                       type="button"
                       onClick={() => handleSelectCategory(cat)}
-                      className="hover:text-brand transition-colors text-left"
+                      className="hover:opacity-100 hover:underline transition-opacity text-left cursor-pointer"
                     >
                       {getCategoryLabel(cat, language)}
                     </button>
@@ -4215,8 +4250,8 @@ function StorefrontApp() {
           )}
 
           {hasFooterContactOrDelivery && (
-            <div className="space-y-2.5">
-              <p className="font-semibold text-zinc-900 text-xs">
+            <div className="space-y-3">
+              <p className="font-semibold text-xs uppercase tracking-wider opacity-90">
                 {t.customerSupportHeading}
               </p>
 
@@ -4225,23 +4260,23 @@ function StorefrontApp() {
                   {supportChannelButtons.map((ch) => {
                     const iconNode =
                       ch.icon === "phone" ? (
-                        <Phone className="w-3.5 h-3.5 text-brand shrink-0" />
+                        <Phone className="w-3.5 h-3.5 shrink-0 opacity-85" />
                       ) : ch.icon === "whatsapp" ? (
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <MessageCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                       ) : ch.icon === "facebook" ? (
                         <Globe className="w-3.5 h-3.5 text-[#1877F2] shrink-0" />
                       ) : ch.icon === "messenger" ? (
                         <MessageSquare className="w-3.5 h-3.5 text-[#0084FF] shrink-0" />
                       ) : ch.icon === "email" ? (
-                        <Mail className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <Mail className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                       ) : ch.icon === "telegram" ? (
                         <Send className="w-3.5 h-3.5 text-[#229ED9] shrink-0" />
                       ) : (
-                        <MessagesSquare className="w-3.5 h-3.5 text-brand shrink-0" />
+                        <MessagesSquare className="w-3.5 h-3.5 shrink-0 opacity-85" />
                       );
 
                     const pillClass =
-                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-zinc-200 bg-[#fafafa] hover:border-brand hover:bg-brand/10 text-xs font-semibold text-zinc-800 hover:text-brand transition-colors whitespace-nowrap";
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-current/15 bg-current/[0.04] hover:bg-current/[0.09] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer";
 
                     if (ch.onClick) {
                       return (
@@ -4276,11 +4311,14 @@ function StorefrontApp() {
           )}
 
           {/* Legal & Store Policies Links (5 Dynamic Store Policies) */}
-          <div className="space-y-2">
-            <p className="font-semibold text-zinc-900 text-xs">
+          <div className="space-y-3">
+            <p className="font-semibold text-xs uppercase tracking-wider opacity-90">
               {t.legalPoliciesHeading}
             </p>
-            <ul className="space-y-1.5 text-xs text-zinc-600">
+            <ul
+              className="space-y-2 text-xs"
+              style={{ color: "var(--sf-footer-muted)" }}
+            >
               <li>
                 <button
                   type="button"
@@ -4300,7 +4338,7 @@ function StorefrontApp() {
                       { scrollTop: true }
                     );
                   }}
-                  className="font-semibold text-brand hover:underline transition-colors text-left cursor-pointer"
+                  className="hover:underline transition-opacity text-left cursor-pointer"
                 >
                   {t.trackOrderNav}
                 </button>
@@ -4309,7 +4347,7 @@ function StorefrontApp() {
                 <button
                   type="button"
                   onClick={() => pushNavState({ policyKey: "terms" })}
-                  className="hover:text-brand transition-colors text-left"
+                  className="hover:underline transition-opacity text-left cursor-pointer"
                 >
                   {t.termsAndConditions}
                 </button>
@@ -4318,7 +4356,7 @@ function StorefrontApp() {
                 <button
                   type="button"
                   onClick={() => pushNavState({ policyKey: "privacy" })}
-                  className="hover:text-brand transition-colors text-left"
+                  className="hover:underline transition-opacity text-left cursor-pointer"
                 >
                   {t.privacyPolicy}
                 </button>
@@ -4327,7 +4365,7 @@ function StorefrontApp() {
                 <button
                   type="button"
                   onClick={() => pushNavState({ policyKey: "shipping" })}
-                  className="hover:text-brand transition-colors text-left"
+                  className="hover:underline transition-opacity text-left cursor-pointer"
                 >
                   {t.shippingDeliveryPolicy}
                 </button>
@@ -4338,7 +4376,7 @@ function StorefrontApp() {
                     <button
                       type="button"
                       onClick={() => pushNavState({ policyKey: "return" })}
-                      className="hover:text-brand transition-colors text-left"
+                      className="hover:underline transition-opacity text-left cursor-pointer"
                     >
                       {t.returnPolicy}
                     </button>
@@ -4347,7 +4385,7 @@ function StorefrontApp() {
                     <button
                       type="button"
                       onClick={() => pushNavState({ policyKey: "refund" })}
-                      className="hover:text-brand transition-colors text-left"
+                      className="hover:underline transition-opacity text-left cursor-pointer"
                     >
                       {t.refundPolicy}
                     </button>
@@ -4357,22 +4395,48 @@ function StorefrontApp() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-zinc-100 py-3.5 px-4 sm:px-5 text-center text-xs text-zinc-500 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3">
-          <span>
-            © {new Date().getFullYear()}
-            {activeStore.name ? ` ${activeStore.name}.` : ""}{" "}
-            {t.allRightsReserved}
-          </span>
-          {!["pro", "vip_free", "vip"].includes((activeStore.plan || "").trim().toLowerCase()) && (
-            <a
-              href="https://mastarstore.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] text-zinc-400 hover:text-zinc-700 transition-colors"
+
+        <div
+          className="border-t py-4 px-4 sm:px-5"
+          style={{ borderTopColor: "var(--sf-footer-border)" }}
+        >
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div
+              className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3"
+              style={{ color: "var(--sf-footer-muted)" }}
             >
-              {language === "bn" ? "চালিত: MASTAR" : "Powered by MASTAR"}
-            </a>
-          )}
+              <span>
+                © {new Date().getFullYear()}
+                {activeStore.name ? ` ${activeStore.name}.` : ""}{" "}
+                {t.allRightsReserved}
+              </span>
+              {!["pro", "vip_free", "vip"].includes(
+                (activeStore.plan || "").trim().toLowerCase()
+              ) && (
+                <a
+                  href="https://mastarstore.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] opacity-75 hover:opacity-100 transition-opacity"
+                >
+                  {language === "bn" ? "চালিত: MASTAR" : "Powered by MASTAR"}
+                </a>
+              )}
+            </div>
+
+            {footerPaymentChips.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                {footerPaymentChips.map((chip) => (
+                  <span
+                    key={`footer-pay-${chip.id}`}
+                    className="px-2.5 py-1 rounded-md border border-current/15 bg-current/[0.04] text-[10.5px] font-semibold tracking-tight whitespace-nowrap"
+                  >
+                    {chip.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </footer>
 
@@ -4575,10 +4639,13 @@ function StorefrontApp() {
         store={activeStore}
         isOpen={cartOpen}
         items={cart}
+        catalogProducts={products}
+        recommendedProducts={cartRecommendedProducts}
         language={language}
         onUpdateQty={handleUpdateCartQty}
         onRemoveItem={handleRemoveCartItem}
         onOpenProductById={handleOpenProductById}
+        onQuickAddProduct={(product) => addItemToCart(product, null, 1, false)}
         onClose={stepBack}
         onProceedCheckout={requireAuthOrProceedCheckout}
       />
