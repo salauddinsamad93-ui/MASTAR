@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -16,8 +16,9 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { useBodyScrollLock } from '../lib/backNavigation';
 import { formatDateTime, formatNumber, formatTaka } from '../lib/i18n';
-import { submitSubscriptionRequest } from '../lib/supabase';
+import { formatSupabaseError, submitSubscriptionRequest } from '../lib/supabase';
 import {
   AdminSection,
   isVipStore,
@@ -104,17 +105,26 @@ export function BillingView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [receiptReq, setReceiptReq] = useState<SubscriptionRequestRecord | null>(null);
 
+  useBodyScrollLock(Boolean(receiptReq));
+
+  useEffect(() => {
+    if (!receiptReq) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReceiptReq(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [receiptReq]);
+
   const sortedPlans = useMemo(
     () => [...plans].filter((p) => p.is_active !== false).sort((a, b) => a.price - b.price),
     [plans]
   );
 
-  // Determine plan usage limits transparently (Starter: 100 products / 2 landing pages; Business/Pro/VIP: unlimited)
+  // Determine plan usage limits transparently (Starter: 100 products per seeded plans; Business/Pro/VIP: unlimited)
   const planKey = (store.plan || 'starter').toLowerCase();
   const productLimit = planKey === 'starter' && !isVip ? 100 : null;
-  const lpLimit = planKey === 'starter' && !isVip ? 2 : null;
   const productPct = productLimit ? Math.min(100, Math.round((products.length / productLimit) * 100)) : 100;
-  const lpPct = lpLimit ? Math.min(100, Math.round((landingPages.length / lpLimit) * 100)) : 100;
 
   const founderAccounts = useMemo(() => {
     const list: Array<{ key: string; label: string; number: string }> = [];
@@ -203,13 +213,7 @@ export function BillingView({
           : 'Your payment request has been submitted! We will activate your plan once verified.'
       );
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : isBn
-            ? 'পেমেন্ট রিকোয়েস্ট জমা দেওয়া যায়নি।'
-            : 'Could not submit payment request.'
-      );
+      setErrorMsg(formatSupabaseError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -344,17 +348,18 @@ export function BillingView({
                   {isBn ? 'ল্যান্ডিং পেজ' : 'Landing Pages'}
                 </span>
                 <span className="font-bold text-ink tabular-nums">
-                  {formatNumber(landingPages.length, lang)} / {lpLimit ? formatNumber(lpLimit, lang) : '∞'}
+                  {formatNumber(landingPages.length, lang)} {isBn ? 'টি সক্রিয়' : 'active'}
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-surface-hover overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${
-                    lpLimit && lpPct >= 90 ? 'bg-amber-500' : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${lpLimit ? lpPct : 24}%` }}
-                />
-              </div>
+              <p className="text-[11.5px] text-ink-muted">
+                {planKey === 'starter' && !isVip
+                  ? isBn
+                    ? 'সিঙ্গেল-প্রোডাক্ট ল্যান্ডিং পেজ বিল্ডার বিজনেস ও প্রো প্ল্যানে অন্তর্ভুক্ত।'
+                    : 'Landing page builder is included on Business and Pro plans.'
+                  : isBn
+                    ? 'আপনার প্ল্যানে আনলিমিটেড ল্যান্ডিং পেজ সমর্থিত।'
+                    : 'Unlimited landing pages included on your plan.'}
+              </p>
             </div>
           </div>
         </div>
@@ -531,7 +536,7 @@ export function BillingView({
                 </button>
               </div>
 
-              {founderAccounts.length > 0 && (
+              {founderAccounts.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {founderAccounts.map((acc) => (
                     <div
@@ -556,6 +561,12 @@ export function BillingView({
                       </button>
                     </div>
                   ))}
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/30 text-[12.5px] text-amber-900 dark:text-amber-200">
+                  {isBn
+                    ? 'এই মুহূর্তে কোনো পেমেন্ট নম্বর কনফিগার করা নেই। পেমেন্ট পাঠানোর আগে সাপোর্টে যোগাযোগ করুন।'
+                    : 'No official payment numbers are configured right now. Please contact support before sending payment.'}
                 </div>
               )}
 
@@ -771,7 +782,15 @@ export function BillingView({
                   <span className="font-mono font-semibold text-slate-900">{receiptReq.trx_id}</span>
                 </div>
                 <div className="p-3.5 bg-slate-50 flex items-center justify-between font-bold text-base">
-                  <span>{isBn ? 'মোট পরিমাণ (BDT)' : 'Total Paid (BDT)'}</span>
+                  <span>
+                    {['approved', 'paid', 'verified'].includes((receiptReq.status || '').toLowerCase())
+                      ? isBn
+                        ? 'মোট পরিশোধিত (BDT)'
+                        : 'Total Paid (BDT)'
+                      : isBn
+                        ? 'জমাকৃত পরিমাণ (BDT)'
+                        : 'Amount Submitted (BDT)'}
+                  </span>
                   <span className="tabular-nums">{formatTaka(receiptReq.amount, lang)}</span>
                 </div>
               </div>

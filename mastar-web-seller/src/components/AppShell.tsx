@@ -327,6 +327,12 @@ export function AppShell({
     ...salesNavItems.map((i) => ({ ...i, group: lang === 'bn' ? 'বিক্রয় ও ক্যাটালগ' : 'Sales & Catalog' })),
     ...growthNavItems.map((i) => ({ ...i, group: lang === 'bn' ? 'গ্রোথ ও স্টোর' : 'Growth & Storefront' })),
     {
+      id: 'billing',
+      label: lang === 'bn' ? 'প্ল্যান ও বিলিং' : 'Plan & Billing',
+      group: lang === 'bn' ? 'সিস্টেম' : 'System',
+      icon: Crown,
+    },
+    {
       id: 'account',
       label: lang === 'bn' ? 'আমার অ্যাকাউন্ট ও প্রোফাইল' : 'Account & Profile',
       group: lang === 'bn' ? 'সিস্টেম' : 'System',
@@ -373,6 +379,7 @@ export function AppShell({
     activeSection === 'messages' ||
     activeSection === 'design' ||
     activeSection === 'payments' ||
+    activeSection === 'billing' ||
     activeSection === 'coupons' ||
     activeSection === 'customers' ||
     activeSection === 'blocklist' ||
@@ -679,15 +686,19 @@ export function AppShell({
             {!hideSubscription && (
               <button
                 type="button"
-                onClick={onOpenSubscription}
+                onClick={() => onSelectSection('billing')}
                 title={
                   sidebarCollapsed
                     ? lang === 'bn'
-                      ? 'সাবস্ক্রিপশন ও প্ল্যান'
-                      : 'Subscription & Plan'
+                      ? 'প্ল্যান ও বিলিং'
+                      : 'Plan & Billing'
                     : undefined
                 }
-                className={`w-full h-[34px] rounded-lg flex items-center text-[13px] font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-500/15 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`w-full h-[34px] rounded-lg flex items-center text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  activeSection === 'billing'
+                    ? 'bg-surface-hover text-ink'
+                    : 'text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-500/15'
+                } ${
                   sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                 }`}
               >
@@ -833,26 +844,28 @@ export function AppShell({
                 <span className="sm:hidden">{lang === 'en' ? 'বাং' : 'EN'}</span>
               </button>
 
-              {/* MASTAR AI Assistant Shortcut */}
-              <button
-                type="button"
-                onClick={onOpenAiAssistant ?? onOpenSupport ?? (() => onSelectSection('support'))}
-                title={lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট' : 'MASTAR AI Assistant'}
-                aria-label={lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট' : 'MASTAR AI Assistant'}
-                className="relative w-8 h-8 flex items-center justify-center rounded-lg border border-transparent hover:border-border hover:bg-surface-hover text-ink-secondary hover:text-ink transition-colors cursor-pointer"
-              >
-                {aiLogoUrl && !aiLogoImgFailed ? (
-                  <img
-                    src={aiLogoUrl}
-                    alt="MASTAR AI"
-                    referrerPolicy="no-referrer"
-                    className="w-5 h-5 rounded-full object-contain"
-                    onError={() => setAiLogoImgFailed(true)}
-                  />
-                ) : (
-                  <Sparkles className="w-4 h-4 text-accent" />
-                )}
-              </button>
+              {/* MASTAR AI Assistant Shortcut (hidden when AI gateway is not configured) */}
+              {onOpenAiAssistant && (
+                <button
+                  type="button"
+                  onClick={onOpenAiAssistant}
+                  title={lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট' : 'MASTAR AI Assistant'}
+                  aria-label={lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট' : 'MASTAR AI Assistant'}
+                  className="relative w-8 h-8 flex items-center justify-center rounded-lg border border-transparent hover:border-border hover:bg-surface-hover text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                >
+                  {aiLogoUrl && !aiLogoImgFailed ? (
+                    <img
+                      src={aiLogoUrl}
+                      alt="MASTAR AI"
+                      referrerPolicy="no-referrer"
+                      className="w-5 h-5 rounded-full object-contain"
+                      onError={() => setAiLogoImgFailed(true)}
+                    />
+                  ) : (
+                    <Sparkles className="w-4 h-4 text-accent" />
+                  )}
+                </button>
+              )}
 
               {/* Notifications Bell */}
               <button
@@ -1272,6 +1285,22 @@ export function AppShell({
             </div>
 
             <div className="pt-3 border-t border-border-subtle space-y-0.5">
+              {!hideSubscription && (
+                <button
+                  type="button"
+                  onClick={() => onSelectFromMore('billing')}
+                  className={`w-full h-[42px] px-2.5 rounded-lg flex items-center gap-3 text-[13px] cursor-pointer ${
+                    activeSection === 'billing'
+                      ? 'bg-surface-hover text-ink font-semibold'
+                      : 'text-ink-secondary hover:text-ink hover:bg-surface-hover font-medium'
+                  }`}
+                >
+                  <span className="w-7 h-7 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-900/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <Crown className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{lang === 'bn' ? 'প্ল্যান ও বিলিং' : 'Plan & Billing'}</span>
+                </button>
+              )}
               {onOpenPlatformTerms && (
                 <button
                   type="button"
@@ -1591,7 +1620,7 @@ export function AppShell({
         onOpenAiAssistant={onOpenAiAssistant}
         onOpenNotifications={() => onOpenNotifications('alerts')}
         onOpenSupport={onOpenSupport}
-        onOpenSubscription={!hideSubscription ? onOpenSubscription : undefined}
+        onOpenSubscription={!hideSubscription ? () => onSelectSection('billing') : undefined}
       />
     </div>
   );

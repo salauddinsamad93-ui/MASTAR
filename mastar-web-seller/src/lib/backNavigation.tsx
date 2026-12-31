@@ -35,12 +35,12 @@ interface BackNavContextValue {
   canGoBack: boolean;
   navDepth: number;
   isPopping: () => boolean;
-  pushLayer: (onBack: () => void, snapshot?: NavSnapshot) => string;
+  pushLayer: (onBack: () => void, snapshot?: NavSnapshot, url?: string) => string;
   replaceLayer: (token: string, onBack: () => void, snapshot?: NavSnapshot) => string;
   removeLayer: (token: string) => void;
   stepBack: () => boolean;
   goBack: () => boolean;
-  resetToRoot: () => number;
+  resetToRoot: (opts?: { skipHistory?: boolean }) => number;
 }
 
 const BackNavContext = createContext<BackNavContextValue | null>(null);
@@ -140,26 +140,28 @@ export function BackNavProvider({ children }: { children: React.ReactNode }) {
   const isPopping = useCallback(() => isPoppingRef.current, []);
 
   const pushLayer = useCallback(
-    (onBack: () => void, snapshot?: NavSnapshot): string => {
+    (onBack: () => void, snapshot?: NavSnapshot, url?: string): string => {
       if (isPoppingRef.current) {
         return '';
       }
       seqRef.current += 1;
-      const token = `vx-back-${seqRef.current}`;
+      const token = `mastar-back-${seqRef.current}`;
       stackRef.current.push({ token, onBack, snapshot });
       const newDepth = stackRef.current.length;
       syncLen();
 
       try {
-        window.history.pushState(
-          {
-            mastarNav: true,
-            mastarToken: token,
-            mastarSellerDepth: newDepth,
-            ...buildCombinedSnapshot(),
-          },
-          ''
-        );
+        const stateObj = {
+          mastarNav: true,
+          mastarToken: token,
+          mastarSellerDepth: newDepth,
+          ...buildCombinedSnapshot(),
+        };
+        if (url) {
+          window.history.pushState(stateObj, '', url);
+        } else {
+          window.history.pushState(stateObj, '');
+        }
       } catch {
         // Ignore restricted history API contexts
       }
@@ -249,18 +251,23 @@ export function BackNavProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [syncLen, runPopCallback]);
 
-  const resetToRoot = useCallback((): number => {
-    const depth = stackRef.current.length;
-    if (depth === 0) return 0;
+  const resetToRoot = useCallback(
+    (opts?: { skipHistory?: boolean }): number => {
+      const depth = stackRef.current.length;
+      if (depth === 0) return 0;
 
-    for (const entry of stackRef.current) {
-      alreadyPoppedRef.current.add(entry.token);
-    }
-    stackRef.current = [];
-    syncLen();
-    scheduleHistoryGo(-depth);
-    return depth;
-  }, [syncLen, scheduleHistoryGo]);
+      for (const entry of stackRef.current) {
+        alreadyPoppedRef.current.add(entry.token);
+      }
+      stackRef.current = [];
+      syncLen();
+      if (!opts?.skipHistory) {
+        scheduleHistoryGo(-depth);
+      }
+      return depth;
+    },
+    [syncLen, scheduleHistoryGo]
+  );
 
   const value = useMemo<BackNavContextValue>(
     () => ({

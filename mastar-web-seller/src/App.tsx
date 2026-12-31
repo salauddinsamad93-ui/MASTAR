@@ -37,6 +37,56 @@ const ProductsView = lazy(() =>
 const MastarAiDrawer = lazy(() =>
   import('./components/MastarAiDrawer').then((m) => ({ default: m.MastarAiDrawer }))
 );
+const BillingView = lazy(() =>
+  import('./components/BillingView').then((m) => ({ default: m.BillingView }))
+);
+const MarketingLayout = lazy(() =>
+  import('./components/marketing/MarketingLayout').then((m) => ({ default: m.MarketingLayout }))
+);
+const LandingPage = lazy(() =>
+  import('./components/marketing/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const PricingPage = lazy(() =>
+  import('./components/marketing/PricingPage').then((m) => ({ default: m.PricingPage }))
+);
+const SecurityPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.SecurityPage }))
+);
+const TermsPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.TermsPage }))
+);
+const PrivacyPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.PrivacyPage }))
+);
+const DpaPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.DpaPage }))
+);
+const AupPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.AupPage }))
+);
+const CookiesPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.CookiesPage }))
+);
+const StatusPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.StatusPage }))
+);
+const ChangelogPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.ChangelogPage }))
+);
+const DocsPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.DocsPage }))
+);
+const ContactPage = lazy(() =>
+  import('./components/marketing/TrustAndLegalPages').then((m) => ({ default: m.ContactPage }))
+);
+import {
+  isAuthRoute,
+  isPublicRoute,
+  navigate,
+  pathToSection,
+  sectionToPath,
+  usePathname,
+} from './lib/router';
 import { useBackLayer, useBackNav } from './lib/backNavigation';
 import {
   applyDynamicFavicon,
@@ -127,8 +177,12 @@ export default function App() {
   });
 
   const { isDark, themeMode, setThemeMode } = useSellerTheme();
+  const pathname = usePathname();
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [aiSellerEnabled, setAiSellerEnabled] = useState(
+    () => import.meta.env.VITE_AI_ENABLED === 'true'
+  );
 
   const [store, setStore] = useState<StoreRecord | null>(null);
   const [storeLoading, setStoreLoading] = useState(false);
@@ -136,7 +190,9 @@ export default function App() {
 
   const { canGoBack, pushLayer, removeLayer, stepBack, resetToRoot } = useBackNav();
 
-  const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
+  const [activeSection, setActiveSection] = useState<AdminSection>(
+    () => pathToSection(window.location.pathname) ?? 'dashboard'
+  );
   const lastQuickJumpIdRef = useRef(0);
   const [orderQuickJump, setOrderQuickJump] = useState<{
     query: string;
@@ -291,8 +347,9 @@ export default function App() {
       setSubscriptionModalOpen(false);
       setPlatformTermsOpen(false);
       moreLayerTokenRef.current = '';
-      resetToRoot();
+      resetToRoot({ skipHistory: true });
       setActiveSection(next);
+      navigate(sectionToPath(next));
     },
     [resetToRoot]
   );
@@ -333,13 +390,17 @@ export default function App() {
     (next: AdminSection) => {
       if (next === activeSection) return;
       const previous = activeSection;
+      const targetPath = sectionToPath(next);
       pushLayer(
         () => {
           setActiveSection(previous);
         },
-        { activeTab: next }
+        { activeTab: next },
+        targetPath
       );
       setActiveSection(next);
+      window.dispatchEvent(new Event('mastar:navigate'));
+      window.scrollTo({ top: 0, behavior: 'auto' });
     },
     [activeSection, pushLayer]
   );
@@ -598,8 +659,11 @@ export default function App() {
         setAuthReady(true);
       });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        navigate('/reset-password', { replace: true });
+      }
       setSession(nextSession);
       if (!nextSession) {
         setStore(null);
@@ -1609,7 +1673,7 @@ export default function App() {
               }}
               aria-label={loadingPlatformName}
             >
-              V
+              M
             </div>
           )}
         </div>
@@ -1631,6 +1695,41 @@ export default function App() {
     </div>
   );
 
+  // Check live AI gateway availability so an unconfigured drawer is never exposed
+  useEffect(() => {
+    if (import.meta.env.VITE_AI_ENABLED === 'true') return;
+    let cancelled = false;
+    fetch('/api/ai/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { sellerEnabled?: boolean } | null) => {
+        if (!cancelled && data?.sellerEnabled) {
+          setAiSellerEnabled(true);
+        }
+      })
+      .catch(() => {
+        // leave disabled when API unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Sync URL pathname -> activeSection only when the URL itself changes (browser back/forward or direct link)
+  useEffect(() => {
+    const matched = pathToSection(pathname);
+    if (matched) {
+      setActiveSection(matched);
+    }
+  }, [pathname]);
+
+  // Redirect authenticated sellers away from /login or /signup into /dashboard
+  useEffect(() => {
+    if (!authReady || !session) return;
+    if (pathname === '/login' || pathname === '/signup' || pathname === '/forgot-password') {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [authReady, session, pathname]);
+
   // Initial auth loading screen
   if (!authReady) {
     return renderWorkspaceLoader(
@@ -1638,11 +1737,98 @@ export default function App() {
     );
   }
 
-  // Unauthenticated -> Seller Sign Up / Login
-  if (!session) {
+  // Shared marketing page renderer (also accessible while signed in for /pricing, /docs, legal, etc.)
+  const renderPublicPage = (route: string) => {
+    const page = (() => {
+      switch (route) {
+        case '/pricing':
+          return <PricingPage lang={lang} />;
+        case '/security':
+          return <SecurityPage lang={lang} />;
+        case '/terms':
+          return <TermsPage lang={lang} />;
+        case '/privacy':
+          return <PrivacyPage lang={lang} />;
+        case '/dpa':
+          return <DpaPage lang={lang} />;
+        case '/aup':
+          return <AupPage lang={lang} />;
+        case '/cookies':
+          return <CookiesPage lang={lang} />;
+        case '/status':
+          return <StatusPage lang={lang} />;
+        case '/changelog':
+          return <ChangelogPage lang={lang} />;
+        case '/docs':
+          return <DocsPage lang={lang} />;
+        case '/contact':
+          return <ContactPage lang={lang} />;
+        default:
+          return <LandingPage lang={lang} />;
+      }
+    })();
+
+    return (
+      <Suspense fallback={renderWorkspaceLoader(lang === 'bn' ? 'লোড হচ্ছে...' : 'Loading...')}>
+        <MarketingLayout
+          currentPath={route}
+          lang={lang}
+          onToggleLang={handleToggleLang}
+          isDark={isDark}
+          onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
+        >
+          {page}
+        </MarketingLayout>
+      </Suspense>
+    );
+  };
+
+  // Password recovery flow stays on AuthScreen even with a recovery session
+  if (pathname === '/reset-password') {
     return (
       <AuthScreen
         lang={lang}
+        initialMode="reset"
+        onToggleLang={handleToggleLang}
+        isDark={isDark}
+        onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
+        onResetComplete={() => navigate('/dashboard', { replace: true })}
+      />
+    );
+  }
+
+  // Allow signed-in visitors to browse dedicated public info pages directly
+  if (session && isPublicRoute(pathname) && pathname !== '/') {
+    return renderPublicPage(pathname);
+  }
+
+  // Unauthenticated -> Public SaaS Marketing Site or Auth Screen
+  if (!session) {
+    if (isAuthRoute(pathname)) {
+      const initialMode =
+        pathname === '/signup'
+          ? 'signup'
+          : pathname === '/forgot-password'
+            ? 'forgot'
+            : 'login';
+      return (
+        <AuthScreen
+          lang={lang}
+          initialMode={initialMode}
+          onToggleLang={handleToggleLang}
+          isDark={isDark}
+          onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
+        />
+      );
+    }
+    if (isPublicRoute(pathname)) {
+      return renderPublicPage(pathname);
+    }
+    // Unknown or private route when unauthenticated -> send to /login
+    return (
+      <AuthScreen
+        lang={lang}
+        initialMode="login"
         onToggleLang={handleToggleLang}
         isDark={isDark}
         onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
@@ -1757,7 +1943,7 @@ export default function App() {
         onOpenNotifications={handleOpenNotifications}
         onOpenSupport={() => handleDrillDownSection('support')}
         aiLogoUrl={aiLogoUrl}
-        onOpenAiAssistant={() => setAiDrawerOpen(true)}
+        onOpenAiAssistant={aiSellerEnabled ? () => setAiDrawerOpen(true) : undefined}
         onOpenSubscription={isVip ? undefined : () => setSubscriptionModalOpen(true)}
         onOpenPlatformTerms={() => setPlatformTermsOpen(true)}
         onToggleLang={handleToggleLang}
@@ -2024,11 +2210,31 @@ export default function App() {
           />
         )}
 
+        {activeSection === 'billing' && (
+          <BillingView
+            store={store}
+            lang={lang}
+            platformSettings={platformSettings}
+            plans={subscriptionPlans}
+            requests={subscriptionRequests}
+            products={products}
+            landingPages={landingPages}
+            onRequestSubmitted={(created) => {
+              setSubscriptionRequests((prev) => [created, ...prev]);
+            }}
+            onNavigate={(sec) => {
+              handleDrillDownSection(sec);
+            }}
+          />
+        )}
+
         {activeSection === 'account' && (
           <AccountProfileView
             store={store}
             lang={lang}
             session={session}
+            products={products}
+            orders={orders}
             onStoreUpdated={(updated) => setStore(updated)}
             onSignOut={handleSignOut}
             onErrorToast={(title, message) =>
@@ -2091,7 +2297,7 @@ export default function App() {
         />
       )}
 
-      {aiDrawerOpen && (
+      {aiSellerEnabled && aiDrawerOpen && (
         <Suspense fallback={null}>
           <MastarAiDrawer
             open={aiDrawerOpen}

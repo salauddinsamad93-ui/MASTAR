@@ -5508,6 +5508,7 @@ RULES:
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
 
+  const STORE_META_CACHE_MAX = 200;
   const storeMetaCache = new Map<string, { title: string; description: string; image: string; expiresAt: number }>();
 
   const injectTenantMetadata = async (html: string, req: express.Request): Promise<string> => {
@@ -5523,7 +5524,7 @@ RULES:
         if (!sb) return html;
         const { data: rows, error } = await sb
           .from("stores")
-          .select("id, name, store_name, subdomain, status, is_active, logo_url, brand_tagline, description, created_at")
+          .select("id, name, slug, subdomain, tagline, custom_domain, status, is_active, logo_url, created_at")
           .limit(200);
         if (error || !Array.isArray(rows)) return html;
         const resolved = resolveStoreRowOnServer(rows as Record<string, unknown>[], {
@@ -5532,16 +5533,20 @@ RULES:
           hostname,
         });
         if (!resolved.store) return html;
-        const rawName = String(resolved.store.name ?? resolved.store.store_name ?? "").trim();
+        const rawName = String(resolved.store.name ?? "").trim();
         if (!rawName) return html;
-        const rawDesc = String(resolved.store.brand_tagline ?? resolved.store.description ?? "").trim();
+        const rawDesc = String(resolved.store.tagline ?? "").trim();
         const rawLogo = String(resolved.store.logo_url ?? "").trim();
         meta = {
           title: `${rawName} — Online Store`,
           description: rawDesc || `Shop quality products online from ${rawName} with fast delivery across Bangladesh.`,
-          image: rawLogo.startsWith("http") ? rawLogo : "",
+          image: /^https?:\/\//i.test(rawLogo) ? rawLogo : "",
           expiresAt: now + 5 * 60 * 1000,
         };
+        if (storeMetaCache.size >= STORE_META_CACHE_MAX) {
+          const oldestKey = storeMetaCache.keys().next().value;
+          if (oldestKey !== undefined) storeMetaCache.delete(oldestKey);
+        }
         storeMetaCache.set(cacheKey, meta);
       }
       const safeTitle = escapeHtmlAttr(meta.title);

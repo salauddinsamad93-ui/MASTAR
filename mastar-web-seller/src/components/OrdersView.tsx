@@ -11,6 +11,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Download,
   Globe,
   Lock,
   MapPin,
@@ -35,6 +36,7 @@ import {
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
+import { downloadCsv } from '../lib/csv';
 import {
   COPY,
   formatDateTime,
@@ -811,6 +813,75 @@ export function OrdersView({
       setExpandedReviewsOrderId(null);
       return orderId;
     });
+  };
+
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(() => new Set());
+  const [bulkOrderBusy, setBulkOrderBusy] = useState(false);
+
+  const allFilteredOrdersSelected =
+    filteredOrders.length > 0 && filteredOrders.every((o) => selectedOrderIds.has(o.id));
+
+  const toggleSelectAllOrders = () => {
+    if (allFilteredOrdersSelected) {
+      setSelectedOrderIds(new Set());
+    } else {
+      setSelectedOrderIds(new Set(filteredOrders.map((o) => o.id)));
+    }
+  };
+
+  const toggleSelectOrder = (id: string) => {
+    setSelectedOrderIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleExportOrdersCsv = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(
+      `orders-${dateStamp}.csv`,
+      ['Order Code', 'Date', 'Customer', 'Phone', 'Address', 'Division', 'District', 'Upazila', 'Status', 'Payment', 'Total', 'Items'],
+      filteredOrders.map((o) => [
+        o.order_number || o.order_code || o.id.slice(0, 8),
+        o.created_at,
+        o.customer_name,
+        o.customer_phone,
+        o.address_detail ||
+        (typeof o.delivery_address === 'string' ? o.delivery_address : '') ||
+        [o.upazila, o.district, o.division].filter(Boolean).join(', '),
+        o.division || '',
+        o.district || '',
+        o.upazila || '',
+        o.status,
+        o.payment_method || 'cod',
+        o.total_amount,
+        (Array.isArray(o.items) ? o.items : []).map((it) => `${it.title} x${it.quantity || 1}`).join('; '),
+      ])
+    );
+  };
+
+  const handleBulkOrderStatus = async (nextStatus: OrderStatus) => {
+    if (selectedOrderIds.size === 0 || bulkOrderBusy) return;
+    setBulkOrderBusy(true);
+    setErrorMsg(null);
+    const updatedMap = new Map<string, OrderRecord>();
+    try {
+      for (const id of Array.from(selectedOrderIds)) {
+        const updated = await updateOrderStatus(storeId, id, nextStatus);
+        updatedMap.set(id, updated);
+      }
+      onOrdersChange(orders.map((o) => updatedMap.get(o.id) || o));
+      setSelectedOrderIds(new Set());
+    } catch (err) {
+      if (updatedMap.size > 0) {
+        onOrdersChange(orders.map((o) => updatedMap.get(o.id) || o));
+      }
+      setErrorMsg(formatSupabaseError(err, lang));
+    } finally {
+      setBulkOrderBusy(false);
+    }
   };
 
   const handleStatusChange = async (orderId: string, nextStatus: OrderStatus) => {
@@ -1908,16 +1979,70 @@ export function OrdersView({
               })}
             </div>
 
-            <div className="relative max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.orders.searchPlaceholder}
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
-              />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative max-w-md flex-1 min-w-[220px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t.orders.searchPlaceholder}
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={filteredOrders.length === 0}
+                onClick={handleExportOrdersCsv}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <Download className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}</span>
+              </button>
             </div>
+
+            {selectedOrderIds.size > 0 && (
+              <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 dark:border-indigo-900/70 dark:bg-indigo-950/35 flex flex-wrap items-center justify-between gap-2.5">
+                <p className="text-xs sm:text-sm font-semibold text-indigo-900 dark:text-indigo-200">
+                  {lang === 'bn'
+                    ? `${selectedOrderIds.size}টি অর্ডার নির্বাচিত`
+                    : `${selectedOrderIds.size} orders selected`}
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={bulkOrderBusy}
+                    onClick={() => handleBulkOrderStatus('confirmed')}
+                    className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'কনফার্ম করুন' : 'Mark Confirmed'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkOrderBusy}
+                    onClick={() => handleBulkOrderStatus('packed')}
+                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'প্যাকড করুন' : 'Mark Packed'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkOrderBusy}
+                    onClick={() => handleBulkOrderStatus('shipped')}
+                    className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold disabled:opacity-60 cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'শিপড করুন' : 'Mark Shipped'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderIds(new Set())}
+                    className="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'বাতিল' : 'Clear'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Compact Line-by-Line Orders List */}
@@ -1940,6 +2065,20 @@ export function OrdersView({
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-100 shadow-2xs dark:bg-slate-900 dark:border-slate-700 dark:divide-slate-800">
+          <div className="px-3.5 sm:px-4 py-2 bg-slate-50/70 dark:bg-slate-800/50 flex items-center gap-2.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <input
+              type="checkbox"
+              checked={allFilteredOrdersSelected}
+              onChange={toggleSelectAllOrders}
+              aria-label={lang === 'bn' ? 'সব অর্ডার নির্বাচন করুন' : 'Select all orders'}
+              className="w-4 h-4 rounded border-slate-300 accent-[var(--accent)] cursor-pointer"
+            />
+            <span>
+              {lang === 'bn'
+                ? `সব নির্বাচন করুন (${filteredOrders.length})`
+                : `Select all (${filteredOrders.length})`}
+            </span>
+          </div>
           {filteredOrders.map((order) => {
             const statusMeta =
               ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending_12h;
@@ -2136,6 +2275,14 @@ export function OrdersView({
                   aria-expanded={isExpanded}
                   className="px-3.5 sm:px-4 py-2.5 flex items-start sm:items-center gap-2.5 select-none cursor-pointer"
                 >
+                  <input
+                    type="checkbox"
+                    checked={selectedOrderIds.has(order.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => toggleSelectOrder(order.id)}
+                    aria-label={`Select order ${orderCode}`}
+                    className="w-4 h-4 mt-2.5 sm:mt-0 rounded border-slate-300 accent-[var(--accent)] shrink-0 cursor-pointer"
+                  />
                   {/* Far-Left 36x36px Thumbnail (1 item) or Shopping Cart Icon (multi-item) */}
                   {items.length > 1 ? (
                     <div
@@ -2984,8 +3131,8 @@ export function OrdersView({
         title={lang === 'bn' ? 'অর্ডার মুছে ফেলবেন?' : 'Delete Order?'}
         message={
           lang === 'bn'
-            ? `আপনি কি নিশ্চিতভাবে অর্ডার #${deleteTarget?.order_number || deleteTarget?.id.slice(0, 8)} (${deleteTarget?.customer_name}) ও সংযুক্ত রিটার্ন অনুরোধ/ছবি স্থায়ীভাবে Supabase থেকে মুছে ফেলতে চান?`
-            : `Are you sure you want to permanently delete order #${deleteTarget?.order_number || deleteTarget?.id.slice(0, 8)} (${deleteTarget?.customer_name}) and any linked return proof from Supabase?`
+            ? `আপনি কি নিশ্চিতভাবে অর্ডার #${deleteTarget?.order_number || deleteTarget?.id.slice(0, 8)} (${deleteTarget?.customer_name}) ও সংযুক্ত রিটার্ন অনুরোধ/ছবি স্থায়ীভাবে মুছে ফেলতে চান?`
+            : `Are you sure you want to permanently delete order #${deleteTarget?.order_number || deleteTarget?.id.slice(0, 8)} (${deleteTarget?.customer_name}) and any linked return proof?`
         }
         confirmLabel={lang === 'bn' ? 'মুছে ফেলুন' : 'Delete Order'}
         cancelLabel={t.products.cancel}

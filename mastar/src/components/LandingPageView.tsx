@@ -985,7 +985,9 @@ export default function LandingPageView({
       if (!insertRes.ok) {
         setSubmitError(
           insertRes.errorMessage ||
-            "Failed to submit order to Supabase. Please check your details and try again."
+            (language === "bn"
+              ? "এই মুহূর্তে অর্ডারটি জমা দেওয়া যায়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।"
+              : "We couldn't submit your order right now. Please check your details and try again.")
         );
         return;
       }

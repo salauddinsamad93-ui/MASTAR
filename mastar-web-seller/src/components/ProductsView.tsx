@@ -5,6 +5,8 @@ import {
   Calendar,
   ChevronDown,
   Copy,
+  Download,
+  FileSpreadsheet,
   ImagePlus,
   Loader2,
   Lock,
@@ -16,6 +18,7 @@ import {
   SlidersHorizontal,
   Star,
   Trash2,
+  Upload,
   Video,
   X,
   Zap,
@@ -23,6 +26,7 @@ import {
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
+import { downloadCsv, parseCsv } from '../lib/csv';
 import {
   COPY,
   formatDateTime,
@@ -194,6 +198,40 @@ export function ProductsView({
   useBackLayer(Boolean(deleteTarget), () => setDeleteTarget(null), {
     modalKey: 'delete-product',
   });
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvRows, setCsvRows] = useState<
+    Array<{
+      title: string;
+      category: string;
+      selling_price: number;
+      buying_price?: number | null;
+      original_price: number | null;
+      stock: number;
+      sku: string;
+      status: ProductStatus;
+      image_url: string;
+      description: string;
+      error?: string;
+    }>
+  >([]);
+  const [csvImporting, setCsvImporting] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const csvFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useBodyScrollLock(csvModalOpen);
+
+  useEffect(() => {
+    if (!csvModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !csvImporting) setCsvModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [csvModalOpen, csvImporting]);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -614,6 +652,298 @@ export function ProductsView({
     return { diff, pct };
   })();
 
+  const allFilteredSelected =
+    filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.has(p.id));
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredProducts.map((p) => p.id)));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleExportProductsCsv = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(
+      `products-${dateStamp}.csv`,
+      ['title', 'category', 'selling_price', 'original_price', 'stock', 'sku', 'status', 'image_url', 'description'],
+      filteredProducts.map((p) => [
+        p.title,
+        p.category || '',
+        p.selling_price,
+        p.original_price ?? '',
+        p.stock,
+        p.sku || '',
+        p.status || 'active',
+        getProductImages(p)[0] || '',
+        p.description || '',
+      ])
+    );
+  };
+
+  const handleDownloadCsvTemplate = () => {
+    downloadCsv(
+      'mastar-products-template.csv',
+      ['title', 'category', 'selling_price', 'original_price', 'stock', 'sku', 'status', 'image_url', 'description'],
+      [
+        ['Premium Cotton Panjabi', defaultSubCategory || 'fashion', 1850, 2200, 25, 'PAN-001', 'active', 'https://example.com/panjabi.jpg', 'Soft embroidered cotton panjabi'],
+      ]
+    );
+  };
+
+  const handleCsvFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setCsvError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseCsv(text);
+      if (parsed.length < 2) {
+        setCsvError(
+          lang === 'bn'
+            ? 'CSV ফাইলে হেডার ছাড়াও অন্তত একটি পণ্য সারি থাকতে হবে।'
+            : 'CSV file must include a header row and at least one product row.'
+        );
+        setCsvRows([]);
+        return;
+      }
+      const headers = parsed[0].map((h) => h.trim().toLowerCase());
+      const col = (name: string, aliases: string[] = []) => {
+        const idx = headers.findIndex((h) => h === name || aliases.includes(h));
+        return idx;
+      };
+      const titleIdx = col('title', ['name', 'product_name', 'product']);
+      const catIdx = col('category');
+      const priceIdx = col('selling_price', ['price', 'sale_price']);
+      const buyIdx = col('buying_price', ['cost_price', 'cost']);
+      const origIdx = col('original_price', ['compare_at_price', 'mrp']);
+      const stockIdx = col('stock', ['qty', 'quantity']);
+      const skuIdx = col('sku');
+      const statusIdx = col('status');
+      const imgIdx = col('image_url', ['image']);
+      const descIdx = col('description', ['desc']);
+
+      if (titleIdx === -1 || priceIdx === -1) {
+        setCsvError(
+          lang === 'bn'
+            ? 'CSV ফাইলে অবশ্যই title এবং selling_price (বা price) কলাম থাকতে হবে।'
+            : 'CSV header must include "title" and "selling_price" (or "price") columns.'
+        );
+        setCsvRows([]);
+        return;
+      }
+
+      const mapped = parsed.slice(1).map((cols) => {
+        const title = (cols[titleIdx] || '').trim();
+        const price = Number(cols[priceIdx] || '');
+        const buyRaw = buyIdx >= 0 ? (cols[buyIdx] || '').trim() : '';
+        const buyNum = buyRaw ? Number(buyRaw) : null;
+        const origRaw = origIdx >= 0 ? (cols[origIdx] || '').trim() : '';
+        const origNum = origRaw ? Number(origRaw) : null;
+        const stockRaw = stockIdx >= 0 ? (cols[stockIdx] || '').trim() : '';
+        const stockNum = stockRaw ? Number(stockRaw) : 10;
+        const statusRaw = (statusIdx >= 0 ? cols[statusIdx] || '' : 'active').toLowerCase();
+        const status: ProductStatus = statusRaw === 'draft' ? 'draft' : 'active';
+        const rawImg = imgIdx >= 0 ? (cols[imgIdx] || '').trim() : '';
+        const safeImg =
+          !rawImg || /^https?:\/\//i.test(rawImg) ? rawImg : '';
+        let error: string | undefined;
+        if (!title) error = lang === 'bn' ? 'নাম নেই' : 'Missing title';
+        else if (!Number.isFinite(price) || price <= 0) error = lang === 'bn' ? 'অবৈধ দাম' : 'Invalid price';
+        else if (buyNum !== null && (!Number.isFinite(buyNum) || buyNum < 0))
+          error = lang === 'bn' ? 'অবৈধ কেনা দাম' : 'Invalid buying price';
+        else if (!Number.isFinite(stockNum) || stockNum < 0) error = lang === 'bn' ? 'অবৈধ স্টক' : 'Invalid stock';
+        else if (rawImg && !safeImg)
+          error = lang === 'bn' ? 'শুধু http/https ছবির লিংক দিন' : 'Image URL must use http/https';
+        return {
+          title,
+          category: (catIdx >= 0 ? cols[catIdx] : '') || defaultSubCategory,
+          selling_price: Number.isFinite(price) ? price : 0,
+          buying_price: buyNum !== null && Number.isFinite(buyNum) && buyNum >= 0 ? buyNum : null,
+          original_price: origNum !== null && Number.isFinite(origNum) && origNum > 0 ? origNum : null,
+          stock: Number.isFinite(stockNum) ? Math.round(stockNum) : 0,
+          sku: skuIdx >= 0 ? cols[skuIdx] || '' : '',
+          status,
+          image_url: safeImg,
+          description: descIdx >= 0 ? cols[descIdx] || '' : '',
+          error,
+        };
+      });
+      setCsvRows(mapped);
+    } catch {
+      setCsvError(
+        lang === 'bn' ? 'CSV ফাইল পড়া যায়নি।' : 'Could not read the selected CSV file.'
+      );
+    } finally {
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleConfirmCsvImport = async () => {
+    const validEntries = csvRows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => !row.error);
+    if (validEntries.length === 0) return;
+    setCsvImporting(true);
+    setCsvError(null);
+    const createdList: ProductRecord[] = [];
+    const importedIndices = new Set<number>();
+    try {
+      for (const { row, index } of validEntries) {
+        const saved = await upsertStoreProduct(storeId, {
+          title: row.title,
+          category: row.category || defaultSubCategory,
+          selling_price: row.selling_price,
+          buying_price: row.buying_price ?? null,
+          cost_price: row.buying_price ?? null,
+          original_price: row.original_price,
+          stock: row.stock,
+          sku: row.sku || null,
+          status: row.status,
+          image_url: row.image_url || null,
+          image: row.image_url || null,
+          images: row.image_url ? [row.image_url] : [],
+          description: row.description || '',
+          variants: {
+            colors: [],
+            sizes: [],
+            _gallery: row.image_url ? [row.image_url] : [],
+            _status: row.status,
+            _sku: row.sku || undefined,
+          },
+        });
+        createdList.push(saved);
+        importedIndices.add(index);
+      }
+      if (createdList.length > 0) {
+        onProductsChange([...createdList, ...products]);
+      }
+      setCsvModalOpen(false);
+      setCsvRows([]);
+    } catch (err) {
+      if (createdList.length > 0) {
+        onProductsChange([...createdList, ...products]);
+        setCsvRows((prev) => prev.filter((_, idx) => !importedIndices.has(idx)));
+      }
+      setCsvError(formatSupabaseError(err, lang));
+    } finally {
+      setCsvImporting(false);
+    }
+  };
+
+  const handleBulkSetStatus = async (nextStatus: ProductStatus) => {
+    if (selectedIds.size === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    setErrorMsg(null);
+    const targets = products.filter((p) => selectedIds.has(p.id));
+    const updatedMap = new Map<string, ProductRecord>();
+    try {
+      for (const p of targets) {
+        const gallery = getProductImages(p);
+        const existingVariants: NonNullable<ProductRecord['variants']> =
+          p.variants && typeof p.variants === 'object' ? p.variants : { colors: [], sizes: [] };
+        const resolvedCost = p.cost_price ?? p.buying_price ?? null;
+        const saved = await upsertStoreProduct(
+          storeId,
+          {
+            title: p.title,
+            category: p.category || defaultSubCategory,
+            selling_price: Number(p.selling_price ?? p.price ?? 0),
+            original_price: p.original_price ?? null,
+            stock: Number(p.stock ?? 0),
+            status: nextStatus,
+            sku: p.sku || null,
+            warranty: p.warranty || null,
+            sold_count: p.sold_count ?? 0,
+            is_flash_sale: Boolean(p.is_flash_sale),
+            image_url: gallery[0] || p.image_url || null,
+            image: gallery[0] || p.image || null,
+            images: gallery,
+            video_url: p.video_url || p.fb_video_url || null,
+            fb_video_url: p.fb_video_url || p.video_url || null,
+            variants_tree: p.variants_tree,
+            extra_details: p.extra_details,
+            specs: p.specs,
+            buying_price: resolvedCost,
+            cost_price: resolvedCost,
+            min_price: p.min_price ?? null,
+            description: p.description || '',
+            variants: {
+              ...existingVariants,
+              colors: existingVariants.colors || [],
+              sizes: existingVariants.sizes || [],
+              _gallery: gallery,
+              _status: nextStatus,
+            },
+          },
+          p.id
+        );
+        updatedMap.set(p.id, saved);
+      }
+      onProductsChange(products.map((p) => updatedMap.get(p.id) || p));
+      setSelectedIds(new Set());
+    } catch (err) {
+      if (updatedMap.size > 0) {
+        onProductsChange(products.map((p) => updatedMap.get(p.id) || p));
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of updatedMap.keys()) next.delete(id);
+          return next;
+        });
+      }
+      setErrorMsg(formatSupabaseError(err, lang));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkDeleteConfirmed = async () => {
+    if (selectedIds.size === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    setErrorMsg(null);
+    let remaining = [...products];
+    const deleted = new Set<string>();
+    try {
+      for (const id of Array.from(selectedIds)) {
+        const target = remaining.find((p) => p.id === id);
+        if (!target) continue;
+        const others = remaining.filter((p) => p.id !== id);
+        const cascadeRes = await deleteStoreProduct(storeId, id, {
+          product: target,
+          otherProducts: others,
+        });
+        onProductCascadeDeleted?.(id, cascadeRes);
+        remaining = others;
+        deleted.add(id);
+      }
+      onProductsChange(remaining);
+      setSelectedIds(new Set());
+      setBulkDeleteConfirmOpen(false);
+    } catch (err) {
+      if (deleted.size > 0) {
+        onProductsChange(remaining);
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of deleted) next.delete(id);
+          return next;
+        });
+      }
+      setErrorMsg(formatSupabaseError(err, lang));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Header Row */}
@@ -625,20 +955,86 @@ export function ProductsView({
           <p className="text-sm text-slate-500 mt-0.5 dark:text-slate-400">{t.products.subtitle}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={openAddModal}
-          style={{
-            backgroundColor: themeColor,
-            color: getContrastTextColor(themeColor),
-            boxShadow: `0 2px 10px ${hexToRgba(themeColor, 0.28)}`,
-          }}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-semibold hover:brightness-95 rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{t.products.addProduct}</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              setCsvModalOpen(true);
+              setCsvError(null);
+            }}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Upload className="w-4 h-4" />
+            <span>{lang === 'bn' ? 'CSV ইম্পোর্ট' : 'Import CSV'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={filteredProducts.length === 0}
+            onClick={handleExportProductsCsv}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Download className="w-4 h-4" />
+            <span>{lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAddModal}
+            style={{
+              backgroundColor: themeColor,
+              color: getContrastTextColor(themeColor),
+              boxShadow: `0 2px 10px ${hexToRgba(themeColor, 0.28)}`,
+            }}
+            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold hover:brightness-95 rounded-lg active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{t.products.addProduct}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 dark:border-indigo-900/70 dark:bg-indigo-950/35 flex flex-wrap items-center justify-between gap-2.5">
+          <p className="text-xs sm:text-sm font-semibold text-indigo-900 dark:text-indigo-200">
+            {lang === 'bn'
+              ? `${selectedIds.size}টি পণ্য নির্বাচিত`
+              : `${selectedIds.size} selected`}
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkSetStatus('active')}
+              className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+            >
+              {lang === 'bn' ? 'পাবলিশ করুন' : 'Publish'}
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkSetStatus('draft')}
+              className="h-8 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold disabled:opacity-60 cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+            >
+              {lang === 'bn' ? 'ড্রাফটে নিন' : 'Set Draft'}
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => setBulkDeleteConfirmOpen(true)}
+              className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+            >
+              {lang === 'bn' ? 'মুছে ফেলুন' : 'Delete'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 cursor-pointer"
+            >
+              {lang === 'bn' ? 'বাতিল' : 'Clear'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Search Bar */}
       <div className="relative max-w-md">
@@ -692,16 +1088,42 @@ export function ProductsView({
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 flex items-center gap-3 text-xs font-medium text-slate-600 dark:text-slate-400">
+              <input
+                type="checkbox"
+                checked={allFilteredSelected}
+                onChange={toggleSelectAll}
+                aria-label={lang === 'bn' ? 'সব পণ্য নির্বাচন করুন' : 'Select all products'}
+                className="w-4 h-4 rounded border-slate-300 accent-[var(--accent)] cursor-pointer"
+              />
+              <span>
+                {lang === 'bn'
+                  ? `সব নির্বাচন করুন (${filteredProducts.length})`
+                  : `Select all (${filteredProducts.length})`}
+              </span>
+            </div>
             {filteredProducts.map((product) => {
               const gallery = getProductImages(product);
               const cover = gallery[0];
               const isLowStock = Number(product.stock || 0) <= 5;
+              const isChecked = selectedIds.has(product.id);
               return (
                 <div
                   key={product.id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors dark:hover:bg-slate-800/60"
+                  className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                    isChecked
+                      ? 'bg-indigo-50/40 dark:bg-indigo-950/20'
+                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'
+                  }`}
                 >
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleSelectOne(product.id)}
+                      aria-label={product.title}
+                      className="w-4 h-4 mt-1 sm:mt-0 rounded border-slate-300 accent-[var(--accent)] shrink-0 cursor-pointer"
+                    />
                     <div className="relative w-14 h-14 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center dark:bg-slate-800 dark:border-slate-700">
                       <ResilientProductImage
                         src={cover}
@@ -1475,6 +1897,164 @@ export function ProductsView({
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      <ConfirmDialog
+        open={bulkDeleteConfirmOpen}
+        title={lang === 'bn' ? 'নির্বাচিত পণ্য মুছে ফেলবেন?' : 'Delete Selected Products?'}
+        message={
+          lang === 'bn'
+            ? `আপনি কি নিশ্চিতভাবে নির্বাচিত ${selectedIds.size}টি পণ্য স্থায়ীভাবে মুছে ফেলতে চান?`
+            : `Are you sure you want to permanently delete ${selectedIds.size} selected products?`
+        }
+        confirmLabel={lang === 'bn' ? 'সবগুলো মুছে ফেলুন' : 'Delete All Selected'}
+        cancelLabel={t.products.cancel}
+        loading={bulkBusy}
+        onConfirm={handleBulkDeleteConfirmed}
+        onCancel={() => setBulkDeleteConfirmOpen(false)}
+      />
+
+      {csvModalOpen && (
+        <div
+          className="fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !csvImporting && setCsvModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[88vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <FileSpreadsheet className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div>
+                  <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+                    {lang === 'bn' ? 'CSV দিয়ে একসাথে পণ্য আপলোড' : 'Import Products from CSV'}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {lang === 'bn'
+                      ? 'টেমপ্লেট ডাউনলোড করুন, ফাইল আপলোড করুন এবং প্রিভিউ দেখে ইম্পোর্ট করুন।'
+                      : 'Download the template, upload your CSV file, and verify rows before importing.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={csvImporting}
+                onClick={() => setCsvModalOpen(false)}
+                className="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                <div className="text-xs text-slate-600 dark:text-slate-300">
+                  {lang === 'bn'
+                    ? 'প্রয়োজনীয় কলাম: title, selling_price (ঐচ্ছিক: category, buying_price, original_price, stock, sku, status, image_url, description)'
+                    : 'Required columns: title, selling_price (optional: category, buying_price, original_price, stock, sku, status, image_url, description)'}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadCsvTemplate}
+                  className="h-8 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'টেমপ্লেট ডাউনলোড' : 'Download Template'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  ref={csvFileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileSelected}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => csvFileInputRef.current?.click()}
+                  className="h-10 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>{lang === 'bn' ? 'CSV ফাইল নির্বাচন করুন' : 'Choose CSV File'}</span>
+                </button>
+                {csvRows.length > 0 && (
+                  <span className="text-xs text-slate-600 dark:text-slate-400">
+                    {csvRows.filter((r) => !r.error).length} / {csvRows.length}{' '}
+                    {lang === 'bn' ? 'টি বৈধ পণ্য' : 'valid rows'}
+                  </span>
+                )}
+              </div>
+
+              {csvError && (
+                <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-xs text-rose-700 dark:text-rose-300">
+                  {csvError}
+                </div>
+              )}
+
+              {csvRows.length > 0 && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-500">
+                        <th className="py-2 px-3">{lang === 'bn' ? 'পণ্য' : 'Title'}</th>
+                        <th className="py-2 px-3">{lang === 'bn' ? 'দাম' : 'Price'}</th>
+                        <th className="py-2 px-3">{lang === 'bn' ? 'স্টক' : 'Stock'}</th>
+                        <th className="py-2 px-3">{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {csvRows.slice(0, 50).map((row, idx) => (
+                        <tr key={idx} className={row.error ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''}>
+                          <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100">
+                            {row.title || '—'}
+                          </td>
+                          <td className="py-2 px-3 tabular-nums">{row.selling_price}</td>
+                          <td className="py-2 px-3 tabular-nums">{row.stock}</td>
+                          <td className="py-2 px-3">
+                            {row.error ? (
+                              <span className="text-rose-600 dark:text-rose-400 font-semibold">{row.error}</span>
+                            ) : (
+                              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                {lang === 'bn' ? 'প্রস্তুত' : 'Ready'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={csvImporting}
+                onClick={() => setCsvModalOpen(false)}
+                className="h-9 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                {t.products.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={csvImporting || csvRows.filter((r) => !r.error).length === 0}
+                onClick={handleConfirmCsvImport}
+                className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {csvImporting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {lang === 'bn'
+                    ? `${csvRows.filter((r) => !r.error).length}টি পণ্য ইম্পোর্ট করুন`
+                    : `Import ${csvRows.filter((r) => !r.error).length} Products`}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

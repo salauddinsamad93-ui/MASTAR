@@ -11,6 +11,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { formatNumber } from '../lib/i18n';
 import { getPublicStorefrontUrl } from '../lib/storeUrl';
 import {
   AdminSection,
@@ -172,7 +173,7 @@ export function OnboardingChecklist({
               {isBn ? 'শুরু করার চেকলিস্ট' : 'Getting Started Checklist'}
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-accent-soft text-accent-fg text-[11px] font-semibold tabular-nums">
-              {completedCount}/{steps.length} {isBn ? 'সম্পন্ন' : 'complete'}
+              {formatNumber(completedCount, lang)}/{formatNumber(steps.length, lang)} {isBn ? 'সম্পন্ন' : 'complete'}
             </span>
           </div>
           <p className="text-[12.5px] text-ink-secondary">

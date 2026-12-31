@@ -435,7 +435,13 @@ export function LandingPage({ lang }: LandingPageProps) {
             </div>
             <a
               href="/docs#integrations"
-              onClick={go('/docs')}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/docs');
+                setTimeout(() => {
+                  document.getElementById('integrations')?.scrollIntoView({ behavior: 'smooth' });
+                }, 120);
+              }}
               className="text-[13px] font-semibold text-accent hover:underline inline-flex items-center gap-1.5"
             >
               <span>{isBn ? 'ইন্টিগ্রেশন ডকস দেখুন' : 'Explore integration docs'}</span>

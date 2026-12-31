@@ -1600,8 +1600,8 @@ export function CustomersView({
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 mt-1 dark:text-slate-400">
                       {lang === 'bn'
-                        ? `আপনি কি নিশ্চিতভাবে "${deleteTarget.full_name}" (${deleteTarget.phone || '—'}) কাস্টমার প্রোফাইলটি Supabase থেকে স্থায়ীভাবে মুছে ফেলতে চান?`
-                        : `Permanently delete customer "${deleteTarget.full_name}" (${deleteTarget.phone || '—'}) from Supabase?`}
+                        ? `আপনি কি নিশ্চিতভাবে "${deleteTarget.full_name}" (${deleteTarget.phone || '—'}) কাস্টমার প্রোফাইলটি স্থায়ীভাবে মুছে ফেলতে চান?`
+                        : `Permanently delete customer "${deleteTarget.full_name}" (${deleteTarget.phone || '—'}) from your store?`}
                     </p>
                   </div>
                 </div>

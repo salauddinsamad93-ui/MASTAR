@@ -23,7 +23,7 @@ interface PricingPageProps {
   lang: Language;
 }
 
-type MatrixCell = boolean | string;
+type MatrixCell = boolean | { en: string; bn: string };
 
 interface MatrixGroup {
   category: { en: string; bn: string };
@@ -57,7 +57,7 @@ const MATRIX_GROUPS: MatrixGroup[] = [
       {
         feature: { en: 'Custom domain support', bn: 'নিজস্ব কাস্টম ডোমেইন' },
         starter: false,
-        business: true,
+        business: false,
         pro: true,
         enterprise: true,
       },
@@ -75,10 +75,10 @@ const MATRIX_GROUPS: MatrixGroup[] = [
     rows: [
       {
         feature: { en: 'Product catalog capacity', bn: 'পণ্য তালিকা ধারণক্ষমতা' },
-        starter: 'Up to 100',
-        business: 'Unlimited',
-        pro: 'Unlimited',
-        enterprise: 'Unlimited',
+        starter: { en: 'Up to 100', bn: 'সর্বোচ্চ ১০০টি' },
+        business: { en: 'Unlimited', bn: 'আনলিমিটেড' },
+        pro: { en: 'Unlimited', bn: 'আনলিমিটেড' },
+        enterprise: { en: 'Unlimited', bn: 'আনলিমিটেড' },
       },
       {
         feature: { en: 'CSV import/export & bulk actions', bn: 'CSV ইম্পোর্ট/এক্সপোর্ট ও বাল্ক অ্যাকশন' },
@@ -174,10 +174,10 @@ const MATRIX_GROUPS: MatrixGroup[] = [
       },
       {
         feature: { en: 'Support level', bn: 'সাপোর্ট লেভেল' },
-        starter: 'Standard',
-        business: 'Fast Email / Chat',
-        pro: 'Priority Founder',
-        enterprise: 'Dedicated SLA',
+        starter: { en: 'Standard', bn: 'স্ট্যান্ডার্ড' },
+        business: { en: 'Fast Email / Chat', bn: 'দ্রুত ইমেইল / চ্যাট' },
+        pro: { en: 'Priority Founder', bn: 'প্রাইওরিটি ফাউন্ডার' },
+        enterprise: { en: 'Dedicated SLA', bn: 'ডেডিকেটেড SLA' },
       },
     ],
   },
@@ -282,7 +282,7 @@ export function PricingPage({ lang }: PricingPageProps) {
     if (cell === false) {
       return <Minus className="w-4 h-4 text-ink-muted/50 mx-auto" />;
     }
-    return <span className="text-[12.5px] font-medium text-ink">{cell}</span>;
+    return <span className="text-[12.5px] font-medium text-ink">{isBn ? cell.bn : cell.en}</span>;
   };
 
   return (

@@ -34,6 +34,7 @@ import {
   updateSellerStore,
 } from '../lib/supabase';
 import {
+  getProductImages,
   Language,
   normalizePhoneDigits,
   OrderRecord,
@@ -1070,7 +1071,7 @@ function DataExportAndDangerZone({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmName, setConfirmName] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteSent, setDeleteSent] = useState(false);
+  const [deleteSent, setDeleteSent] = useState<'none' | 'logged' | 'mailto'>('none');
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const customers = useMemo(() => {
@@ -1088,7 +1089,10 @@ function DataExportAndDangerZone({
         map.set(key, {
           name: o.customer_name || '',
           phone: o.customer_phone || '',
-          address: o.customer_address || '',
+          address:
+            o.address_detail ||
+            (typeof o.delivery_address === 'string' ? o.delivery_address : '') ||
+            [o.upazila, o.district, o.division].filter(Boolean).join(', '),
           orderCount: 1,
           totalSpent: Number(o.total_amount || 0),
         });
@@ -1131,7 +1135,7 @@ function DataExportAndDangerZone({
         p.buying_price ?? '',
         p.stock,
         p.status,
-        p.image_url || '',
+        getProductImages(p)[0] || '',
       ])
     );
   };
@@ -1145,7 +1149,9 @@ function DataExportAndDangerZone({
         o.created_at,
         o.customer_name,
         o.customer_phone,
-        o.customer_address,
+        o.address_detail ||
+        (typeof o.delivery_address === 'string' ? o.delivery_address : '') ||
+        [o.upazila, o.district, o.division].filter(Boolean).join(', '),
         o.status,
         o.total_amount,
         o.payment_method || '',
@@ -1180,7 +1186,7 @@ function DataExportAndDangerZone({
         sender_name: store.owner_name || ownerEmail || store.name,
         message: `[ACCOUNT DELETION REQUEST] Merchant requested permanent deletion of store "${store.name}" (${store.subdomain}) and associated account (${ownerEmail || 'N/A'}).`,
       });
-      setDeleteSent(true);
+      setDeleteSent('logged');
       setConfirmName('');
       setDeleteOpen(false);
     } catch {
@@ -1189,7 +1195,7 @@ function DataExportAndDangerZone({
         `Please permanently delete my MASTAR store "${store.name}" (${store.subdomain}) and associated account (${ownerEmail || 'N/A'}).`
       );
       window.location.href = `mailto:support@mastarstore.com?subject=${subject}&body=${body}`;
-      setDeleteSent(true);
+      setDeleteSent('mailto');
       setDeleteOpen(false);
     } finally {
       setDeleteBusy(false);
@@ -1270,7 +1276,7 @@ function DataExportAndDangerZone({
             </div>
           </div>
 
-          {!deleteOpen && !deleteSent && (
+          {!deleteOpen && deleteSent === 'none' && (
             <button
               type="button"
               onClick={() => {
@@ -1284,11 +1290,15 @@ function DataExportAndDangerZone({
           )}
         </div>
 
-        {deleteSent && (
+        {deleteSent !== 'none' && (
           <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
-            {isBn
-              ? 'আপনার অ্যাকাউন্ট ডিলিট অনুরোধটি নথিভুক্ত হয়েছে। নিরাপত্তার স্বার্থে যাচাই শেষে আমাদের টিম আপনার স্টোর ও অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলবে।'
-              : 'Your deletion request has been logged. For security, our team verifies ownership before permanently removing your store and account (or email support@mastarstore.com).'}
+            {deleteSent === 'logged'
+              ? isBn
+                ? 'আপনার অ্যাকাউন্ট ডিলিট অনুরোধটি নথিভুক্ত হয়েছে। নিরাপত্তার স্বার্থে যাচাই শেষে আমাদের টিম আপনার স্টোর ও অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলবে।'
+                : 'Your deletion request has been logged. For security, our team verifies ownership before permanently removing your store and account (or email support@mastarstore.com).'
+              : isBn
+                ? 'অনুরোধটি সরাসরি সংরক্ষণ করা যায়নি, তাই আপনার ইমেইল অ্যাপ খোলা হয়েছে। অনুগ্রহ করে ইমেইলটি support@mastarstore.com ঠিকানায় পাঠিয়ে দিন।'
+                : 'We could not log the request automatically, so your email app was opened. Please send the prefilled email to support@mastarstore.com to complete your request.'}
           </div>
         )}
 

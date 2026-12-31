@@ -24,7 +24,7 @@ import {
   SELLER_TERMS_SECTIONS,
 } from '../../lib/policies';
 import { navigate } from '../../lib/router';
-import { fetchPlatformSettings } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { Language } from '../../types/mastar';
 
 interface LegalDocPageProps {
@@ -293,9 +293,16 @@ export function StatusPage({ lang }: { lang: Language }) {
 
     const dbStart = performance.now();
     try {
-      await fetchPlatformSettings();
+      const { error } = await supabase
+        .from('platform_settings')
+        .select('id')
+        .limit(1);
       const latency = Math.round(performance.now() - dbStart);
-      setDataStatus({ state: 'operational', latencyMs: latency });
+      if (error) {
+        setDataStatus({ state: 'degraded', latencyMs: latency });
+      } else {
+        setDataStatus({ state: 'operational', latencyMs: latency });
+      }
     } catch {
       setDataStatus({ state: 'degraded', latencyMs: null });
     }

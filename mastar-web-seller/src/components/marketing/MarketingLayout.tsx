@@ -42,15 +42,17 @@ export function MarketingLayout({
   };
 
   const handleLinkClick = (path: string) => (e: React.MouseEvent) => {
-    if (path.startsWith('/#')) {
+    const hashIdx = path.indexOf('#');
+    if (hashIdx !== -1) {
       e.preventDefault();
       setMobileMenuOpen(false);
-      const hash = path.slice(2);
-      if (currentPath !== '/') {
-        navigate('/');
+      const basePath = path.slice(0, hashIdx) || '/';
+      const hash = path.slice(hashIdx + 1);
+      if (currentPath !== basePath) {
+        navigate(basePath);
         setTimeout(() => {
           document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' });
-        }, 80);
+        }, 120);
       } else {
         document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' });
       }

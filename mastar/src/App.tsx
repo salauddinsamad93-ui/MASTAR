@@ -2656,7 +2656,10 @@ function StorefrontApp() {
       return {
         ok: false,
         errorMessage:
-          result.errorMessage || "Failed to insert order into Supabase.",
+          result.errorMessage ||
+          (language === "bn"
+            ? "এই মুহূর্তে আপনার অর্ডারটি সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            : "We couldn't place your order right now. Please try again."),
       };
     }
 
@@ -3737,7 +3740,7 @@ function StorefrontApp() {
                   <button
                     type="button"
                     onClick={() => void loadLiveCatalog()}
-                    aria-label="Retry Supabase connection"
+                    aria-label={language === "bn" ? "পুনরায় সংযোগের চেষ্টা করুন" : "Retry connection"}
                     className="p-1 rounded hover:bg-amber-200/70 text-amber-900 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
