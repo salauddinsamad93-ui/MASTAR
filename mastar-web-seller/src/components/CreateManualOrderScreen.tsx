@@ -41,7 +41,9 @@ import { formatStoreSubdomain } from '../lib/storeUrl';
 import {
   createStoreOrder,
   decrementStoreProductsStock,
+  fetchStoreProducts,
   formatSupabaseError,
+  restoreStoreProductsStock,
   upsertStoreCustomerFromOrder,
 } from '../lib/supabase';
 import {
@@ -50,6 +52,7 @@ import {
   Language,
   normalizeBankAccounts,
   normalizeMobileBankingAccounts,
+  normalizeVariantsTree,
   OrderChannel,
   OrderItem,
   OrderRecord,
@@ -100,6 +103,56 @@ function round2(n: number): number {
   return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 }
 
+interface FlatVariantOption {
+  id: string;
+  label: string;
+  path: string[];
+  price: number | null;
+  stock: number | null;
+}
+
+function flattenProductVariants(product: ProductRecord): FlatVariantOption[] {
+  const tree = normalizeVariantsTree(product.variants_tree, product.variants);
+  if (!tree || !Array.isArray(tree.options) || tree.options.length === 0) return [];
+  const results: FlatVariantOption[] = [];
+  for (const l1 of tree.options) {
+    const l2List = Array.isArray(l1.sub_options) ? l1.sub_options : [];
+    if (l2List.length === 0) {
+      results.push({
+        id: l1.id,
+        label: l1.name,
+        path: [l1.id],
+        price: l1.price ?? null,
+        stock: l1.stock ?? null,
+      });
+      continue;
+    }
+    for (const l2 of l2List) {
+      const l3List = Array.isArray(l2.sub_options) ? l2.sub_options : [];
+      if (l3List.length === 0) {
+        results.push({
+          id: `${l1.id}__${l2.id}`,
+          label: `${l1.name} / ${l2.name}`,
+          path: [l1.id, l2.id],
+          price: l2.price ?? l1.price ?? null,
+          stock: l2.stock ?? l1.stock ?? null,
+        });
+        continue;
+      }
+      for (const l3 of l3List) {
+        results.push({
+          id: `${l1.id}__${l2.id}__${l3.id}`,
+          label: `${l1.name} / ${l2.name} / ${l3.name}`,
+          path: [l1.id, l2.id, l3.id],
+          price: l3.price ?? l2.price ?? l1.price ?? null,
+          stock: l3.stock ?? l2.stock ?? l1.stock ?? null,
+        });
+      }
+    }
+  }
+  return results;
+}
+
 export function PosReceiptModal({
   order,
   store,
@@ -114,6 +167,17 @@ export function PosReceiptModal({
   const { stepBack } = useBackNav();
   useBodyScrollLock(true);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const dynamicStoreName =
     (store?.name || formatStoreSubdomain(store?.subdomain, '') || 'Store').trim();
@@ -374,6 +438,7 @@ export function CreateManualOrderScreen({
 
   // Products & Picker modal
   const [cartQty, setCartQty] = useState<Record<string, number>>({});
+  const [selectedVariantByProduct, setSelectedVariantByProduct] = useState<Record<string, string>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState('');
 
@@ -413,6 +478,7 @@ export function CreateManualOrderScreen({
 
   // Notes & Order Status
   const [notes, setNotes] = useState('');
+  const [sellerNotes, setSellerNotes] = useState('');
   const [orderStatus, setOrderStatus] = useState<OrderStatus>('delivered');
 
   // Submission state
@@ -489,6 +555,7 @@ export function CreateManualOrderScreen({
     if (!open) return;
     setOrderType('in_shop');
     setCartQty({});
+    setSelectedVariantByProduct({});
     setPickerOpen(false);
     setProductSearch('');
     setDiscountOpen(false);
@@ -514,10 +581,32 @@ export function CreateManualOrderScreen({
     setCustomerEmail('');
     setCustomerAddress('');
     setNotes('');
+    setSellerNotes('');
     setOrderStatus('delivered');
     setSaving(false);
     setErrorMsg(null);
   }, [open]);
+
+  const resolveSelectedVariant = (
+    product: ProductRecord,
+    variants: FlatVariantOption[],
+    chosenMap: Record<string, string>
+  ): FlatVariantOption | null => {
+    if (variants.length === 0) return null;
+    const chosenId = chosenMap[product.id];
+    const chosen = variants.find((v) => v.id === chosenId);
+    if (chosen) return chosen;
+    return variants.find((v) => v.stock == null || v.stock > 0) || variants[0];
+  };
+
+  const getProductEffectiveMaxStock = (
+    product: ProductRecord,
+    selectedVariant: FlatVariantOption | null
+  ): number => {
+    const raw =
+      selectedVariant?.stock != null ? selectedVariant.stock : (product.stock ?? 0);
+    return Math.max(0, Math.floor(Number(raw)));
+  };
 
   const selectedLines = useMemo(() => {
     const lines: Array<{
@@ -525,23 +614,31 @@ export function CreateManualOrderScreen({
       quantity: number;
       unitPrice: number;
       unitCost: number;
+      variants: FlatVariantOption[];
+      selectedVariant: FlatVariantOption | null;
     }> = [];
     for (const p of products) {
       const qty = Math.max(0, Math.floor(cartQty[p.id] || 0));
       if (qty <= 0) continue;
-      const unitPrice = Number(p.selling_price ?? p.price ?? 0);
+      const variants = flattenProductVariants(p);
+      const selectedVariant = resolveSelectedVariant(p, variants, selectedVariantByProduct);
+      const unitPrice = Number(
+        selectedVariant?.price != null ? selectedVariant.price : (p.selling_price ?? p.price ?? 0)
+      );
       const unitCost = Number(
-        p.cost_price ?? p.buying_price ?? p.purchase_price ?? p.cost ?? 0
+        p.buying_price ?? p.cost_price ?? p.purchase_price ?? p.cost ?? 0
       );
       lines.push({
         product: p,
         quantity: qty,
         unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
         unitCost: Number.isFinite(unitCost) ? unitCost : 0,
+        variants,
+        selectedVariant,
       });
     }
     return lines;
-  }, [products, cartQty]);
+  }, [products, cartQty, selectedVariantByProduct]);
 
   const subtotal = useMemo(
     () =>
@@ -804,7 +901,9 @@ export function CreateManualOrderScreen({
   };
 
   const adjustQty = (product: ProductRecord, delta: number) => {
-    const maxStock = Math.max(0, Math.floor(Number(product.stock ?? 0)));
+    const variants = flattenProductVariants(product);
+    const selectedVariant = resolveSelectedVariant(product, variants, selectedVariantByProduct);
+    const maxStock = getProductEffectiveMaxStock(product, selectedVariant);
     setCartQty((prev) => {
       const current = prev[product.id] || 0;
       const next = Math.max(0, Math.min(maxStock, current + delta));
@@ -833,11 +932,16 @@ export function CreateManualOrderScreen({
       existingOrders.map((o) => String(o.order_number || o.order_code || '').toUpperCase())
     );
     for (let i = 0; i < 20; i++) {
-      const num = 1000 + Math.floor(Math.random() * 9000);
-      const candidate = `${prefix}-${num}`;
+      const randBytes =
+        typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function'
+          ? crypto.getRandomValues(new Uint32Array(1))[0]
+          : Math.floor(Math.random() * 0xffffffff);
+      const token = (randBytes % 1679616).toString(36).toUpperCase().padStart(4, '0');
+      const stamp = Date.now().toString(36).toUpperCase().slice(-2);
+      const candidate = `${prefix}-${stamp}${token}`;
       if (!existingCodes.has(candidate)) return candidate;
     }
-    return `${prefix}-${Date.now().toString().slice(-5)}`;
+    return `${prefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
   };
 
   const buildOrderPayloadObject = (code: string) => {
@@ -856,18 +960,27 @@ export function CreateManualOrderScreen({
           : 'In-Shop Walk-in Pickup'
         : '');
 
-    const orderItems: OrderItem[] = selectedLines.map(({ product, quantity, unitPrice }) => {
-      const thumb = getPrimaryProductImage(product) || null;
-      return {
-        product_id: product.id,
-        title: product.title,
-        thumbnail_url: thumb,
-        image: thumb,
-        image_url: thumb,
-        quantity,
-        price: unitPrice,
-      };
-    });
+    const orderItems: OrderItem[] = selectedLines.map(
+      ({ product, quantity, unitPrice, selectedVariant }) => {
+        const thumb = getPrimaryProductImage(product) || null;
+        return {
+          product_id: product.id,
+          title: product.title,
+          thumbnail_url: thumb,
+          image: thumb,
+          image_url: thumb,
+          quantity,
+          price: unitPrice,
+          ...(selectedVariant
+            ? {
+                variant: selectedVariant.label,
+                variant_id: selectedVariant.id,
+                variant_path: selectedVariant.path,
+              }
+            : {}),
+        };
+      }
+    );
 
     const divisionLabel = isPickup
       ? lang === 'bn'
@@ -969,13 +1082,50 @@ export function CreateManualOrderScreen({
       return;
     }
 
+    for (const line of selectedLines) {
+      const maxStock = getProductEffectiveMaxStock(line.product, line.selectedVariant);
+      if (maxStock <= 0) {
+        const label = line.selectedVariant ? ` (${line.selectedVariant.label})` : '';
+        setErrorMsg(
+          lang === 'bn'
+            ? `"${line.product.title}"${label} স্টকে নেই। অন্য ভ্যারিয়েন্ট বাছাই করুন বা আইটেমটি সরান।`
+            : `"${line.product.title}"${label} is out of stock. Select another variant or remove it.`
+        );
+        return;
+      }
+      if (line.quantity > maxStock) {
+        const label = line.selectedVariant ? ` (${line.selectedVariant.label})` : '';
+        setErrorMsg(
+          lang === 'bn'
+            ? `"${line.product.title}"${label}-এর সর্বোচ্চ স্টক ${maxStock}টি।`
+            : `"${line.product.title}"${label} only has ${maxStock} left in stock.`
+        );
+        return;
+      }
+    }
+
     const code = generateOrderCode(orderType);
     const built = buildOrderPayloadObject(code);
+    const stockDeltaItems = selectedLines.map((l) => ({
+      productId: l.product.id,
+      quantity: l.quantity,
+      variantId: l.selectedVariant?.id ?? null,
+      variantPath: l.selectedVariant?.path ?? null,
+    }));
 
     setSaving(true);
     setErrorMsg(null);
 
+    let stockDecremented = false;
     try {
+      // Decrement atomically FIRST so insufficient_stock never leaves a phantom order row
+      const updatedProducts = await decrementStoreProductsStock(
+        storeId,
+        stockDeltaItems,
+        products
+      );
+      stockDecremented = true;
+
       const createdOrder = await createStoreOrder(storeId, {
         order_code: code,
         order_number: code,
@@ -1011,15 +1161,16 @@ export function CreateManualOrderScreen({
         total_amount: grandTotal,
         payment_method: effectivePaymentMethod,
         notes: notes.trim() || null,
-        seller_notes: notes.trim() || null,
+        seller_notes: sellerNotes.trim() || null,
         status: orderStatus,
       });
 
-      const updatedProducts = await decrementStoreProductsStock(
-        storeId,
-        selectedLines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),
-        products
-      );
+      let latestProducts = updatedProducts;
+      try {
+        latestProducts = await fetchStoreProducts(storeId);
+      } catch {
+        // Keep optimistic updatedProducts if follow-up fetch fails
+      }
 
       if (built.cleanPhone) {
         void upsertStoreCustomerFromOrder(storeId, {
@@ -1031,8 +1182,11 @@ export function CreateManualOrderScreen({
         });
       }
 
-      onOrderSaved(createdOrder, updatedProducts);
+      onOrderSaved(createdOrder, latestProducts);
     } catch (err) {
+      if (stockDecremented) {
+        await restoreStoreProductsStock(storeId, stockDeltaItems).catch(() => {});
+      }
       setErrorMsg(formatSupabaseError(err, lang));
     } finally {
       setSaving(false);
@@ -1253,13 +1407,21 @@ export function CreateManualOrderScreen({
                   </button>
                 ) : (
                   <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden dark:divide-slate-800 dark:border-slate-800">
-                    {selectedLines.map(({ product, quantity, unitPrice }) => {
-                      const maxStock = Math.max(0, Math.floor(Number(product.stock ?? 0)));
+                    {selectedLines.map(({ product, quantity, unitPrice, variants, selectedVariant }) => {
+                      const maxStock = Math.max(
+                        0,
+                        Math.floor(
+                          Number(
+                            selectedVariant?.stock != null ? selectedVariant.stock : (product.stock ?? 0)
+                          )
+                        )
+                      );
                       return (
                         <div
                           key={product.id}
-                          className="p-2.5 sm:p-3 bg-white flex items-center justify-between gap-2.5 dark:bg-slate-900"
+                          className="p-2.5 sm:p-3 bg-white flex flex-col gap-2 dark:bg-slate-900"
                         >
+                          <div className="flex items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <ResilientProductImage
                               src={getPrimaryProductImage(product)}
@@ -1312,6 +1474,51 @@ export function CreateManualOrderScreen({
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
+                          </div>
+                          {variants.length > 0 && (
+                            <div className="pl-[54px] flex items-center gap-2">
+                              <label className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                                {lang === 'bn' ? 'ভ্যারিয়েন্ট:' : 'Variant:'}
+                              </label>
+                              <select
+                                value={selectedVariant?.id || ''}
+                                onChange={(e) => {
+                                  const nextId = e.target.value;
+                                  const nextVar = variants.find((v) => v.id === nextId) || null;
+                                  setSelectedVariantByProduct((prev) => ({
+                                    ...prev,
+                                    [product.id]: nextId,
+                                  }));
+                                  if (nextVar) {
+                                    const nextMax = getProductEffectiveMaxStock(product, nextVar);
+                                    setCartQty((prev) => {
+                                      const cur = prev[product.id] || 0;
+                                      if (cur <= nextMax) return prev;
+                                      if (nextMax <= 0) {
+                                        const copy = { ...prev };
+                                        delete copy[product.id];
+                                        return copy;
+                                      }
+                                      return { ...prev, [product.id]: nextMax };
+                                    });
+                                  }
+                                  setErrorMsg(null);
+                                }}
+                                className="flex-1 min-w-0 min-h-[30px] px-2 py-1 text-[11px] bg-slate-50 border border-slate-200 rounded-lg text-slate-800 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-200"
+                              >
+                                {variants.map((v) => (
+                                  <option
+                                    key={v.id}
+                                    value={v.id}
+                                    disabled={v.stock != null && v.stock <= 0 && v.id !== selectedVariant?.id}
+                                  >
+                                    {v.label}
+                                    {v.stock != null ? ` (${v.stock} left)` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -2052,22 +2259,44 @@ export function CreateManualOrderScreen({
                 </button>
 
                 {notesOpen && (
-                  <div className="px-4 pb-4 pt-1 border-t border-slate-100 space-y-1 dark:border-slate-800">
-                    <textarea
-                      rows={3}
-                      maxLength={512}
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder={
-                        lang === 'bn'
-                          ? 'অর্ডার সংক্রান্ত কোনো বিশেষ নোট থাকলে লিখুন...'
-                          : 'Add delivery instructions or internal notes...'
-                      }
-                      className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 resize-none dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
-                    />
-                    <p className="text-right font-mono text-[11px] text-slate-400 tabular-nums">
-                      {notes.length}/512
-                    </p>
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-3 dark:border-slate-800">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        {lang === 'bn' ? 'ক্রেতার জন্য নোট (রিসিটে দেখাবে)' : 'Customer Note (shown on receipt)'}
+                      </label>
+                      <textarea
+                        rows={2}
+                        maxLength={512}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'ডেলিভারি নির্দেশনা বা রিসিটের নোট...'
+                            : 'Delivery instructions or note printed on receipt...'
+                        }
+                        className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 resize-none dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        <Lock className="w-3 h-3" />
+                        <span>
+                          {lang === 'bn' ? 'সেলারের নিজস্ব নোট (গোপন)' : 'Private Seller Note (hidden from receipt)'}
+                        </span>
+                      </label>
+                      <textarea
+                        rows={2}
+                        maxLength={512}
+                        value={sellerNotes}
+                        onChange={(e) => setSellerNotes(e.target.value)}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'অভ্যন্তরীণ মন্তব্য (ক্রেতা দেখতে পাবে না)...'
+                            : 'Internal remark (never shown to customer)...'
+                        }
+                        className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 resize-none dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                      />
+                    </div>
                   </div>
                 )}
               </section>
@@ -2227,9 +2456,13 @@ export function CreateManualOrderScreen({
                 ) : (
                   filteredPickerProducts.map((product) => {
                     const qty = cartQty[product.id] || 0;
-                    const stockNum = Math.max(0, Math.floor(Number(product.stock ?? 0)));
+                    const pVariants = flattenProductVariants(product);
+                    const pSelected = resolveSelectedVariant(product, pVariants, selectedVariantByProduct);
+                    const stockNum = getProductEffectiveMaxStock(product, pSelected);
                     const outOfStock = stockNum <= 0;
-                    const unitPrice = Number(product.selling_price ?? product.price ?? 0);
+                    const unitPrice = Number(
+                      pSelected?.price != null ? pSelected.price : (product.selling_price ?? product.price ?? 0)
+                    );
 
                     return (
                       <div

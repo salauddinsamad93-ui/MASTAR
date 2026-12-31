@@ -34,7 +34,14 @@ export function isValidGtmId(val: string): boolean {
 }
 
 export function isValidCustomScript(val: string): boolean {
-  return val.trim().length >= 10;
+  const trimmed = val.trim();
+  if (trimmed.length < 10) return false;
+  return (
+    /fbq\s*\(\s*['"]init['"]\s*,\s*['"]\d{5,25}['"]/i.test(trimmed) ||
+    /ttq\.load\s*\(\s*['"][A-Za-z0-9_-]{5,40}['"]/i.test(trimmed) ||
+    /gtag\s*\(\s*['"]config['"]\s*,\s*['"](?:G|GT|AW|UA)-[A-Za-z0-9-]{4,24}['"]/i.test(trimmed) ||
+    /\bGTM-[A-Z0-9]{4,20}\b/i.test(trimmed)
+  );
 }
 
 interface MarketingPixelsCardProps {
@@ -354,8 +361,8 @@ export function MarketingPixelsCard({
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isBn
-                  ? 'Snapchat Pixel, Pinterest Tag, Microsoft Clarity অথবা অন্য কোনো <script> কোড এখানে পেস্ট করতে পারেন।'
-                  : 'Optional textarea for Snapchat Pixel, Pinterest Tag, Microsoft Clarity, or other <script> snippets.'}
+                  ? 'নিরাপত্তার কারণে কাস্টম <script> ট্যাগ সরাসরি রান করা হয় না — শুধুমাত্র Meta (fbq), TikTok (ttq.load), GA4 (gtag), এবং GTM (GTM-...) আইডি অটো-এক্সট্র্যাক্ট করা হয়। Snapchat, Pinterest বা Microsoft Clarity স্ক্রিপ্ট সাপোর্ট করে না।'
+                  : 'For security, arbitrary inline <script> tags are blocked. Only Meta (fbq), TikTok (ttq.load), GA4 (gtag), and GTM (GTM-...) IDs are extracted automatically. Snapchat, Pinterest, and Microsoft Clarity scripts are not executed.'}
               </p>
             </div>
           </div>

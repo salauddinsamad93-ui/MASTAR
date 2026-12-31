@@ -199,7 +199,7 @@ export function LandingPage({ lang }: LandingPageProps) {
             <aside className="hidden md:flex md:col-span-3 border-r border-border bg-canvas/50 p-4 flex-col justify-between gap-6">
               <div className="space-y-1">
                 <div className="px-2.5 pb-3 mb-2 border-b border-border-subtle flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-accent text-white flex items-center justify-center text-[11px] font-bold">
+                  <div className="w-6 h-6 rounded-md bg-accent text-white dark:text-slate-950 flex items-center justify-center text-[11px] font-bold">
                     D
                   </div>
                   <div className="min-w-0">

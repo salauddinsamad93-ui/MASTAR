@@ -613,7 +613,7 @@ export function AppShell({
               />
               {!sidebarCollapsed && (
                 <span className="truncate">
-                  {lang === 'bn' ? 'নোটিফিকেশন সেটিংস' : 'Notifications'}
+                  {lang === 'bn' ? 'নোটিফিকেশন সেটিংস' : 'Notification Settings'}
                 </span>
               )}
             </button>
@@ -858,7 +858,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => {
-                  window.location.href = sellerStorefrontUrl;
+                  window.open(sellerStorefrontUrl, '_blank', 'noopener,noreferrer');
                 }}
                 aria-label={lang === 'en' ? 'View My Store' : 'আমার দোকান দেখুন'}
                 title={lang === 'en' ? 'View My Store' : 'আমার দোকান দেখুন'}

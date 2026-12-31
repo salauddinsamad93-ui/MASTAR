@@ -223,6 +223,13 @@ export function ProductsView({
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useBodyScrollLock(csvModalOpen);
+  useBackLayer(
+    csvModalOpen,
+    () => {
+      if (!csvImporting) setCsvModalOpen(false);
+    },
+    { modalKey: 'products-csv-modal' }
+  );
 
   useEffect(() => {
     if (!csvModalOpen) return;
@@ -1042,7 +1049,10 @@ export function ProductsView({
         <input
           type="search"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setSelectedIds(new Set());
+          }}
           placeholder={t.products.searchPlaceholder}
           className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
         />
@@ -1915,6 +1925,9 @@ export function ProductsView({
 
       {csvModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'bn' ? 'CSV প্রোডাক্ট ইম্পোর্ট' : 'Import Products CSV'}
           className="fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !csvImporting && setCsvModalOpen(false)}
         >

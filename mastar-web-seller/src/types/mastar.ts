@@ -499,6 +499,8 @@ export interface OrderItem {
   package_name?: string | null;
   package_price?: number | null;
   variant?: string | null;
+  variant_id?: string | null;
+  variant_path?: string[] | null;
 }
 
 export type OrderChannel = 'online' | 'in_shop';
@@ -556,6 +558,11 @@ export interface OrderRecord {
   package_name?: string | null;
   package_discount?: number | null;
   real_unit_price?: number | null;
+  courier_provider?: string | null;
+  consignment_id?: string | null;
+  tracking_code?: string | null;
+  dispatched_at?: string | null;
+  stock_restored_at?: string | null;
   status: OrderStatus;
   created_at: string;
 }
@@ -1113,11 +1120,27 @@ export function normalizeVariantsTree(
     const options: ProductVariantOption[] = rawOpts
       .filter((o): o is Record<string, unknown> => Boolean(o && typeof o === 'object'))
       .map((o, idx): ProductVariantOption => {
-        const rawL2 = Array.isArray(o.sub_options) ? o.sub_options : [];
+        const l1SubObj =
+          o.sub_variants && typeof o.sub_variants === 'object' && !Array.isArray(o.sub_variants)
+            ? (o.sub_variants as Record<string, unknown>)
+            : null;
+        const rawL2 = Array.isArray(o.sub_options)
+          ? o.sub_options
+          : Array.isArray(l1SubObj?.options)
+            ? l1SubObj.options
+            : [];
         const subOptions: ProductVariantLevel2Option[] = rawL2
           .filter((l2): l2 is Record<string, unknown> => Boolean(l2 && typeof l2 === 'object'))
           .map((l2, j): ProductVariantLevel2Option => {
-            const rawL3 = Array.isArray(l2.sub_options) ? l2.sub_options : [];
+            const l2SubObj =
+              l2.sub_variants && typeof l2.sub_variants === 'object' && !Array.isArray(l2.sub_variants)
+                ? (l2.sub_variants as Record<string, unknown>)
+                : null;
+            const rawL3 = Array.isArray(l2.sub_options)
+              ? l2.sub_options
+              : Array.isArray(l2SubObj?.options)
+                ? l2SubObj.options
+                : [];
             const l3Options: ProductVariantLevel3Option[] = rawL3
               .filter((l3): l3 is Record<string, unknown> => Boolean(l3 && typeof l3 === 'object'))
               .map((l3, k) => ({
@@ -1125,7 +1148,7 @@ export function normalizeVariantsTree(
                 name: String(l3.name ?? l3.label ?? '').trim(),
                 price: parseOptionalNumber(l3.price),
                 stock: parseOptionalNumber(l3.stock),
-                image: l3.image ? String(l3.image).trim() : null,
+                image: l3.image ? String(l3.image).trim() : l3.image_url ? String(l3.image_url).trim() : null,
               }))
               .filter((l3) => l3.name.length > 0);
 
@@ -1134,8 +1157,12 @@ export function normalizeVariantsTree(
               name: String(l2.name ?? l2.label ?? '').trim(),
               price: parseOptionalNumber(l2.price),
               stock: parseOptionalNumber(l2.stock),
-              image: l2.image ? String(l2.image).trim() : null,
-              sub_group_name: l2.sub_group_name ? String(l2.sub_group_name).trim() : null,
+              image: l2.image ? String(l2.image).trim() : l2.image_url ? String(l2.image_url).trim() : null,
+              sub_group_name: l2.sub_group_name
+                ? String(l2.sub_group_name).trim()
+                : l2SubObj?.group_name
+                  ? String(l2SubObj.group_name).trim()
+                  : null,
               sub_options: l3Options,
             };
           })
@@ -1144,10 +1171,14 @@ export function normalizeVariantsTree(
         return {
           id: String(o.id || `v1-${idx}`),
           name: String(o.name ?? o.label ?? '').trim(),
-          image: o.image ? String(o.image).trim() : null,
+          image: o.image ? String(o.image).trim() : o.image_url ? String(o.image_url).trim() : null,
           price: parseOptionalNumber(o.price),
           stock: parseOptionalNumber(o.stock),
-          sub_group_name: o.sub_group_name ? String(o.sub_group_name).trim() : null,
+          sub_group_name: o.sub_group_name
+            ? String(o.sub_group_name).trim()
+            : l1SubObj?.group_name
+              ? String(l1SubObj.group_name).trim()
+              : null,
           sub_options: subOptions,
         };
       })

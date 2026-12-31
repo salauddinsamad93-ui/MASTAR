@@ -444,9 +444,23 @@ export interface CreateStoreInput {
 
 export async function createSellerStore(input: CreateStoreInput): Promise<StoreRecord> {
   const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const rawBaseSlug = input.subdomain
+    .trim()
+    .toLowerCase()
+    .replace(STORE_SUBDOMAIN_SUFFIX, '');
+  let resolvedSlug = sanitizeStoreSlug(rawBaseSlug) || 'store';
+  let resolvedSubdomain = `${resolvedSlug}${STORE_SUBDOMAIN_SUFFIX}`;
+  try {
+    const resolved = await checkAndResolveAvailableStoreSlug(null, rawBaseSlug);
+    resolvedSlug = resolved.slug;
+    resolvedSubdomain = resolved.subdomain;
+  } catch {
+    // Proceed with sanitized slug; DB unique constraint remains final guard
+  }
   const basePayload: Record<string, unknown> = {
     name: input.name.trim(),
-    subdomain: input.subdomain.trim().toLowerCase(),
+    slug: resolvedSlug,
+    subdomain: resolvedSubdomain,
     category: input.category,
     ...(input.customCategories ? { custom_categories: input.customCategories } : {}),
     plan: 'starter',
@@ -494,7 +508,7 @@ export async function createSellerStore(input: CreateStoreInput): Promise<StoreR
  * and appends `-2`, `-3`, ... if another seller already owns that exact slug.
  */
 export async function checkAndResolveAvailableStoreSlug(
-  storeId: string,
+  storeId: string | null | undefined,
   desiredSlug: string
 ): Promise<{ slug: string; subdomain: string; wasAdjusted: boolean }> {
   const cleanBase = sanitizeStoreSlug(desiredSlug) || 'store';
@@ -504,12 +518,12 @@ export async function checkAndResolveAvailableStoreSlug(
     const candidate = suffix === 1 ? cleanBase : `${cleanBase.slice(0, 36)}-${suffix}`;
     const candidateSubdomain = `${candidate}${STORE_SUBDOMAIN_SUFFIX}`;
 
-    const subRes = await supabase
+    let subQuery = supabase
       .from('stores')
       .select('id')
-      .eq('subdomain', candidateSubdomain)
-      .neq('id', storeId)
-      .limit(1);
+      .eq('subdomain', candidateSubdomain);
+    if (storeId) subQuery = subQuery.neq('id', storeId);
+    const subRes = await subQuery.limit(1);
 
     if (subRes.error) {
       const missing = extractMissingColumn(subRes.error);
@@ -519,12 +533,12 @@ export async function checkAndResolveAvailableStoreSlug(
     }
 
     if (checkSlugCol) {
-      const slugRes = await supabase
+      let slugQuery = supabase
         .from('stores')
         .select('id')
-        .eq('slug', candidate)
-        .neq('id', storeId)
-        .limit(1);
+        .eq('slug', candidate);
+      if (storeId) slugQuery = slugQuery.neq('id', storeId);
+      const slugRes = await slugQuery.limit(1);
 
       if (slugRes.error) {
         const missing = extractMissingColumn(slugRes.error);
@@ -818,16 +832,36 @@ export function normalizeOrderRow(raw: Record<string, unknown>): OrderRecord {
         : null,
     notes:
       row.notes ||
-      row.seller_notes ||
-      (addrObj?.notes || addrObj?.seller_notes
-        ? String(addrObj.notes || addrObj.seller_notes)
-        : null),
+      (addrObj?.notes ? String(addrObj.notes) : null),
     seller_notes:
       row.seller_notes ||
-      row.notes ||
-      (addrObj?.seller_notes || addrObj?.notes
-        ? String(addrObj.seller_notes || addrObj.notes)
-        : null),
+      (addrObj?.seller_notes ? String(addrObj.seller_notes) : null),
+    courier_provider:
+      row.courier_provider
+        ? String(row.courier_provider)
+        : addrObj?.courier_provider
+          ? String(addrObj.courier_provider)
+          : null,
+    consignment_id:
+      row.consignment_id
+        ? String(row.consignment_id)
+        : addrObj?.consignment_id
+          ? String(addrObj.consignment_id)
+          : null,
+    tracking_code:
+      row.tracking_code
+        ? String(row.tracking_code)
+        : addrObj?.tracking_code
+          ? String(addrObj.tracking_code)
+          : null,
+    dispatched_at:
+      row.dispatched_at
+        ? String(row.dispatched_at)
+        : addrObj?.dispatched_at
+          ? String(addrObj.dispatched_at)
+          : null,
+    stock_restored_at:
+      row.stock_restored_at ? String(row.stock_restored_at) : null,
     landing_page_id:
       row.landing_page_id ||
       (addrObj?.landing_page_id ? String(addrObj.landing_page_id) : null),
@@ -1146,6 +1180,59 @@ export async function deleteStoreProduct(
 
   if (error) throw error;
 
+  // Prune references to the deleted product from store custom_sections & hero_banners
+  try {
+    const { data: storeRow } = await supabase
+      .from('stores')
+      .select('custom_sections, hero_banners')
+      .eq('id', storeId)
+      .maybeSingle();
+
+    if (storeRow && typeof storeRow === 'object') {
+      const sRec = storeRow as Record<string, unknown>;
+      const patch: Record<string, unknown> = {};
+
+      if (Array.isArray(sRec.custom_sections)) {
+        let sectionsChanged = false;
+        const nextSections = sRec.custom_sections.map((sec) => {
+          if (!sec || typeof sec !== 'object') return sec;
+          const secObj = sec as Record<string, unknown>;
+          if (!Array.isArray(secObj.product_ids)) return sec;
+          const filtered = secObj.product_ids.filter((pid) => String(pid) !== String(productId));
+          if (filtered.length !== secObj.product_ids.length) {
+            sectionsChanged = true;
+            return { ...secObj, product_ids: filtered };
+          }
+          return secObj;
+        });
+        if (sectionsChanged) patch.custom_sections = nextSections;
+      }
+
+      if (Array.isArray(sRec.hero_banners)) {
+        let bannersChanged = false;
+        const nextBanners = sRec.hero_banners.map((b) => {
+          if (!b || typeof b !== 'object') return b;
+          const bObj = b as Record<string, unknown>;
+          if (
+            String(bObj.link_type || '').toLowerCase() === 'product' &&
+            String(bObj.link_value || '') === String(productId)
+          ) {
+            bannersChanged = true;
+            return { ...bObj, link_type: 'none', link_value: '' };
+          }
+          return bObj;
+        });
+        if (bannersChanged) patch.hero_banners = nextBanners;
+      }
+
+      if (Object.keys(patch).length > 0) {
+        await supabase.from('stores').update(patch).eq('id', storeId);
+      }
+    }
+  } catch (cleanupErr) {
+    console.warn('[MASTAR seller] Failed to prune deleted product references from store:', cleanupErr);
+  }
+
   return { deletedLandingPageIds, deletedReviewIds };
 }
 
@@ -1383,121 +1470,121 @@ export async function createStoreOrder(
 
 export async function decrementStoreProductsStock(
   storeId: string,
-  orderedItems: Array<{ productId: string; quantity: number }>,
+  orderedItems: Array<{
+    productId: string;
+    quantity: number;
+    variantId?: string | null;
+    variantPath?: string[] | null;
+  }>,
   currentProducts: ProductRecord[]
 ): Promise<ProductRecord[]> {
-  const qtyById = new Map<string, number>();
+  const aggMap = new Map<
+    string,
+    { product_id: string; quantity: number; variant_id?: string; variant_path?: string[] }
+  >();
   for (const item of orderedItems) {
     const rawQty = Number(item.quantity);
     if (!item.productId || !Number.isFinite(rawQty)) continue;
     const qty = Math.round(rawQty);
     if (qty < 1 || qty > 1000000) continue;
-    const nextQty = (qtyById.get(item.productId) || 0) + qty;
+    const vPath = Array.isArray(item.variantPath)
+      ? item.variantPath.map((s) => String(s || '').trim()).filter(Boolean)
+      : undefined;
+    const vId = item.variantId ? String(item.variantId).trim() : undefined;
+    const key = `${item.productId}::${vPath && vPath.length > 0 ? vPath.join('__') : vId || ''}`;
+    const existing = aggMap.get(key);
+    const nextQty = (existing?.quantity || 0) + qty;
     if (!Number.isFinite(nextQty) || nextQty > 1000000) continue;
-    qtyById.set(item.productId, nextQty);
+    aggMap.set(key, {
+      product_id: item.productId,
+      quantity: nextQty,
+      ...(vId ? { variant_id: vId } : {}),
+      ...(vPath && vPath.length > 0 ? { variant_path: vPath } : {}),
+    });
   }
-  if (qtyById.size === 0) return currentProducts;
+  if (aggMap.size === 0) return currentProducts;
+
+  const rpcItems = Array.from(aggMap.values());
 
   // Prefer atomic Postgres RPC (migration 0006) so concurrent checkouts can't race
-  try {
-    const rpcItems = Array.from(qtyById.entries()).map(([product_id, quantity]) => ({
-      product_id,
-      quantity,
-    }));
-    const { data, error } = await supabase.rpc('apply_order_stock_deltas_atomic', {
-      p_store_id: storeId,
-      p_items: rpcItems,
-      p_direction: 'decrement',
-    });
+  const { data, error } = await supabase.rpc('apply_order_stock_deltas_atomic', {
+    p_store_id: storeId,
+    p_items: rpcItems,
+    p_direction: 'decrement',
+  });
 
-    if (!error && data && typeof data === 'object') {
-      const res = data as {
-        ok?: boolean;
-        updated?: Array<{ product_id?: string; stock?: number; sold_count?: number }>;
-      };
-      if (res.ok === true && Array.isArray(res.updated)) {
-        const byId = new Map<string, { stock?: number; sold_count?: number }>();
-        for (const u of res.updated) {
-          if (u?.product_id) byId.set(String(u.product_id), u);
-        }
-        return currentProducts.map((p) => {
-          const hit = byId.get(p.id);
-          if (!hit) return p;
-          return {
-            ...p,
-            ...(typeof hit.stock === 'number' ? { stock: hit.stock } : {}),
-            ...(typeof hit.sold_count === 'number' ? { sold_count: hit.sold_count } : {}),
-          };
-        });
+  if (!error && data && typeof data === 'object') {
+    const res = data as {
+      ok?: boolean;
+      error?: string;
+      code?: string;
+      updated?: Array<{ product_id?: string; stock?: number; sold_count?: number }>;
+    };
+    if (res.ok === true && Array.isArray(res.updated)) {
+      const byId = new Map<string, { stock?: number; sold_count?: number }>();
+      for (const u of res.updated) {
+        if (u?.product_id) byId.set(String(u.product_id), u);
       }
-      // RPC rejected decrement (e.g. insufficient_stock) — keep local stock truthful
-      if (res.ok === false) {
-        console.warn('[MASTAR seller] Atomic stock decrement rejected:', data);
-        return currentProducts;
-      }
+      return currentProducts.map((p) => {
+        const hit = byId.get(p.id);
+        if (!hit) return p;
+        return {
+          ...p,
+          ...(typeof hit.stock === 'number' ? { stock: hit.stock } : {}),
+          ...(typeof hit.sold_count === 'number' ? { sold_count: hit.sold_count } : {}),
+        };
+      });
     }
-
-    const isMissingRpc =
-      error &&
-      (error.code === 'PGRST202' ||
-        error.code === '42883' ||
-        /could not find the function.*apply_order_stock_deltas_atomic/i.test(String(error.message || '')) ||
-        /function .*apply_order_stock_deltas_atomic.* does not exist/i.test(String(error.message || '')));
-    if (error && !isMissingRpc) {
-      console.warn('[MASTAR seller] Atomic stock decrement error:', error.message);
-      return currentProducts;
+    if (res.ok === false) {
+      throw new Error(res.error || 'Insufficient stock to decrement order items.');
     }
-  } catch (err) {
-    console.warn(
-      '[MASTAR seller] Atomic stock decrement failed:',
-      err instanceof Error ? err.message : String(err)
-    );
-    return currentProducts;
   }
 
+  const isMissingRpc =
+    error &&
+    (error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      /could not find the function.*apply_order_stock_deltas_atomic/i.test(String(error.message || '')) ||
+      /function .*apply_order_stock_deltas_atomic.* does not exist/i.test(String(error.message || '')));
+  if (error && !isMissingRpc) {
+    throw error;
+  }
+
+  // Fallback only when RPC function does not exist in older DB schema
+  const qtyByProduct = new Map<string, number>();
+  for (const item of rpcItems) {
+    qtyByProduct.set(item.product_id, (qtyByProduct.get(item.product_id) || 0) + item.quantity);
+  }
   const updatedMap = new Map<string, ProductRecord>();
 
   await Promise.all(
-    Array.from(qtyById.entries()).map(async ([productId, qty]) => {
+    Array.from(qtyByProduct.entries()).map(async ([productId, qty]) => {
       const localProd = currentProducts.find((p) => p.id === productId);
       let baseStock = Number(localProd?.stock ?? 0);
 
-      try {
-        const { data: latestRow } = await supabase
-          .from('products')
-          .select('stock')
-          .eq('id', productId)
-          .eq('store_id', storeId)
-          .maybeSingle();
+      const { data: latestRow } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', productId)
+        .eq('store_id', storeId)
+        .maybeSingle();
 
-        if (latestRow && typeof latestRow.stock !== 'undefined' && latestRow.stock !== null) {
-          baseStock = Number(latestRow.stock);
-        }
-      } catch {
-        // Fallback to local stock if pre-read fails
+      if (latestRow && typeof latestRow.stock !== 'undefined' && latestRow.stock !== null) {
+        baseStock = Number(latestRow.stock);
       }
 
       const nextStock = Math.max(0, baseStock - qty);
+      const { data: updData, error: updErr } = await supabase
+        .from('products')
+        .update({ stock: nextStock })
+        .eq('id', productId)
+        .eq('store_id', storeId)
+        .select()
+        .single();
 
-      try {
-        const { data, error } = await supabase
-          .from('products')
-          .update({ stock: nextStock })
-          .eq('id', productId)
-          .eq('store_id', storeId)
-          .select()
-          .single();
-
-        if (!error && data) {
-          updatedMap.set(productId, normalizeProductRow(data as Record<string, unknown>));
-          return;
-        }
-      } catch {
-        // Fallback to optimistic local update below
-      }
-
-      if (localProd) {
-        updatedMap.set(productId, { ...localProd, stock: nextStock });
+      if (updErr) throw updErr;
+      if (updData) {
+        updatedMap.set(productId, normalizeProductRow(updData as Record<string, unknown>));
       }
     })
   );
@@ -1505,21 +1592,216 @@ export async function decrementStoreProductsStock(
   return currentProducts.map((p) => updatedMap.get(p.id) ?? p);
 }
 
+export async function restoreStoreProductsStock(
+  storeId: string,
+  orderedItems: Array<{
+    productId: string;
+    quantity: number;
+    variantId?: string | null;
+    variantPath?: string[] | null;
+  }>
+): Promise<void> {
+  const rpcItems = orderedItems
+    .map((item) => {
+      const qty = Math.round(Number(item.quantity));
+      if (!item.productId || !Number.isFinite(qty) || qty < 1 || qty > 1000000) return null;
+      const vPath = Array.isArray(item.variantPath)
+        ? item.variantPath.map((s) => String(s || '').trim()).filter(Boolean)
+        : undefined;
+      const vId = item.variantId ? String(item.variantId).trim() : undefined;
+      return {
+        product_id: item.productId,
+        quantity: qty,
+        ...(vId ? { variant_id: vId } : {}),
+        ...(vPath && vPath.length > 0 ? { variant_path: vPath } : {}),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  if (rpcItems.length === 0) return;
+
+  await supabase.rpc('apply_order_stock_deltas_atomic', {
+    p_store_id: storeId,
+    p_items: rpcItems,
+    p_direction: 'restore',
+  });
+}
+
+const STOCK_ACTIVE_STATUSES = new Set<string>([
+  'pending_12h',
+  'confirmed',
+  'packed',
+  'shipped',
+  'delivered',
+  'return_requested',
+]);
+
+const STOCK_RESTORE_STATUSES = new Set<string>([
+  'cancelled',
+  'returned',
+  'refunded',
+]);
+
+export interface UpdateOrderStatusOptions {
+  courier_provider?: string | null;
+  consignment_id?: string | null;
+  tracking_code?: string | null;
+  dispatched_at?: string | null;
+  seller_notes?: string | null;
+  previousOrder?: Pick<OrderRecord, 'status' | 'items' | 'stock_restored_at'> | null;
+}
+
 export async function updateOrderStatus(
   storeId: string,
   orderId: string,
-  status: OrderStatus
+  status: OrderStatus,
+  options?: UpdateOrderStatusOptions
 ): Promise<OrderRecord> {
-  const { data, error } = await supabase
-    .from('orders')
-    .update({ status })
-    .eq('id', orderId)
-    .eq('store_id', storeId)
-    .select()
-    .single();
+  const prevOrder = options?.previousOrder ?? null;
+  const shouldRestoreStock =
+    STOCK_RESTORE_STATUSES.has(status) &&
+    (!prevOrder || (STOCK_ACTIVE_STATUSES.has(prevOrder.status) && !prevOrder.stock_restored_at));
 
-  if (error) throw error;
-  return normalizeOrderRow(data as Record<string, unknown>);
+  let payload: Record<string, unknown> = { status };
+  if (options?.courier_provider !== undefined) payload.courier_provider = options.courier_provider;
+  if (options?.consignment_id !== undefined) payload.consignment_id = options.consignment_id;
+  if (options?.tracking_code !== undefined) payload.tracking_code = options.tracking_code;
+  if (options?.dispatched_at !== undefined) payload.dispatched_at = options.dispatched_at;
+  if (options?.seller_notes !== undefined) payload.seller_notes = options.seller_notes;
+
+  let currentOrderRow: Record<string, unknown> | null = null;
+  if (shouldRestoreStock) {
+    const { data: fetched, error: fetchErr } = await supabase
+      .from('orders')
+      .select('status, items, stock_restored_at')
+      .eq('id', orderId)
+      .eq('store_id', storeId)
+      .maybeSingle();
+
+    if (!fetchErr && fetched) {
+      currentOrderRow = fetched as Record<string, unknown>;
+    } else if (fetchErr && extractMissingColumn(fetchErr) === 'stock_restored_at') {
+      const { data: fetchedLegacy } = await supabase
+        .from('orders')
+        .select('status, items')
+        .eq('id', orderId)
+        .eq('store_id', storeId)
+        .maybeSingle();
+      if (fetchedLegacy) currentOrderRow = fetchedLegacy as Record<string, unknown>;
+    } else if (fetchErr) {
+      throw fetchErr;
+    }
+  }
+
+  const resolvedPrevStatus = String(currentOrderRow?.status ?? prevOrder?.status ?? '').toLowerCase();
+  const alreadyRestored = Boolean(currentOrderRow?.stock_restored_at ?? prevOrder?.stock_restored_at);
+  const canRestore =
+    STOCK_RESTORE_STATUSES.has(status) &&
+    !alreadyRestored &&
+    STOCK_ACTIVE_STATUSES.has(resolvedPrevStatus);
+
+  let markedRestored = false;
+  if (canRestore) {
+    payload.stock_restored_at = new Date().toISOString();
+    markedRestored = true;
+  }
+
+  let savedRow: Record<string, unknown> | null = null;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    let query = supabase
+      .from('orders')
+      .update(payload)
+      .eq('id', orderId)
+      .eq('store_id', storeId);
+    if (markedRestored && 'stock_restored_at' in payload) {
+      query = query.is('stock_restored_at', null);
+    }
+    const { data, error } = await query.select().maybeSingle();
+
+    if (!error) {
+      if (!data && markedRestored && 'stock_restored_at' in payload) {
+        // Another tab already restored stock; update status without touching stock_restored_at
+        markedRestored = false;
+        const { stock_restored_at: _, ...withoutGuard } = payload;
+        payload = withoutGuard;
+        continue;
+      }
+      if (!data) throw new Error('Order not found or not updated.');
+      savedRow = data as Record<string, unknown>;
+      break;
+    }
+
+    const missing = extractMissingColumn(error);
+    if (missing && missing in payload) {
+      if (missing === 'stock_restored_at') markedRestored = false;
+      const next = { ...payload };
+      delete next[missing];
+      payload = next;
+      continue;
+    }
+    throw error;
+  }
+
+  if (!savedRow) {
+    throw new Error('Could not update order status.');
+  }
+
+  // Restore inventory via atomic Postgres RPC when transitioning into cancelled/returned/refunded
+  if (canRestore && markedRestored) {
+    const rawItems = currentOrderRow?.items ?? prevOrder?.items ?? savedRow.items;
+    const itemsArr = Array.isArray(rawItems) ? rawItems : [];
+    const restoreItems = itemsArr
+      .map((it) => {
+        const rec = (it || {}) as Record<string, unknown>;
+        const product_id = String(rec.product_id || '').trim();
+        const rawQty = Number(rec.quantity ?? 1);
+        const qty = Number.isFinite(rawQty) ? Math.round(rawQty) : 0;
+        if (!product_id || qty < 1) return null;
+        const vPath = Array.isArray(rec.variant_path)
+          ? rec.variant_path.map((s) => String(s || '').trim()).filter(Boolean)
+          : undefined;
+        const vId = rec.variant_id ? String(rec.variant_id).trim() : undefined;
+        return {
+          product_id,
+          quantity: qty,
+          ...(vId ? { variant_id: vId } : {}),
+          ...(vPath && vPath.length > 0 ? { variant_path: vPath } : {}),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    if (restoreItems.length > 0) {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('apply_order_stock_deltas_atomic', {
+        p_store_id: storeId,
+        p_items: restoreItems,
+        p_direction: 'restore',
+      });
+      const isMissingRpc =
+        rpcErr &&
+        (rpcErr.code === 'PGRST202' ||
+          rpcErr.code === '42883' ||
+          /could not find the function.*apply_order_stock_deltas_atomic/i.test(String(rpcErr.message || '')) ||
+          /function .*apply_order_stock_deltas_atomic.* does not exist/i.test(String(rpcErr.message || '')));
+      if (rpcErr && !isMissingRpc) {
+        // Revert guard so seller can retry restoration
+        await supabase
+          .from('orders')
+          .update({ stock_restored_at: null })
+          .eq('id', orderId)
+          .eq('store_id', storeId);
+        throw rpcErr;
+      }
+      if (!rpcErr && rpcData && typeof rpcData === 'object' && (rpcData as { ok?: boolean }).ok === false) {
+        await supabase
+          .from('orders')
+          .update({ stock_restored_at: null })
+          .eq('id', orderId)
+          .eq('store_id', storeId);
+        throw new Error(String((rpcData as { error?: string }).error || 'Failed to restore order stock.'));
+      }
+    }
+  }
+
+  return normalizeOrderRow(savedRow);
 }
 
 /**
@@ -1911,18 +2193,11 @@ export async function fetchStoreNotifications(storeId: string): Promise<Notifica
       if (norm.id && !merged.has(norm.id)) merged.set(norm.id, norm);
     }
   } else if (extractMissingColumn(storeNotifRes.error) === 'customer_phone') {
-    const fallbackRes = await supabase
-      .from('store_notifications')
-      .select('*')
-      .eq('store_id', storeId)
-      .order('created_at', { ascending: false })
-      .limit(40);
-    if (!fallbackRes.error) {
-      for (const row of (fallbackRes.data as Record<string, unknown>[]) ?? []) {
-        const norm = normalizeSellerNotificationRow(row);
-        if (norm.id && !merged.has(norm.id)) merged.set(norm.id, norm);
-      }
-    }
+    // Do NOT drop the customer_phone IS NULL guard blindly; skip store_notifications
+    // fallback if customer-scoped rows cannot be distinguished from seller alerts.
+    console.warn(
+      '[MASTAR seller] store_notifications is missing customer_phone column; skipping fallback to prevent leaking customer alerts.'
+    );
   }
 
   return Array.from(merged.values())
@@ -2576,10 +2851,45 @@ export async function upsertStoreCustomerFromOrder(
   const cleanDistrict = input.district?.trim() || null;
 
   try {
-    const { customers, tableMissing } = await fetchStoreCustomers(storeId);
-    if (tableMissing) return;
+    // Targeted lookup by phone variants (including E.164 +88...) instead of scanning entire store_customers table
+    const localVariant = normalizedDigits.startsWith('880')
+      ? `0${normalizedDigits.slice(3)}`
+      : normalizedDigits;
+    const intlVariant = localVariant.startsWith('0')
+      ? `88${localVariant}`
+      : normalizedDigits;
+    const phoneCandidates = Array.from(
+      new Set([
+        cleanPhone,
+        normalizedDigits,
+        localVariant,
+        intlVariant,
+        intlVariant ? `+${intlVariant}` : '',
+        normalizedDigits ? `+${normalizedDigits}` : '',
+      ])
+    ).filter(Boolean);
 
-    const existing = customers.find((c) => phonesMatch(c.phone, cleanPhone));
+    const lookupRes = await supabase
+      .from('store_customers')
+      .select('*')
+      .eq('store_id', storeId)
+      .in('phone', phoneCandidates)
+      .limit(10);
+
+    if (lookupRes.error) {
+      if (isMissingTableError(lookupRes.error)) return;
+      throw lookupRes.error;
+    }
+
+    const matchedRows = ((lookupRes.data as Record<string, unknown>[]) ?? []).filter((r) =>
+      phonesMatch(String(r.phone || ''), cleanPhone)
+    );
+    const existing = matchedRows[0]
+      ? {
+          id: String(matchedRows[0].id || ''),
+          full_name: String(matchedRows[0].full_name ?? matchedRows[0].name ?? ''),
+        }
+      : null;
 
     if (existing?.id) {
       let patch: Record<string, unknown> = {};
@@ -3513,7 +3823,7 @@ export async function fetchStoreSubscriptionRequests(
 
   if (error) {
     if (isMissingTableError(error)) return [];
-    return [];
+    throw error;
   }
 
   return ((data as Record<string, unknown>[]) ?? []).map((row) => ({

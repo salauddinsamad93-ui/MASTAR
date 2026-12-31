@@ -48,12 +48,17 @@ export function SubCategorySelect({
       return;
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
-    document.addEventListener('keydown', onKey);
-    window.setTimeout(() => inputRef.current?.focus(), 40);
+    document.addEventListener('keydown', onKey, true);
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 40);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
+      window.clearTimeout(focusTimer);
     };
   }, [open]);
 

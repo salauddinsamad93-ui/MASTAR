@@ -43,13 +43,16 @@ export function CategoryMultiSelect({
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
       }
     };
-    document.addEventListener('keydown', handleKeyDown);
-    window.setTimeout(() => searchInputRef.current?.focus(), 40);
+    document.addEventListener('keydown', handleKeyDown, true);
+    const focusTimer = window.setTimeout(() => searchInputRef.current?.focus(), 40);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+      window.clearTimeout(focusTimer);
     };
   }, [open]);
 

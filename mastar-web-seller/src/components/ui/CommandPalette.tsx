@@ -305,7 +305,8 @@ export function CommandPalette({
   const buildProductEntry = useMemo(() => {
     const productsGroup = lang === 'bn' ? 'পণ্য' : 'Products';
     return (product: ProductRecord): CommandEntry => {
-      const stockNum = Number(product.stock ?? 0);
+      const rawStock = Number(product.stock ?? 0);
+      const stockNum = Number.isFinite(rawStock) ? rawStock : 0;
       const stockLabel =
         stockNum <= 0
           ? lang === 'bn'
@@ -451,7 +452,7 @@ export function CommandPalette({
         setActiveIndex((prev) =>
           filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0
         );
-      } else if (e.key === 'Enter' && filtered[activeIndex]) {
+      } else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && filtered[activeIndex]) {
         e.preventDefault();
         filtered[activeIndex].action();
       }

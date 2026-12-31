@@ -103,7 +103,7 @@ export function OnboardingChecklist({
         ? 'ঢাকা, ঢাকার বাইরে এবং কাস্টম এলাকার ডেলিভারি রেট কনফিগার করুন।'
         : 'Configure inside/outside Dhaka rates and estimated delivery days.',
       cta: isBn ? 'সেটিংসে যান' : 'Configure',
-      onClick: () => onNavigate('design'),
+      onClick: () => onNavigate('payments'),
     },
     {
       id: 'payment',

@@ -301,7 +301,7 @@ export default function Homepage({
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const effectiveBanners: StoreBanner[] = useMemo(() => {
-    if (store?.heroBanners && store.heroBanners.length > 0) {
+    if (Array.isArray(store?.heroBanners)) {
       return store.heroBanners;
     }
     if (banners.length > 0) {

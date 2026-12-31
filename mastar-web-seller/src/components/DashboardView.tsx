@@ -505,7 +505,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => {
-              window.location.href = sellerStorefrontUrl;
+              window.open(sellerStorefrontUrl, '_blank', 'noopener,noreferrer');
             }}
             style={{
               backgroundColor: brandColor,

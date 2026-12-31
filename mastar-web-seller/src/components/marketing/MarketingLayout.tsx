@@ -126,7 +126,7 @@ export function MarketingLayout({
             onClick={handleLinkClick('/changelog')}
             className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity pr-7 text-center"
           >
-            <span className="px-1.5 py-0.5 rounded bg-accent text-white text-[10px] font-semibold uppercase tracking-wide shrink-0">
+            <span className="px-1.5 py-0.5 rounded bg-accent text-white dark:text-slate-950 text-[10px] font-semibold uppercase tracking-wide shrink-0">
               {isBn ? 'নতুন' : 'New'}
             </span>
             <span className="leading-snug">
@@ -139,7 +139,7 @@ export function MarketingLayout({
             type="button"
             onClick={dismissAnnouncement}
             aria-label={isBn ? 'ঘোষণা বন্ধ করুন' : 'Dismiss announcement'}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center hover:bg-white/15 cursor-pointer"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center hover:bg-white/15 dark:hover:bg-black/15 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>

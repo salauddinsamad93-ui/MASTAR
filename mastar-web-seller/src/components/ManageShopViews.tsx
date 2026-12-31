@@ -30,7 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
-import { formatDateTime, formatNumber, formatTaka, ORDER_STATUS_META } from '../lib/i18n';
+import { formatDateTime, formatNumber, formatTaka, isValidBDPhone, normalizeBDPhone, ORDER_STATUS_META } from '../lib/i18n';
 import { formatStoreSubdomain } from '../lib/storeUrl';
 import {
   deleteStoreCustomer,
@@ -940,6 +940,8 @@ export function CustomersView({
     return entries.filter(({ customer }) => {
       if (customer.full_name.toLowerCase().includes(q)) return true;
       if (customer.phone.toLowerCase().includes(q)) return true;
+      if (customer.email && customer.email.toLowerCase().includes(q)) return true;
+      if (customer.district && customer.district.toLowerCase().includes(q)) return true;
       if (qDigits && normalizePhoneDigits(customer.phone).includes(qDigits)) return true;
       return false;
     });
@@ -973,6 +975,9 @@ export function CustomersView({
         payment_config: { ...paymentConfig, blocked_phones: nextBlocked },
       });
       onStoreUpdated(updated);
+    } catch (err) {
+      const msg = formatSupabaseError(err, lang);
+      setErrorMsg(msg);
     } finally {
       setBlockingPhone(null);
     }
@@ -1677,7 +1682,7 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
-  const persistBlocked = async (next: BlockedPhoneEntry[], msg: string) => {
+  const persistBlocked = async (next: BlockedPhoneEntry[], msg: string): Promise<boolean> => {
     setSaving(true);
     setErrorMsg(null);
     setSavedMsg(null);
@@ -1690,8 +1695,10 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
       });
       onStoreUpdated(updated);
       setSavedMsg(msg);
+      return true;
     } catch (err) {
       setErrorMsg(formatSupabaseError(err, lang));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1699,12 +1706,12 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
 
   const handleAddBlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const digits = normalizePhoneDigits(phone);
-    if (digits.length < 10) {
+    const digits = normalizeBDPhone(phone);
+    if (!isValidBDPhone(phone)) {
       setErrorMsg(
         lang === 'bn'
-          ? 'সঠিক মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)।'
-          : 'Enter a valid phone number (e.g., 017XXXXXXXX).'
+          ? 'সঠিক ১১-সংখ্যার মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)।'
+          : 'Enter a valid 11-digit BD mobile number (e.g., 017XXXXXXXX).'
       );
       return;
     }
@@ -1714,16 +1721,18 @@ export function BlockListView({ store, lang, onStoreUpdated }: BlockListViewProp
     }
 
     const entry: BlockedPhoneEntry = {
-      phone: phone.trim(),
+      phone: digits,
       reason: reason.trim() || undefined,
       blocked_at: new Date().toISOString(),
     };
-    await persistBlocked(
+    const ok = await persistBlocked(
       [entry, ...blockedPhones],
       lang === 'bn' ? 'নম্বরটি ব্লক লিস্টে যোগ করা হয়েছে।' : 'Phone number added to Block List.'
     );
-    setPhone('');
-    setReason('');
+    if (ok) {
+      setPhone('');
+      setReason('');
+    }
   };
 
   const handleUnblock = async (targetPhone: string) => {
@@ -1880,6 +1889,8 @@ export function buildDefaultStorePolicies(
   const outsideDhaka = Number(sf.delivery_outside_dhaka ?? 120);
   const insideTime = (store.delivery_time_inside || sf.delivery_time_inside || '').trim();
   const outsideTime = (store.delivery_time_outside || sf.delivery_time_outside || '').trim();
+  const freeCancelEnabled = sf.free_cancel_enabled !== false;
+  const freeCancelHours = Math.max(1, Number(sf.free_cancel_hours ?? 12));
 
   const contactLineEn =
     [whatsapp ? `WhatsApp/Phone: ${whatsapp}` : '', email ? `Email: ${email}` : '']
@@ -1892,8 +1903,11 @@ export function buildDefaultStorePolicies(
       .join(' | ') || `${storeName}-এর কাস্টমার সাপোর্ট টিম`;
 
   if (lang === 'bn') {
+    const cancelBulletBn = freeCancelEnabled
+      ? `• প্রতারণা ও ভুয়া অর্ডার এড়াতে সব নতুন অর্ডার ${formatNumber(freeCancelHours, 'bn')} ঘণ্টার রিভিউ উইন্ডোর মধ্যে যাচাই করে কনফার্ম করা হয়।`
+      : `• অর্ডার প্লেস করার পর স্টক যাচাই সাপেক্ষে দ্রুত কনফার্ম করা হয়।`;
     return {
-      terms_conditions: `${storeName}-এ কেনাকাটা করার জন্য স্বাগতম। আমাদের স্টোর থেকে অর্ডার করার মাধ্যমে আপনি নিচের শর্তাবলীতে সম্মত হচ্ছেন:\n• পণ্যের দাম ও বিবরণ অর্ডার কনফার্মেশনের আগে স্পষ্টভাবে দেখানো হয়। স্টক থাকা সাপেক্ষে প্রতিটি অর্ডার প্রক্রিয়া করা হয়।\n• প্রতারণা ও ভুয়া অর্ডার এড়াতে সব নতুন অর্ডার ১২ ঘণ্টার রিভিউ উইন্ডোর মধ্যে যাচাই করে কনফার্ম করা হয়।\n• কোনো প্রশ্ন বা পরিবর্তনের প্রয়োজন হলে অনুগ্রহ করে যোগাযোগ করুন: ${contactLineBn}।`,
+      terms_conditions: `${storeName}-এ কেনাকাটা করার জন্য স্বাগতম। আমাদের স্টোর থেকে অর্ডার করার মাধ্যমে আপনি নিচের শর্তাবলীতে সম্মত হচ্ছেন:\n• পণ্যের দাম ও বিবরণ অর্ডার কনফার্মেশনের আগে স্পষ্টভাবে দেখানো হয়। স্টক থাকা সাপেক্ষে প্রতিটি অর্ডার প্রক্রিয়া করা হয়।\n${cancelBulletBn}\n• কোনো প্রশ্ন বা পরিবর্তনের প্রয়োজন হলে অনুগ্রহ করে যোগাযোগ করুন: ${contactLineBn}।`,
       privacy_policy: `${storeName} আপনার ব্যক্তিগত তথ্যের গোপনীয়তাকে সর্বোচ্চ গুরুত্ব দেয়:\n• অর্ডার নেওয়ার সময় সংগৃহীত আপনার নাম, ফোন নম্বর এবং ডেলিভারি ঠিকানা শুধুমাত্র অর্ডার প্রক্রিয়াকরণ, কুরিয়ার ডেলিভারি ও কাস্টমার সাপোর্টের জন্য ব্যবহার করা হয়।\n• আমরা কখনোই আপনার ফোন নম্বর বা ব্যক্তিগত তথ্য তৃতীয় পক্ষের কাছে বিক্রি বা শেয়ার করি না।\n• তথ্য আপডেট বা মুছতে চাইলে যোগাযোগ করুন: ${contactLineBn}।`,
       return_policy_enabled: false,
       custom_return_policy: '',
@@ -1903,8 +1917,12 @@ export function buildDefaultStorePolicies(
     };
   }
 
+  const cancelBulletEn = freeCancelEnabled
+    ? `• Orders are subject to stock availability and enter a ${freeCancelHours}-hour confirmation review before dispatch to prevent unauthorized orders.`
+    : `• Orders are subject to stock availability and confirmed as soon as verified by our team.`;
+
   return {
-    terms_conditions: `Welcome to ${storeName}. By placing an order through our storefront, you agree to the following terms:\n• All product prices, specifications, and applicable delivery charges are displayed transparently prior to checkout.\n• Orders are subject to stock availability and enter a 12-hour confirmation review before dispatch to prevent unauthorized orders.\n• For order modifications or inquiries, please contact ${contactLineEn}.`,
+    terms_conditions: `Welcome to ${storeName}. By placing an order through our storefront, you agree to the following terms:\n• All product prices, specifications, and applicable delivery charges are displayed transparently prior to checkout.\n${cancelBulletEn}\n• For order modifications or inquiries, please contact ${contactLineEn}.`,
     privacy_policy: `${storeName} respects and safeguards your personal information:\n• Your name, phone number, email, and delivery address are collected strictly to process orders, coordinate courier delivery, and provide customer support.\n• We never sell, rent, or disclose your personal details to unauthorized third parties.\n• To update or request removal of your order contact information, reach us at ${contactLineEn}.`,
     return_policy_enabled: false,
     custom_return_policy: '',

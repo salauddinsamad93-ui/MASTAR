@@ -16,8 +16,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { useBodyScrollLock } from '../lib/backNavigation';
-import { formatDateTime, formatNumber, formatTaka } from '../lib/i18n';
+import { useBackLayer, useBodyScrollLock } from '../lib/backNavigation';
+import { formatDateTime, formatNumber, formatTaka, isValidBDPhone, normalizeBDPhone } from '../lib/i18n';
 import { formatSupabaseError, submitSubscriptionRequest } from '../lib/supabase';
 import {
   AdminSection,
@@ -106,11 +106,18 @@ export function BillingView({
   const [receiptReq, setReceiptReq] = useState<SubscriptionRequestRecord | null>(null);
 
   useBodyScrollLock(Boolean(receiptReq));
+  useBackLayer(Boolean(receiptReq), () => setReceiptReq(null), {
+    modalKey: 'billing-receipt-modal',
+  });
 
   useEffect(() => {
     if (!receiptReq) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setReceiptReq(null);
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        e.stopPropagation();
+        setReceiptReq(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -165,13 +172,13 @@ export function BillingView({
       return;
     }
 
-    const cleanSender = senderNumber.trim();
+    const cleanSender = normalizeBDPhone(senderNumber);
     const cleanTrx = trxId.trim().toUpperCase();
-    if (!cleanSender || cleanSender.length < 8) {
+    if (!isValidBDPhone(cleanSender)) {
       setErrorMsg(
         isBn
-          ? 'অনুগ্রহ করে সঠিক প্রেরকের মোবাইল নম্বর লিখুন।'
-          : 'Please enter a valid sender mobile number.'
+          ? 'অনুগ্রহ করে সঠিক ১১-সংখ্যার মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)।'
+          : 'Please enter a valid 11-digit BD mobile number (e.g., 017XXXXXXXX).'
       );
       return;
     }
@@ -333,12 +340,16 @@ export function BillingView({
                 </span>
               </div>
               <div className="h-2 rounded-full bg-surface-hover overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${
-                    productLimit && productPct >= 90 ? 'bg-amber-500' : 'bg-accent'
-                  }`}
-                  style={{ width: `${productLimit ? productPct : 28}%` }}
-                />
+                {productLimit ? (
+                  <div
+                    className={`h-full rounded-full ${
+                      productPct >= 90 ? 'bg-amber-500' : 'bg-accent'
+                    }`}
+                    style={{ width: `${productPct}%` }}
+                  />
+                ) : (
+                  <div className="h-full w-full rounded-full bg-emerald-500/20" />
+                )}
               </div>
             </div>
 
@@ -352,13 +363,9 @@ export function BillingView({
                 </span>
               </div>
               <p className="text-[11.5px] text-ink-muted">
-                {planKey === 'starter' && !isVip
-                  ? isBn
-                    ? 'সিঙ্গেল-প্রোডাক্ট ল্যান্ডিং পেজ বিল্ডার বিজনেস ও প্রো প্ল্যানে অন্তর্ভুক্ত।'
-                    : 'Landing page builder is included on Business and Pro plans.'
-                  : isBn
-                    ? 'আপনার প্ল্যানে আনলিমিটেড ল্যান্ডিং পেজ সমর্থিত।'
-                    : 'Unlimited landing pages included on your plan.'}
+                {isBn
+                  ? 'টেস্টিং চলাকালে সব প্ল্যানে ল্যান্ডিং পেজ বিল্ডার খোলা রাখা হয়েছে।'
+                  : 'All landing page builder features are currently open during testing.'}
               </p>
             </div>
           </div>
@@ -725,6 +732,9 @@ export function BillingView({
         createPortal(
           <div
             id="printable-invoice-portal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isBn ? 'পেমেন্ট রসিদ' : 'Payment Receipt'}
             className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
             onClick={() => setReceiptReq(null)}
           >

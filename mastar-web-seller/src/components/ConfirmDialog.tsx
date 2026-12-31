@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { useBodyScrollLock } from '../lib/backNavigation';
 
@@ -40,13 +41,15 @@ export function ConfirmDialog({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
       className="fixed inset-0 z-[85] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={onCancel}
+      onClick={() => {
+        if (!loading) onCancel();
+      }}
     >
       <div
         className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 space-y-5 shadow-xl"
@@ -68,9 +71,12 @@ export function ConfirmDialog({
           </div>
           <button
             type="button"
-            onClick={onCancel}
+            disabled={loading}
+            onClick={() => {
+              if (!loading) onCancel();
+            }}
             aria-label={cancelLabel}
-            className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
+            className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X className="w-4 h-4" />
           </button>
@@ -95,6 +101,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

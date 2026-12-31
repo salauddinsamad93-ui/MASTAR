@@ -101,16 +101,17 @@ export function MessagesView({
   useBackLayer(Boolean(selectedKey), () => setSelectedKey(null));
   useBackLayer(Boolean(deleteConfirm), () => setDeleteConfirm(null));
 
-  // Auto-refresh every 5 seconds for live Messenger-style inbox sync
+  // Rely on Realtime subscription + visibilitychange refresh instead of unconditional 5s polling
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      if (pollBusyRef.current) return;
+    const handleVisibility = () => {
+      if (document.hidden || pollBusyRef.current) return;
       pollBusyRef.current = true;
       void onRefresh().finally(() => {
         pollBusyRef.current = false;
       });
-    }, 5000);
-    return () => window.clearInterval(interval);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [onRefresh]);
 
   const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;

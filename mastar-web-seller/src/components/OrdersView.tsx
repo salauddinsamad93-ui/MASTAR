@@ -33,6 +33,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { resolveProductUnitCost } from '../lib/analyticsMath';
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
@@ -49,6 +50,7 @@ import { formatStoreSubdomain } from '../lib/storeUrl';
 import {
   deleteStoreOrder,
   deleteStoreReturnRequest,
+  fetchStoreProducts,
   formatSupabaseError,
   insertCustomerStoreNotification,
   saveSellerReviewReply,
@@ -311,9 +313,11 @@ export function OrdersView({
   const [copiedSlip, setCopiedSlip] = useState(false);
   const [invoiceLogoFailed, setInvoiceLogoFailed] = useState(false);
 
-  // Send to Courier Modal state
+  // Manual Courier Dispatch / Tracking Modal state
   const [courierOrder, setCourierOrder] = useState<OrderRecord | null>(null);
   const [selectedCourierId, setSelectedCourierId] = useState<CourierProviderId>('steadfast');
+  const [courierTrackingCode, setCourierTrackingCode] = useState('');
+  const [courierConsignmentId, setCourierConsignmentId] = useState('');
   const [courierNote, setCourierNote] = useState('');
   const [courierSending, setCourierSending] = useState(false);
 
@@ -862,6 +866,17 @@ export function OrdersView({
     );
   };
 
+  const refreshProductsAfterStockRestore = async (nextStatus: OrderStatus) => {
+    if (!onProductsChange) return;
+    if (nextStatus !== 'cancelled' && nextStatus !== 'returned' && nextStatus !== 'refunded') return;
+    try {
+      const latest = await fetchStoreProducts(storeId);
+      onProductsChange(latest);
+    } catch {
+      // Non-fatal: UI refreshes on next manual reload
+    }
+  };
+
   const handleBulkOrderStatus = async (nextStatus: OrderStatus) => {
     if (selectedOrderIds.size === 0 || bulkOrderBusy) return;
     setBulkOrderBusy(true);
@@ -869,16 +884,36 @@ export function OrdersView({
     const updatedMap = new Map<string, OrderRecord>();
     try {
       for (const id of Array.from(selectedOrderIds)) {
-        const updated = await updateOrderStatus(storeId, id, nextStatus);
+        const prevOrder = orders.find((o) => o.id === id) || null;
+        const updated = await updateOrderStatus(storeId, id, nextStatus, {
+          previousOrder: prevOrder,
+        });
         updatedMap.set(id, updated);
+        const notif = buildOrderNotificationContent(updated, nextStatus, store?.name);
+        void insertCustomerStoreNotification({
+          store_id: storeId,
+          customer_phone: updated.customer_phone || updated.sender_phone || null,
+          customer_name: updated.customer_name,
+          order_id: updated.id,
+          title: notif.title,
+          message: notif.message,
+          type: 'order',
+          source: 'auto_order',
+        });
       }
       onOrdersChange(orders.map((o) => updatedMap.get(o.id) || o));
       setSelectedOrderIds(new Set());
+      void refreshProductsAfterStockRestore(nextStatus);
     } catch (err) {
       if (updatedMap.size > 0) {
         onOrdersChange(orders.map((o) => updatedMap.get(o.id) || o));
       }
-      setErrorMsg(formatSupabaseError(err, lang));
+      const msg = formatSupabaseError(err, lang);
+      setErrorMsg(msg);
+      onErrorToast?.(
+        lang === 'bn' ? 'বাল্ক অর্ডার আপডেট ব্যর্থ হয়েছে' : 'Bulk Order Update Failed',
+        msg
+      );
     } finally {
       setBulkOrderBusy(false);
     }
@@ -888,8 +923,12 @@ export function OrdersView({
     setErrorMsg(null);
     setUpdatingId(orderId);
     try {
-      const updated = await updateOrderStatus(storeId, orderId, nextStatus);
+      const prevOrder = orders.find((o) => o.id === orderId) || null;
+      const updated = await updateOrderStatus(storeId, orderId, nextStatus, {
+        previousOrder: prevOrder,
+      });
       onOrdersChange(orders.map((o) => (o.id === orderId ? updated : o)));
+      void refreshProductsAfterStockRestore(nextStatus);
 
       const notif = buildOrderNotificationContent(updated, nextStatus, store?.name);
       void insertCustomerStoreNotification({
@@ -997,7 +1036,11 @@ export function OrdersView({
 
   const handleOpenCourierModal = (order: OrderRecord) => {
     if (activeCouriers.length === 0) return;
-    setSelectedCourierId(activeCouriers[0].id);
+    const savedProvider = order.courier_provider as CourierProviderId | undefined;
+    const matching = savedProvider && activeCouriers.find((c) => c.id === savedProvider);
+    setSelectedCourierId(matching ? matching.id : activeCouriers[0].id);
+    setCourierTrackingCode(order.tracking_code || '');
+    setCourierConsignmentId(order.consignment_id || '');
     setCourierNote('');
     setErrorMsg(null);
     setCourierOrder(order);
@@ -1009,15 +1052,38 @@ export function OrdersView({
     const providerMeta = COURIER_LABELS[selectedCourierId];
     const orderCode =
       courierOrder.order_number || courierOrder.order_code || courierOrder.id.slice(0, 8);
+    const cleanTracking = courierTrackingCode.trim();
+    const cleanConsignment = courierConsignmentId.trim();
+    const cleanNote = courierNote.trim();
+    const combinedNote = cleanNote
+      ? [courierOrder.seller_notes?.trim(), `[${providerMeta.en}] ${cleanNote}`]
+          .filter(Boolean)
+          .join('\n')
+      : undefined;
 
     setCourierSending(true);
     setErrorMsg(null);
     try {
-      const updated = await updateOrderStatus(storeId, courierOrder.id, 'shipped');
+      const updated = await updateOrderStatus(storeId, courierOrder.id, 'shipped', {
+        courier_provider: selectedCourierId,
+        tracking_code: cleanTracking || null,
+        consignment_id: cleanConsignment || null,
+        dispatched_at: new Date().toISOString(),
+        ...(combinedNote !== undefined ? { seller_notes: combinedNote } : {}),
+        previousOrder: courierOrder,
+      });
       onOrdersChange(orders.map((o) => (o.id === courierOrder.id ? updated : o)));
 
-      const cleanNote = courierNote.trim();
-      const trackingInfo = cleanNote ? ` (${cleanNote})` : '';
+      const trackingParts = [
+        cleanTracking ? `Tracking: ${cleanTracking}` : '',
+        cleanConsignment ? `Consignment: ${cleanConsignment}` : '',
+      ].filter(Boolean);
+      const trackingInfo = trackingParts.length > 0 ? ` (${trackingParts.join(' · ')})` : '';
+
+      const trackingDidNotPersist =
+        updated.courier_provider !== selectedCourierId ||
+        (Boolean(cleanTracking) && updated.tracking_code !== cleanTracking) ||
+        (Boolean(cleanConsignment) && updated.consignment_id !== cleanConsignment);
 
       void insertCustomerStoreNotification({
         store_id: storeId,
@@ -1031,17 +1097,27 @@ export function OrdersView({
       });
 
       setCourierOrder(null);
+      setCourierTrackingCode('');
+      setCourierConsignmentId('');
       setCourierNote('');
-      setBannerMsg(
-        lang === 'bn'
-          ? `অর্ডার #${orderCode} ${providerMeta.bn}-এ পাঠানো হয়েছে এবং Shipped হিসেবে আপডেট হয়েছে!`
-          : `Order #${orderCode} dispatched via ${providerMeta.en} and marked Shipped!`
-      );
+      if (trackingDidNotPersist) {
+        setErrorMsg(
+          lang === 'bn'
+            ? `অর্ডার #${orderCode} Shipped হিসেবে আপডেট হয়েছে, কিন্তু কুরিয়ার ট্র্যাকিং কলাম ডাটাবেসে না থাকায় ট্র্যাকিং আইডি সংরক্ষিত হয়নি। migration 0008 প্রয়োগ করুন।`
+            : `Order #${orderCode} was marked Shipped, but tracking fields were NOT saved because the database columns are missing. Apply migration 0008 to persist tracking IDs.`
+        );
+      } else {
+        setBannerMsg(
+          lang === 'bn'
+            ? `অর্ডার #${orderCode}-এর ${providerMeta.bn} ট্র্যাকিং তথ্য সংরক্ষণ করা হয়েছে এবং Shipped হিসেবে আপডেট হয়েছে!`
+            : `Saved ${providerMeta.en} dispatch info for order #${orderCode} and marked Shipped!`
+        );
+      }
     } catch (err) {
       const msg = formatSupabaseError(err, lang);
       setErrorMsg(msg);
       onErrorToast?.(
-        lang === 'bn' ? 'কুরিয়ারে পাঠানো যায়নি' : 'Courier Dispatch Failed',
+        lang === 'bn' ? 'কুরিয়ার তথ্য সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to Save Dispatch Info',
         msg
       );
     } finally {
@@ -1133,19 +1209,25 @@ export function OrdersView({
       // 2. Sync linked order status when Approved -> Returned or Mark Refunded -> Refunded
       if (linkedOrder) {
         if (payload.decision === 'refunded' && linkedOrder.status !== 'refunded') {
-          const updatedOrder = await updateOrderStatus(storeId, linkedOrder.id, 'refunded');
+          const updatedOrder = await updateOrderStatus(storeId, linkedOrder.id, 'refunded', {
+            previousOrder: linkedOrder,
+          });
           onOrdersChange(
             orders.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
           );
+          void refreshProductsAfterStockRestore('refunded');
         } else if (
           payload.decision === 'approved' &&
           linkedOrder.status !== 'returned' &&
           linkedOrder.status !== 'refunded'
         ) {
-          const updatedOrder = await updateOrderStatus(storeId, linkedOrder.id, 'returned');
+          const updatedOrder = await updateOrderStatus(storeId, linkedOrder.id, 'returned', {
+            previousOrder: linkedOrder,
+          });
           onOrdersChange(
             orders.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
           );
+          void refreshProductsAfterStockRestore('returned');
         }
       }
 
@@ -2170,9 +2252,8 @@ export function OrdersView({
                 null;
               const isPackageItem =
                 pkgQty > 0 && (pkgQty !== rawQty || Boolean(pkgName) || realUnitPrice * realQty > billedTotal);
-              const unitCost = Number(
-                prod?.cost_price || prod?.buying_price || prod?.purchase_price || prod?.cost || 0
-              );
+              const resolvedUnitCost = resolveProductUnitCost(prod);
+              const unitCost = resolvedUnitCost ?? 0;
               return {
                 item: it,
                 prod,
@@ -2183,6 +2264,7 @@ export function OrdersView({
                 pkgName,
                 isPackageItem,
                 unitCost: Number.isFinite(unitCost) ? unitCost : 0,
+                hasMissingCost: resolvedUnitCost == null,
                 thumb: resolveItemThumbnail(it, order),
               };
             });
@@ -2588,6 +2670,31 @@ export function OrdersView({
                             )}
                           </div>
                         )}
+                        {(order.courier_provider || order.tracking_code || order.consignment_id) && (
+                          <div className="pt-1 text-xs font-mono text-indigo-700 dark:text-indigo-300 space-y-0.5">
+                            {order.courier_provider && (
+                              <p>
+                                {lang === 'bn' ? 'কুরিয়ার' : 'Courier'}:{' '}
+                                <span className="font-semibold">
+                                  {COURIER_LABELS[order.courier_provider as CourierProviderId]?.[lang] ||
+                                    order.courier_provider}
+                                </span>
+                              </p>
+                            )}
+                            {order.tracking_code && (
+                              <p>
+                                {lang === 'bn' ? 'ট্র্যাকিং' : 'Tracking'}:{' '}
+                                <span className="font-semibold">{order.tracking_code}</span>
+                              </p>
+                            )}
+                            {order.consignment_id && (
+                              <p>
+                                {lang === 'bn' ? 'কনসাইনমেন্ট' : 'Consignment'}:{' '}
+                                <span className="font-semibold">{order.consignment_id}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
                         <p className="pt-1 font-mono text-base font-bold text-slate-900 tabular-nums dark:text-slate-100">
                           {t.orders.total}: {formatTaka(order.total_amount, lang)}
                         </p>
@@ -2700,6 +2807,11 @@ export function OrdersView({
                           <p className="font-mono text-sm font-bold text-slate-700 tabular-nums sm:mt-0.5 dark:text-slate-300">
                             {formatTaka(totalBuyingCost, lang)}
                           </p>
+                          {enrichedItems.some((e) => e.hasMissingCost) && (
+                            <span className="block text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                              {lang === 'bn' ? 'কিছু পণ্যের ক্রয়মূল্য নেই' : 'Missing cost on some items'}
+                            </span>
+                          )}
                         </div>
 
                         <div
@@ -3520,7 +3632,7 @@ export function OrdersView({
                   </span>
                   <div className="min-w-0">
                     <h2 className="font-display text-sm font-bold text-slate-900 truncate dark:text-slate-100">
-                      {lang === 'bn' ? 'কুরিয়ারে পার্সেল পাঠান' : 'Send Order to Courier'}
+                      {lang === 'bn' ? 'ম্যানুয়াল কুরিয়ার ডিসপ্যাচ / ট্র্যাকিং লগ' : 'Manual Courier Dispatch / Log Tracking ID'}
                     </h2>
                     <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                       #{courierOrder.order_number || courierOrder.order_code || courierOrder.id.slice(0, 8)}
@@ -3583,11 +3695,46 @@ export function OrdersView({
                   </div>
                 </div>
 
+                <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                  {lang === 'bn'
+                    ? 'কুরিয়ার পোর্টালে পার্সেল বুক করার পর এখানে ট্র্যাকিং/কনসাইনমেন্ট আইডি সংরক্ষণ করুন। অটো API বুকিং এখনো চালু নেই।'
+                    : 'Log the tracking/consignment ID after booking in your courier portal. Live API booking is not connected yet.'}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="courier-tracking-code" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {lang === 'bn' ? 'ট্র্যাকিং কোড' : 'Tracking Code'}
+                    </label>
+                    <input
+                      id="courier-tracking-code"
+                      type="text"
+                      value={courierTrackingCode}
+                      onChange={(e) => setCourierTrackingCode(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: TRK-10293' : 'e.g., TRK-10293'}
+                      className="w-full min-h-[40px] px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="courier-consignment-id" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {lang === 'bn' ? 'কনসাইনমেন্ট আইডি' : 'Consignment ID'}
+                    </label>
+                    <input
+                      id="courier-consignment-id"
+                      type="text"
+                      value={courierConsignmentId}
+                      onChange={(e) => setCourierConsignmentId(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: SF-88412' : 'e.g., SF-88412'}
+                      className="w-full min-h-[40px] px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1">
                   <label htmlFor="courier-parcel-note" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                     {lang === 'bn'
-                      ? 'কনসাইনমেন্ট / ট্র্যাকিং নোট (ঐচ্ছিক)'
-                      : 'Consignment / Tracking Note (Optional)'}
+                      ? 'অভ্যন্তরীণ ডিসপ্যাচ নোট (গোপন, ঐচ্ছিক)'
+                      : 'Internal Dispatch Note (Private, Optional)'}
                   </label>
                   <input
                     id="courier-parcel-note"
@@ -3596,10 +3743,10 @@ export function OrdersView({
                     onChange={(e) => setCourierNote(e.target.value)}
                     placeholder={
                       lang === 'bn'
-                        ? 'যেমন: Parcel ID #SF-10293 বা ফ্র্যাজাইল'
-                        : 'e.g., Consignment ID or delivery instruction'
+                        ? 'যেমন: ফ্র্যাজাইল পার্সেল বা পিকআপ নোট'
+                        : 'e.g., Fragile parcel or pickup note'
                     }
-                    className="w-full min-h-[40px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 dark:border-slate-700"
+                    className="w-full min-h-[40px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -3621,11 +3768,11 @@ export function OrdersView({
                   <span>
                     {courierSending
                       ? lang === 'bn'
-                        ? 'পাঠানো হচ্ছে...'
-                        : 'Dispatching...'
+                        ? 'সংরক্ষণ হচ্ছে...'
+                        : 'Saving...'
                       : lang === 'bn'
-                        ? 'কুরিয়ারে পাঠান ও Shipped করুন'
-                        : 'Dispatch & Mark Shipped'}
+                        ? 'ট্র্যাকিং সেভ ও Shipped করুন'
+                        : 'Save Tracking & Mark Shipped'}
                   </span>
                 </button>
               </div>

@@ -116,9 +116,7 @@ const REPORT_META: Record<
 };
 
 import {
-  estimateOrderCost,
-  estimateOrderDiscount,
-  estimateOrderProfit,
+  computeOrderCostBreakdown,
   estimateOrderSales,
 } from '../lib/analyticsMath';
 
@@ -433,7 +431,7 @@ export function AnalyticsReportModal({
       const idx = resolveIdx(o.created_at);
       if (idx < 0) continue;
       if (reportType === 'profit') {
-        points[idx].primary += estimateOrderProfit(o, productMap);
+        points[idx].primary += computeOrderCostBreakdown(o, productMap).profit;
       } else if (reportType === 'fulfillment') {
         if (o.status === 'delivered') points[idx].primary += 1;
         else points[idx].secondary += 1;
@@ -456,7 +454,7 @@ export function AnalyticsReportModal({
 
   const summaryStats = useMemo(() => {
     if (reportType === 'inventory') {
-      const activeList = filteredProducts.length > 0 ? filteredProducts : products;
+      const activeList = filteredProducts;
       const totalStock = activeList.reduce((s, p) => s + Number(p.stock || 0), 0);
       const lowStock = activeList.filter((p) => Number(p.stock || 0) <= 5).length;
       const outStock = activeList.filter((p) => Number(p.stock || 0) === 0).length;
@@ -468,15 +466,11 @@ export function AnalyticsReportModal({
       ];
     }
 
-    const totalSales = filteredOrders.reduce((s, o) => s + estimateOrderSales(o), 0);
-    const totalCost = filteredOrders.reduce(
-      (s, o) => s + estimateOrderCost(o, productMap),
-      0
-    );
-    const totalDiscounts = filteredOrders.reduce(
-      (s, o) => s + estimateOrderDiscount(o),
-      0
-    );
+    const breakdowns = filteredOrders.map((o) => computeOrderCostBreakdown(o, productMap));
+    const totalSales = breakdowns.reduce((s, b) => s + b.sales, 0);
+    const totalCost = breakdowns.reduce((s, b) => s + b.cost, 0);
+    const totalDiscounts = breakdowns.reduce((s, b) => s + b.discount, 0);
+    const missingCostOrders = breakdowns.filter((b) => b.hasEstimatedCost).length;
     const actualNetProfit = Math.round(totalSales - totalCost - totalDiscounts);
 
     const delivered = filteredOrders.filter((o) => o.status === 'delivered').length;
@@ -493,12 +487,29 @@ export function AnalyticsReportModal({
           tone: 'text-emerald-700 dark:text-emerald-400',
         },
         {
-          label: lang === 'bn' ? 'প্রোডাক্ট খরচ (Product Cost)' : 'Product Cost',
+          label:
+            missingCostOrders > 0
+              ? lang === 'bn'
+                ? `প্রোডাক্ট খরচ (${missingCostOrders}টি অসম্পূর্ণ)`
+                : `Product Cost (${missingCostOrders} missing)`
+              : lang === 'bn'
+                ? 'প্রোডাক্ট খরচ (Product Cost)'
+                : 'Product Cost',
           value: formatTaka(totalCost, lang),
-          tone: 'text-slate-900 dark:text-slate-100',
+          tone:
+            missingCostOrders > 0
+              ? 'text-amber-700 dark:text-amber-300'
+              : 'text-slate-900 dark:text-slate-100',
         },
         {
-          label: lang === 'bn' ? 'নিট লাভ (সব বাদে)' : 'Net Profit',
+          label:
+            missingCostOrders > 0
+              ? lang === 'bn'
+                ? 'আনুমানিক লাভ (ক্রয়মূল্য ছাড়া)'
+                : 'Net Profit (incomplete cost)'
+              : lang === 'bn'
+                ? 'নিট লাভ (সব বাদে)'
+                : 'Net Profit',
           value: formatTaka(actualNetProfit, lang),
           tone:
             actualNetProfit >= 0
@@ -1034,7 +1045,8 @@ export function AnalyticsReportModal({
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredOrders.map((o) => {
                     const st = ORDER_STATUS_META[o.status] ?? ORDER_STATUS_META.pending_12h;
-                    const estProfit = estimateOrderProfit(o, productMap);
+                    const breakdown = computeOrderCostBreakdown(o, productMap);
+                    const estProfit = breakdown.profit;
                     return (
                       <div
                         key={o.id}
@@ -1071,8 +1083,23 @@ export function AnalyticsReportModal({
                               {formatTaka(o.total_amount, lang)}
                             </p>
                             {reportType === 'profit' && (
-                              <p className="text-[11px] font-mono text-indigo-700 dark:text-indigo-300 tabular-nums">
-                                +{formatTaka(estProfit, lang)} {lang === 'bn' ? 'লাভ' : 'profit'}
+                              <p
+                                className={`text-[11px] font-mono tabular-nums ${
+                                  breakdown.hasEstimatedCost
+                                    ? 'text-amber-700 dark:text-amber-300'
+                                    : estProfit >= 0
+                                      ? 'text-indigo-700 dark:text-indigo-300'
+                                      : 'text-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {estProfit >= 0 ? '+' : ''}
+                                {formatTaka(estProfit, lang)}{' '}
+                                {lang === 'bn' ? (estProfit >= 0 ? 'লাভ' : 'ক্ষতি') : estProfit >= 0 ? 'profit' : 'loss'}
+                                {breakdown.hasEstimatedCost
+                                  ? lang === 'bn'
+                                    ? ' (খরচ নেই)'
+                                    : ' (missing cost)'
+                                  : ''}
                               </p>
                             )}
                           </div>

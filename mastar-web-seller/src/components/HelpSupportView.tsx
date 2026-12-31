@@ -68,7 +68,10 @@ function buildWhatsAppHref(raw: string): string | null {
   if (http) return http;
   const digits = raw.replace(/\D/g, '');
   if (!digits) return null;
-  const intl = digits.startsWith('0') ? `88${digits}` : digits;
+  const withoutIntlZero = digits.startsWith('00') ? digits.slice(2) : digits;
+  const intl = withoutIntlZero.startsWith('0')
+    ? `88${withoutIntlZero}`
+    : withoutIntlZero;
   return `https://wa.me/${intl}`;
 }
 
@@ -109,9 +112,24 @@ export function HelpSupportView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollBusyRef = useRef(false);
 
-  useBackLayer(Boolean(deleteTarget), () => setDeleteTarget(null), {
-    modalKey: 'support-delete-msg',
-  });
+  const pendingAttachmentRef = useRef<string | null>(null);
+  pendingAttachmentRef.current = pendingAttachmentUrl;
+
+  useEffect(() => {
+    return () => {
+      if (pendingAttachmentRef.current) {
+        deleteStorageFilesByUrls([pendingAttachmentRef.current]).catch(() => {});
+      }
+    };
+  }, []);
+
+  useBackLayer(
+    Boolean(deleteTarget),
+    () => {
+      if (!deleting) setDeleteTarget(null);
+    },
+    { modalKey: 'support-delete-msg' }
+  );
   useBackLayer(Boolean(lightboxUrl), () => setLightboxUrl(null), {
     modalKey: 'support-photo-zoom',
   });
@@ -120,10 +138,10 @@ export function HelpSupportView({
   const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandText = getContrastTextColor(brandColor);
 
-  // Active 5-second live polling while Help & Support screen is open
+  // Active 5-second live polling while Help & Support screen is open (pauses when tab hidden)
   useEffect(() => {
     const interval = window.setInterval(() => {
-      if (pollBusyRef.current) return;
+      if (document.hidden || pollBusyRef.current) return;
       pollBusyRef.current = true;
       void onRefresh().finally(() => {
         pollBusyRef.current = false;
@@ -335,6 +353,7 @@ export function HelpSupportView({
       onSupportMessagesChange((prev) =>
         prev.some((m) => m.id === created.id) ? prev : [...prev, created]
       );
+      pendingAttachmentRef.current = null;
       setMessageText('');
       setPendingAttachmentUrl(null);
       if (composerRef.current) {

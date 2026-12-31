@@ -653,7 +653,7 @@ export function NotificationsView({
             </button>
           </div>
 
-          {/* 5 Category Toggles */}
+          {/* Category Toggles */}
           <div className="space-y-4">
             {CATEGORY_OPTIONS.map((item) => {
               const Icon = item.icon;

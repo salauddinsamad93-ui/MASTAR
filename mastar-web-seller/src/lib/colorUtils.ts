@@ -36,14 +36,19 @@ function getRelativeLuminance(rgb: { r: number; g: number; b: number }): number 
   return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
 }
 
+const DARK_TEXT_LUMINANCE = getRelativeLuminance({ r: 0x18, g: 0x18, b: 0x1b });
+
 /**
- * Returns true if the given hex color is light enough that white text/icons on top
- * would have poor contrast (e.g., white, yellow, bright cyan, lime, light pastels).
+ * Returns true if '#18181B' achieves equal or better WCAG contrast ratio than '#FFFFFF'
+ * on top of the given hex color (fixes sky/orange/indigo-400 dark-mode contrast failures).
  */
 export function isLightHexColor(hex?: string | null): boolean {
   const rgb = parseHexColor(hex);
   if (!rgb) return false;
-  return getRelativeLuminance(rgb) > 0.35;
+  const lum = getRelativeLuminance(rgb);
+  const contrastWithWhite = (1.0 + 0.05) / (lum + 0.05);
+  const contrastWithDark = (lum + 0.05) / (DARK_TEXT_LUMINANCE + 0.05);
+  return contrastWithDark >= contrastWithWhite;
 }
 
 /**

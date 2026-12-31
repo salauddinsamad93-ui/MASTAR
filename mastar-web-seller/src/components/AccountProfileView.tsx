@@ -318,7 +318,8 @@ export function AccountProfileView({
       const updated = await updateSellerStore(store.id, {
         owner_avatar_url: avatarUrl.trim() || null,
         owner_name: cleanName || null,
-        owner_email: cleanEmail || null,
+        // Keep stores.owner_email aligned with confirmed auth email until user clicks confirmation link
+        ...(authEmailChanged ? {} : { owner_email: cleanEmail || null }),
         owner_phone: cleanPhone || null,
         owner_alt_phone: cleanAltPhone || null,
         owner_division: cleanDivision || null,
@@ -426,7 +427,8 @@ export function AccountProfileView({
     setSendingResetEmail(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
-        redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+        redirectTo:
+          typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined,
       });
       if (error) throw error;
 

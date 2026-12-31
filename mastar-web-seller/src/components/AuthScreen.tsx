@@ -163,7 +163,7 @@ export function AuthScreen({
     }
 
     if (mode === 'reset') {
-      if (password.length < 6) {
+      if (password.length < 8) {
         setErrorKey('passwordTooShort');
         return;
       }
@@ -203,7 +203,7 @@ export function AuthScreen({
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       setErrorKey('passwordTooShort');
       return;
     }
@@ -431,8 +431,8 @@ export function AuthScreen({
                   : 'Enter your account email and we will send you a reset link.'
                 : mode === 'reset'
                   ? isBn
-                    ? 'ন্যূনতম ৬ অক্ষরের একটি শক্তিশালী পাসওয়ার্ড লিখুন।'
-                    : 'Enter a new password (at least 6 characters).'
+                    ? 'ন্যূনতম ৮ অক্ষরের একটি শক্তিশালী পাসওয়ার্ড লিখুন।'
+                    : 'Enter a new password (at least 8 characters).'
                   : isBn
                     ? 'MASTAR মার্চেন্ট ওয়ার্কস্পেসে প্রবেশ করুন'
                     : 'Access your MASTAR merchant workspace'}
@@ -575,7 +575,7 @@ export function AuthScreen({
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={mode === 'login' ? 1 : 8}
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -608,7 +608,7 @@ export function AuthScreen({
                     id="auth-confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}

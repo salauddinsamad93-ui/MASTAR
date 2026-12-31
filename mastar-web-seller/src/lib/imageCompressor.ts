@@ -98,25 +98,25 @@ export async function uploadOrEncodeWebP(
           ? `banners/${storeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`
           : `${storeId}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
 
-  try {
-    const { error } = await supabase.storage
-      .from(bucket)
-      .upload(filePath, compressed.blob, {
-        contentType: 'image/webp',
-        upsert: true,
-      });
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(filePath, compressed.blob, {
+      contentType: 'image/webp',
+      upsert: true,
+    });
 
-    if (!error) {
-      const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
-      if (data?.publicUrl) {
-        return { url: data.publicUrl, viaStorage: true };
-      }
-    }
-  } catch {
-    // Graceful fallback to lightweight compressed WebP Data URL
+  if (error) {
+    throw new Error(
+      `Image upload to storage failed (${error.message || 'unknown error'}). Please check your connection and try again.`
+    );
   }
 
-  return { url: compressed.dataUrl, viaStorage: false };
+  const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
+  if (!data?.publicUrl) {
+    throw new Error('Image uploaded, but no public URL was returned from storage.');
+  }
+
+  return { url: data.publicUrl, viaStorage: true };
 }
 
 function loadFileAsImage(file: File): Promise<HTMLImageElement> {

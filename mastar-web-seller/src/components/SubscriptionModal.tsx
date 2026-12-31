@@ -16,7 +16,7 @@ import {
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
 import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
-import { formatDateTime, formatNumber, formatTaka, PLAN_META } from '../lib/i18n';
+import { formatDateTime, formatNumber, formatTaka, isValidBDPhone, normalizeBDPhone, PLAN_META } from '../lib/i18n';
 import {
   formatSupabaseError,
   submitSubscriptionRequest,
@@ -371,14 +371,14 @@ export function SubscriptionModal({
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const cleanSender = senderNumber.replace(/[^\d+]/g, '').trim();
+    const cleanSender = normalizeBDPhone(senderNumber);
     const cleanTrx = trxId.trim().toUpperCase();
 
-    if (cleanSender.length < 11) {
+    if (!isValidBDPhone(cleanSender)) {
       setErrorMsg(
         lang === 'bn'
           ? 'সঠিক ১১-সংখ্যার সেন্ডার মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।'
-          : 'Please enter a valid 11-digit Sender Number (e.g., 017XXXXXXXX).'
+          : 'Please enter a valid 11-digit BD mobile number (e.g., 017XXXXXXXX).'
       );
       return;
     }

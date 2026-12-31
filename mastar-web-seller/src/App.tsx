@@ -412,6 +412,7 @@ export default function App() {
       const hadMoreLayer = Boolean(moreLayerTokenRef.current);
       setMobileMoreOpen(false);
 
+      const targetPath = sectionToPath(next);
       pushLayer(
         () => {
           setActiveSection(previous);
@@ -419,9 +420,11 @@ export default function App() {
             setMobileMoreOpen(true);
           }
         },
-        { activeTab: next, moreSubSection: next }
+        { activeTab: next, moreSubSection: next },
+        targetPath
       );
       setActiveSection(next);
+      window.dispatchEvent(new Event('mastar:navigate'));
     },
     [activeSection, handleCloseMobileMore, pushLayer]
   );
@@ -436,21 +439,12 @@ export default function App() {
   }, [store?.id]);
 
   const handleToggleBell = useCallback(() => {
-    setBellOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        handleMarkAllNotificationsRead();
-      }
-      return next;
-    });
-  }, [handleMarkAllNotificationsRead]);
+    setBellOpen((prev) => !prev);
+  }, []);
 
   const handleOpenNotifications = useCallback(
     (tab: 'alerts' | 'settings' = 'alerts') => {
       setNotifInitialTab(tab);
-      if (tab === 'alerts') {
-        handleMarkAllNotificationsRead();
-      }
       if (bellOpen) {
         setBellOpen(false);
         window.setTimeout(() => {
@@ -469,7 +463,6 @@ export default function App() {
       mobileMoreOpen,
       handleSelectFromMore,
       handleDrillDownSection,
-      handleMarkAllNotificationsRead,
     ]
   );
 
@@ -1582,15 +1575,15 @@ export default function App() {
     <div
       role={activeToast.variant === 'error' ? 'alert' : 'status'}
       aria-live={activeToast.variant === 'error' ? 'assertive' : 'polite'}
-      className={`fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[80] rounded-xl shadow-[var(--shadow-popover)] border p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-200 ${
+      className={`fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[100] rounded-xl shadow-[var(--shadow-popover)] border p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-200 ${
         activeToast.variant === 'error'
           ? 'bg-rose-950 text-white border-rose-500/60'
           : 'bg-cta-bg text-cta-fg border-border-strong'
       }`}
     >
       <div
-        className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0 ${
-          activeToast.variant === 'error' ? 'bg-rose-600' : 'bg-accent'
+        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+          activeToast.variant === 'error' ? 'bg-rose-600 text-white' : 'bg-accent text-white dark:text-slate-950'
         }`}
       >
         {activeToast.variant === 'error' ? (

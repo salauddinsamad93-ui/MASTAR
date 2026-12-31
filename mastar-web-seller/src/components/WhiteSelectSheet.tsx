@@ -65,15 +65,18 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
       }
     };
-    document.addEventListener('keydown', handleKeyDown);
-    if (showSearch) {
-      window.setTimeout(() => searchInputRef.current?.focus(), 40);
-    }
+    document.addEventListener('keydown', handleKeyDown, true);
+    const focusTimer = showSearch
+      ? window.setTimeout(() => searchInputRef.current?.focus(), 40)
+      : undefined;
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+      if (focusTimer !== undefined) window.clearTimeout(focusTimer);
     };
   }, [open, showSearch]);
 

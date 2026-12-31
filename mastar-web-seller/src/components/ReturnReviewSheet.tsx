@@ -161,6 +161,9 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
   const [refundTrxId, setRefundTrxId] = useState('');
   const [validationMsg, setValidationMsg] = useState<string | null>(null);
 
+  const requestId = request?.id ?? null;
+  const linkedOrderId = linkedOrder?.id ?? null;
+
   useEffect(() => {
     if (!open) return;
     setValidationMsg(null);
@@ -181,7 +184,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
 
     const defaultAmount =
       request?.refund_amount != null
-        ? String(request.refund_amount)
+        ? String(Math.round(Number(request.refund_amount)))
         : linkedOrder?.total_amount != null
           ? String(Math.round(Number(linkedOrder.total_amount)))
           : '';
@@ -190,12 +193,18 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
       inferRefundMethodOption(request?.refund_method || linkedOrder?.payment_method)
     );
     setRefundTrxId(request?.refund_trx_id || '');
-  }, [open, request, linkedOrder]);
+    // Only reset draft when sheet opens or target request/order changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, requestId, linkedOrderId]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape' && !e.defaultPrevented && !submitting) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -244,7 +253,8 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
     request?.id.slice(0, 8) ||
     '';
 
-  const customerName = request?.customer_name || linkedOrder?.customer_name || 'Customer';
+  const customerName =
+    request?.customer_name || linkedOrder?.customer_name || (lang === 'bn' ? 'ক্রেতা' : 'Customer');
   const customerPhone = request?.customer_phone || linkedOrder?.customer_phone || '';
   const photos = request?.photos || [];
   const reasonText = request?.reason || '';
@@ -288,11 +298,20 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
     let parsedAmount: number | null = null;
     if (decision === 'refunded') {
       const num = Number(refundAmount);
-      if (!refundAmount.trim() || !Number.isFinite(num) || num <= 0) {
+      if (!refundAmount.trim() || !Number.isFinite(num) || num <= 0 || !Number.isInteger(num)) {
         setValidationMsg(
           lang === 'bn'
-            ? 'সঠিক রিফান্ড পরিমাণ (৳) লিখুন।'
-            : 'Please enter a valid Refund Amount (৳).'
+            ? 'সঠিক পূর্ণ সংখ্যার রিফান্ড পরিমাণ (৳) লিখুন।'
+            : 'Please enter a valid whole-Taka Refund Amount (৳).'
+        );
+        return;
+      }
+      const orderTotal = linkedOrder?.total_amount != null ? Math.round(Number(linkedOrder.total_amount)) : null;
+      if (orderTotal != null && orderTotal > 0 && num > orderTotal) {
+        setValidationMsg(
+          lang === 'bn'
+            ? `রিফান্ড পরিমাণ অর্ডারের মোট মূল্যের (৳${orderTotal}) চেয়ে বেশি হতে পারবে না।`
+            : `Refund amount cannot exceed the order total (৳${orderTotal}).`
         );
         return;
       }
@@ -569,7 +588,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                       ? 'যেমন: অনুগ্রহ করে পণ্যের স্পষ্ট ছবি ও রিফান্ড বিকাশ নম্বর যোগ করে আবার পাঠান...'
                       : 'e.g., Please upload a clearer photo and add your bKash/Nagad number, then resubmit...'
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-amber-500 resize-none dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-amber-500 resize-none dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
             </div>
@@ -589,13 +608,19 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                     id="return-refund-amount"
                     type="number"
                     min={1}
+                    step="1"
+                    max={
+                      linkedOrder?.total_amount != null && Number(linkedOrder.total_amount) > 0
+                        ? Math.round(Number(linkedOrder.total_amount))
+                        : undefined
+                    }
                     value={refundAmount}
                     onChange={(e) => {
                       setRefundAmount(e.target.value);
                       setValidationMsg(null);
                     }}
                     placeholder="e.g. 850"
-                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold tabular-nums border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-600 dark:border-slate-700 dark:bg-slate-900"
+                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold tabular-nums border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-600 dark:border-slate-700 dark:bg-slate-950"
                   />
                 </div>
 

@@ -372,7 +372,7 @@ export const ORDER_STATUS_META: Record<
 > = {
   pending_12h: {
     en: 'Pending (12h)',
-    bn: 'পেন্ডিং (১২ ঘন্টা)',
+    bn: 'পেন্ডিং (১২ ঘণ্টা)',
     colorClass: 'text-amber-900 bg-amber-100/80 border-transparent dark:text-amber-300 dark:bg-amber-500/15 dark:border-transparent',
     dotColor: 'bg-amber-500',
   },
@@ -461,11 +461,23 @@ export function formatNumber(amount: number | null | undefined, lang: Language =
 }
 
 export function formatTaka(amount: number | null | undefined, lang: Language = 'en'): string {
-  const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+  const safe = Number.isFinite(Number(amount)) ? Math.round(Number(amount)) : 0;
   const formatted = new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', {
     maximumFractionDigits: 0,
-  }).format(Math.round(safe));
-  return `৳${formatted}`;
+  }).format(Math.abs(safe));
+  return safe < 0 ? `-৳${formatted}` : `৳${formatted}`;
+}
+
+export function normalizeBDPhone(raw: string): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('008801') && digits.length === 15) return digits.slice(4);
+  if (digits.startsWith('8801') && digits.length === 13) return digits.slice(2);
+  return digits;
+}
+
+export function isValidBDPhone(raw: string): boolean {
+  const normalized = normalizeBDPhone(raw);
+  return /^01\d{9}$/.test(normalized);
 }
 
 export function formatDateTime(iso: string | null | undefined, lang: Language = 'en'): string {
@@ -577,7 +589,7 @@ export const COPY = {
       loginBtn: 'Sign In to MASTAR WEB SELLER',
       signupBtn: 'Create Seller Account',
       passwordMismatch: 'Passwords do not match.',
-      passwordTooShort: 'Password must be at least 6 characters.',
+      passwordTooShort: 'Password must be at least 8 characters.',
       signupSuccess:
         'Account created. Check your inbox if email verification is enabled, or sign in now.',
     },
@@ -721,7 +733,7 @@ export const COPY = {
       loginBtn: 'MASTAR WEB SELLER-এ লগ ইন করুন',
       signupBtn: 'সেলার অ্যাকাউন্ট তৈরি করুন',
       passwordMismatch: 'পাসওয়ার্ড দুটি মেলেনি।',
-      passwordTooShort: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।',
+      passwordTooShort: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।',
       signupSuccess:
         'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল ভেরিফিকেশন চালু থাকলে ইনবক্স চেক করুন অথবা এখনই লগ ইন করুন।',
     },

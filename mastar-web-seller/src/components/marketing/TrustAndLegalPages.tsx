@@ -286,7 +286,13 @@ export function StatusPage({ lang }: { lang: Language }) {
     try {
       const res = await fetch('/api/health', { cache: 'no-store' });
       const latency = Math.round(performance.now() - apiStart);
-      setApiStatus({ state: res.ok ? 'operational' : 'degraded', latencyMs: latency });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const body = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+        setApiStatus({ state: body?.ok === true ? 'operational' : 'degraded', latencyMs: latency });
+      } else {
+        setApiStatus({ state: 'degraded', latencyMs: latency });
+      }
     } catch {
       setApiStatus({ state: 'degraded', latencyMs: null });
     }
@@ -544,13 +550,13 @@ export function DocsPage({ lang }: { lang: Language }) {
       title: isBn ? '৩. কুরিয়ার, পিক্সেল ও কাস্টম ডোমেইন' : '3. Couriers, Pixels & Custom Domains',
       steps: isBn
         ? [
-            'Marketing সেকশনে আপনার Meta Pixel, TikTok Pixel, GA4 বা GTM ID যুক্ত করুন।',
-            'Orders/Design সেটিংসে Steadfast, Pathao বা RedX API কী কনফিগার করুন।',
+            'Marketing & Policies সেকশনে আপনার Meta Pixel, TikTok Pixel, GA4 বা GTM ID যুক্ত করুন।',
+            'Payments সেকশনে Steadfast, Pathao বা RedX কনফিগার করে অর্ডারে ম্যানুয়াল ট্র্যাকিং/কনসাইনমেন্ট আইডি লগ করুন।',
             'কাস্টম ডোমেইন যুক্ত করতে CNAME/A রেকর্ড আপডেট করে সাপোর্টে জানান।',
           ]
         : [
-            'Paste your Meta Pixel, TikTok Pixel, GA4, or GTM container ID under Marketing.',
-            'Connect Steadfast, Pathao, or RedX credentials for streamlined courier dispatch.',
+            'Paste your Meta Pixel, TikTok Pixel, GA4, or GTM container ID under Marketing & Policies.',
+            'Configure Steadfast, Pathao, or RedX in Payments, then log consignment/tracking IDs from Orders (manual dispatch during beta).',
             'For custom domains, point your DNS record and reach out to support for verification.',
           ],
     },

@@ -208,7 +208,10 @@ export function ReviewsView({
         <div className="space-y-4">
           {reviews.map((review) => {
             const isEditing = editingReviewId === review.id;
-            const stars = Math.max(1, Math.min(5, Math.round(Number(review.rating || 5))));
+            const parsedRating = Number(review.rating);
+            const stars = Number.isFinite(parsedRating)
+              ? Math.max(0, Math.min(5, Math.round(parsedRating)))
+              : 0;
             const rawTitle = (review.product_name || review.product_title || '').trim();
             const matchedProduct =
               (review.product_id ? productById.get(review.product_id) : undefined) ||
@@ -268,7 +271,7 @@ export function ReviewsView({
                           className={`w-4 h-4 ${
                             n <= stars
                               ? 'text-amber-500 fill-amber-500'
-                              : 'text-slate-200 fill-slate-200'
+                              : 'text-slate-200 fill-slate-200 dark:text-slate-700 dark:fill-slate-700'
                           }`}
                         />
                       ))}
@@ -312,7 +315,9 @@ export function ReviewsView({
 
                 {Array.isArray(review.media_urls) && review.media_urls.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {review.media_urls.map((mediaUrl, mediaIdx) => {
+                    {review.media_urls
+                      .filter((mediaUrl) => /^https?:\/\//i.test(String(mediaUrl || '').trim()))
+                      .map((mediaUrl, mediaIdx) => {
                       const isVideo = /\.(mp4|webm|mov|ogg)(\?|$)/i.test(mediaUrl);
                       return (
                         <a

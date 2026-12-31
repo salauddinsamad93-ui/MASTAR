@@ -2784,7 +2784,7 @@ export function DesignView({
                 id="design-cancel-hours"
                 type="number"
                 min={1}
-                max={168}
+                max={720}
                 value={freeCancelHours}
                 onChange={(e) => {
                   setFreeCancelHours(e.target.value);

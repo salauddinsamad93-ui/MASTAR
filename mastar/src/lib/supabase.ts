@@ -961,10 +961,13 @@ export function normalizeSupabaseStore(
       .filter((b): b is StoreBanner => b !== null);
   };
 
-  const heroBanners = parseBannerArray(
+  const rawHeroBannersSource = parseJsonIfString<unknown>(
     row.hero_banners ?? settingsObj?.hero_banners,
-    "hero-banner"
+    undefined
   );
+  const heroBanners = Array.isArray(rawHeroBannersSource)
+    ? parseBannerArray(rawHeroBannersSource, "hero-banner")
+    : undefined;
   const storeBanners = parseBannerArray(
     row.banners ?? settingsObj?.banners,
     "store-banner"

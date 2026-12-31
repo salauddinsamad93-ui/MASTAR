@@ -681,6 +681,35 @@ export function LandingPagesView({
       );
       return;
     }
+    if (!form.product_id) {
+      setErrorMsg(
+        isBn ? 'অনুগ্রহ করে একটি পণ্য নির্বাচন করুন।' : 'Please select a product for this landing page.'
+      );
+      return;
+    }
+    const duplicateSlug = landingPages.find(
+      (lp) => lp.id !== editingId && String(lp.slug || '').toLowerCase() === cleanSlug.toLowerCase()
+    );
+    if (duplicateSlug) {
+      setErrorMsg(
+        isBn
+          ? `এই স্লাগ (${cleanSlug}) ইতিমধ্যে অন্য একটি ল্যান্ডিং পেজে ব্যবহৃত হচ্ছে।`
+          : `The URL slug "${cleanSlug}" is already used by another landing page.`
+      );
+      return;
+    }
+    const hasZeroPricePkg = form.packages.some((p) => {
+      const n = Number(p.price);
+      return !Number.isFinite(n) || n <= 0;
+    });
+    if (form.packages.length > 0 && hasZeroPricePkg) {
+      setErrorMsg(
+        isBn
+          ? 'প্রতিটি প্যাকেজের দাম ০ টাকার বেশি হতে হবে।'
+          : 'Every package must have a price greater than ৳0.'
+      );
+      return;
+    }
 
     const videoPreview = parseVideoPreview(form.video_url);
     if (videoPreview.kind === 'invalid') {
@@ -983,7 +1012,7 @@ export function LandingPagesView({
 
     return (
       <>
-        <form onSubmit={handleSave} className="max-w-4xl space-y-5 pb-8">
+        <form onSubmit={handleSave} noValidate className="max-w-4xl space-y-5 pb-8">
           {/* Top Editor Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -3163,6 +3192,7 @@ function buildStarterForm(store: StoreRecord, lang: Language): BuilderFormState 
         quantity: 2,
         price: 0,
         badge: isBn ? 'ফ্রি ডেলিভারি' : 'Free Delivery',
+        free_delivery: true,
       },
     ],
     faqs: buildDefaultFaqs(lang),
