@@ -637,8 +637,8 @@ export default function CheckoutPage({
         setError(
           result.errorMessage ||
             (language === "bn"
-              ? "অর্ডারটি Supabase-এ সংরক্ষণ করা যায়নি।"
-              : "Failed to save order to Supabase.")
+              ? "এই মুহূর্তে অর্ডারটি সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন অথবা সাপোর্টে যোগাযোগ করুন।"
+              : "We couldn't place your order right now. Please try again or contact support.")
         );
         window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
         return;
@@ -649,7 +649,9 @@ export default function CheckoutPage({
       setError(
         err instanceof Error
           ? err.message
-          : "Unexpected error placing order in Supabase."
+          : language === "bn"
+          ? "অর্ডার প্লেস করার সময় একটি সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+          : "Something went wrong while placing your order. Please try again."
       );
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     } finally {

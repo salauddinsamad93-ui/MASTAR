@@ -883,6 +883,51 @@ function StorefrontApp() {
     };
   }, [lpSlug, isLoadingStore, activeStore.id, activeStore.primaryColor, activeStore.name]);
 
+  // Dynamic document title, meta description, OG tags, and favicon matching the active store/product
+  useEffect(() => {
+    if (lpSlug) return;
+    const storeName = (activeStore.name || "").trim();
+    const productName = (activeProduct?.name || "").trim();
+    const pageTitle = productName && storeName
+      ? `${productName} — ${storeName}`
+      : storeName
+      ? `${storeName} — Online Store`
+      : "Online Store";
+    document.title = pageTitle;
+
+    const desc =
+      (activeProduct?.description || "").trim().slice(0, 155) ||
+      (activeStore.tagline || "").trim() ||
+      (storeName
+        ? `Shop quality products online from ${storeName} with fast delivery across Bangladesh.`
+        : "Shop quality products online with fast delivery across Bangladesh.");
+
+    const setMeta = (selector: string, attr: "name" | "property", key: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute("content", content);
+    };
+
+    setMeta('meta[name="description"]', "name", "description", desc);
+    setMeta('meta[property="og:title"]', "property", "og:title", pageTitle);
+    setMeta('meta[property="og:description"]', "property", "og:description", desc);
+
+    const faviconUrl = (activeStore.logoUrl || "").trim();
+    if (faviconUrl && faviconUrl.startsWith("http")) {
+      let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "icon";
+        document.head.appendChild(link);
+      }
+      link.href = faviconUrl;
+    }
+  }, [lpSlug, activeStore.name, activeStore.tagline, activeStore.logoUrl, activeProduct?.name, activeProduct?.description]);
+
   const currentUser = users.find((u) => u.id === activeUserId) || null;
   const activeAvatarUrl = currentUser?.avatar || guestAvatar || null;
   const t = getTranslations(language);
@@ -4324,10 +4369,22 @@ function StorefrontApp() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-zinc-100 py-3.5 px-4 sm:px-5 text-center text-xs text-zinc-500">
-          © {new Date().getFullYear()}
-          {activeStore.name ? ` ${activeStore.name}.` : ""}{" "}
-          {t.allRightsReserved}
+        <div className="border-t border-zinc-100 py-3.5 px-4 sm:px-5 text-center text-xs text-zinc-500 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3">
+          <span>
+            © {new Date().getFullYear()}
+            {activeStore.name ? ` ${activeStore.name}.` : ""}{" "}
+            {t.allRightsReserved}
+          </span>
+          {!["pro", "vip_free", "vip"].includes((activeStore.plan || "").trim().toLowerCase()) && (
+            <a
+              href="https://mastarstore.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] text-zinc-400 hover:text-zinc-700 transition-colors"
+            >
+              {language === "bn" ? "চালিত: MASTAR" : "Powered by MASTAR"}
+            </a>
+          )}
         </div>
       </footer>
 

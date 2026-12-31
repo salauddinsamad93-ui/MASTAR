@@ -1042,7 +1042,7 @@ export function CustomersView({
 
       {/* Privacy Safeguard Note */}
       <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200 flex items-center gap-2 text-xs text-slate-600 dark:bg-slate-800/70 dark:border-slate-700 dark:text-slate-400">
-        <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0 dark:text-teal-400" />
+        <ShieldCheck className="w-4 h-4 text-indigo-700 shrink-0 dark:text-indigo-400" />
         <span>
           {lang === 'bn'
             ? 'কাস্টমারের পাসওয়ার্ড, OTP বা ভেরিফিকেশন কোড কখনোই সংগ্রহ বা প্রদর্শন করা হয় না।'
@@ -1218,7 +1218,7 @@ export function CustomersView({
                           )}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap tabular-nums dark:text-slate-400">
-                          <span className="font-mono text-teal-700 dark:text-teal-400">{customer.phone || '—'}</span>
+                          <span className="font-mono text-indigo-700 dark:text-indigo-400">{customer.phone || '—'}</span>
                           <span aria-hidden="true">·</span>
                           <span>
                             {totalOrders}{' '}
@@ -1387,7 +1387,7 @@ export function CustomersView({
                       {customer.phone ? (
                         <a
                           href={`tel:${customer.phone}`}
-                          className="inline-flex items-center gap-1 font-mono font-semibold text-teal-700 hover:underline mt-0.5 dark:text-teal-400"
+                          className="inline-flex items-center gap-1 font-mono font-semibold text-indigo-700 hover:underline mt-0.5 dark:text-indigo-400"
                         >
                           <Phone className="w-3.5 h-3.5" />
                           <span>{customer.phone}</span>
@@ -1556,7 +1556,7 @@ export function CustomersView({
                               {rev.comment}
                             </p>
                             {rev.seller_reply && (
-                              <p className="text-xs text-teal-800 bg-teal-50/70 rounded-lg p-2 dark:bg-teal-950/40 dark:text-teal-300">
+                              <p className="text-xs text-indigo-800 bg-indigo-50/70 rounded-lg p-2 dark:bg-indigo-950/40 dark:text-indigo-300">
                                 <span className="font-semibold">
                                   {lang === 'bn' ? 'আপনার উত্তর: ' : 'Your reply: '}
                                 </span>
@@ -2268,7 +2268,7 @@ export function MarketingPoliciesView({
       {/* Social Media Links */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
         <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-teal-600" />
+          <Globe className="w-4 h-4 text-indigo-600" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {lang === 'bn' ? 'সোশ্যাল মিডিয়া লিংক (ফুটারে দেখাবে)' : 'Social Links (Shown on Storefront Footer)'}
           </h2>
@@ -2416,7 +2416,7 @@ export function MarketingPoliciesView({
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-5 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-start gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 dark:bg-teal-950/40 dark:text-teal-400">
+            <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 dark:bg-indigo-950/40 dark:text-indigo-400">
               <FileText className="w-4 h-4" />
             </span>
             <div>

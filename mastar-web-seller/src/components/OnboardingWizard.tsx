@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckSquare, Globe, LogOut, Moon, ShieldCheck, Store, Sun } from 'lucide-react';
 import { COPY, serializeStoreCategories } from '../lib/i18n';
-import { STOREFRONT_BASE_URL, sanitizeStoreSlug } from '../lib/storeUrl';
+import { STOREFRONT_BASE_URL, formatStoreSubdomain, sanitizeStoreSlug } from '../lib/storeUrl';
 import { createSellerStore, formatSupabaseError } from '../lib/supabase';
 import { Language, StoreRecord } from '../types/mastar';
 import { CategoryMultiSelect } from './CategoryMultiSelect';
@@ -106,7 +106,7 @@ export function OnboardingWizard({
 
     setSubmitting(true);
     try {
-      const fullSubdomain = `${cleanSub}.vexiso.com`;
+      const fullSubdomain = formatStoreSubdomain(cleanSub);
       const created = await createSellerStore({
         userId,
         name: storeName.trim(),
@@ -124,13 +124,13 @@ export function OnboardingWizard({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col dark:bg-slate-950">
-      <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between dark:bg-slate-900 dark:border-slate-700">
+    <div className="min-h-screen bg-canvas flex flex-col">
+      <header className="h-[52px] bg-surface border-b border-border px-4 sm:px-8 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-teal-700 flex items-center justify-center">
-            <Store className="w-4 h-4 text-white" />
+          <div className="w-7 h-7 rounded-lg bg-cta-bg text-cta-fg flex items-center justify-center">
+            <Store className="w-3.5 h-3.5" />
           </div>
-          <span className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">MASTAR</span>
+          <span className="font-display text-base font-semibold text-ink tracking-[-0.02em]">MASTAR</span>
         </div>
         <div className="flex items-center gap-2">
           {onToggleTheme && (
@@ -155,7 +155,7 @@ export function OnboardingWizard({
                     ? 'Light mode'
                     : 'Dark mode'
               }
-              className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors shrink-0 cursor-pointer dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
+              className="inline-flex items-center justify-center w-8 h-8 text-ink-secondary hover:text-ink bg-surface-subtle hover:bg-surface-hover border border-border rounded-lg transition-colors shrink-0 cursor-pointer"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -163,15 +163,15 @@ export function OnboardingWizard({
           <button
             type="button"
             onClick={onToggleLang}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-ink-secondary hover:text-ink bg-surface-subtle hover:bg-surface-hover border border-border rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Globe className="w-3.5 h-3.5" />
+            <Globe className="w-3.5 h-3.5 text-ink-muted" />
             <span>{lang === 'en' ? 'বাংলা' : 'English'}</span>
           </button>
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-hover rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>{t.nav.signOut}</span>
@@ -180,20 +180,20 @@ export function OnboardingWizard({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6 dark:bg-slate-900 dark:border-slate-700">
-          <div className="space-y-1.5">
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="w-full max-w-xl bg-surface border border-border rounded-2xl shadow-[var(--shadow-card)] p-6 sm:p-8 space-y-6">
+          <div className="space-y-1">
+            <div className="text-[12px] text-ink-muted">
               {userEmail ? `${userEmail} · ` : ''}
               {lang === 'bn' ? 'স্টার্টার প্ল্যান · ৭ দিন ফ্রি ট্রায়াল' : 'Starter Plan · 7-Day Free Trial'}
             </div>
-            <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">
+            <h1 className="font-display text-2xl font-semibold text-ink tracking-[-0.025em]">
               {t.onboarding.title}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t.onboarding.subtitle}</p>
+            <p className="text-[13px] text-ink-secondary">{t.onboarding.subtitle}</p>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-sm flex items-start gap-2.5 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200">
+            <div className="p-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-[13px] flex items-start gap-2.5 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -201,7 +201,7 @@ export function OnboardingWizard({
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-1.5">
-              <label htmlFor="store-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="store-name" className="block text-[13px] font-medium text-ink">
                 {t.onboarding.storeName}
               </label>
               <input
@@ -211,15 +211,15 @@ export function OnboardingWizard({
                 value={storeName}
                 onChange={(e) => handleStoreNameChange(e.target.value)}
                 placeholder={t.onboarding.storeNamePlaceholder}
-                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
+                className="w-full h-10 px-3.5 text-[13px] bg-surface-subtle text-ink placeholder:text-ink-muted border border-border rounded-lg transition-colors"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="store-subdomain" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="store-subdomain" className="block text-[13px] font-medium text-ink">
                 {t.onboarding.subdomain}
               </label>
-              <div className="flex items-stretch border border-slate-200 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-teal-600/20 focus-within:border-teal-600 dark:border-slate-700">
+              <div className="flex items-stretch border border-border rounded-lg overflow-hidden bg-surface-subtle">
                 <input
                   id="store-subdomain"
                   type="text"
@@ -231,16 +231,16 @@ export function OnboardingWizard({
                     setSubdomainSlug(nextVal);
                   }}
                   placeholder={t.onboarding.subdomainPlaceholder}
-                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none"
+                  className="flex-1 min-w-0 h-10 px-3.5 text-[13px] font-mono bg-transparent text-ink focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
                 />
-                <span className="px-3.5 bg-slate-50 border-l border-slate-200 flex items-center text-xs font-mono text-slate-500 whitespace-nowrap dark:bg-slate-950 dark:border-slate-700 dark:text-slate-400">
+                <span className="px-3 bg-surface-hover border-l border-border flex items-center text-xs font-mono text-ink-muted whitespace-nowrap">
                   {t.onboarding.subdomainSuffix}
                 </span>
               </div>
               {subdomainSlug && (
-                <div className="text-xs text-slate-500 font-mono space-y-0.5 dark:text-slate-400">
-                  <p>{subdomainSlug}.vexiso.com</p>
-                  <p className="text-teal-700 dark:text-teal-400">
+                <div className="text-xs text-ink-muted font-mono space-y-0.5">
+                  <p>{formatStoreSubdomain(subdomainSlug)}</p>
+                  <p className="text-accent-fg">
                     {STOREFRONT_BASE_URL}/?store={subdomainSlug}
                   </p>
                 </div>
@@ -261,23 +261,23 @@ export function OnboardingWizard({
             />
 
             {/* Mandatory Seller Responsibility Agreement */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2 dark:border-slate-700 dark:bg-slate-950">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+            <div className="p-4 rounded-xl border border-border bg-surface-subtle space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+                <ShieldCheck className="w-4 h-4 text-accent" />
                 <span>
                   {lang === 'bn'
                     ? 'সেলার দায়বদ্ধতা চুক্তি (বাধ্যতামূলক)'
                     : 'Seller Quality & Delivery Responsibility (Mandatory)'}
                 </span>
               </div>
-              <label className="flex items-start gap-3 cursor-pointer select-none pt-1">
+              <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
                 <input
                   type="checkbox"
                   checked={termsAccepted}
                   onChange={(e) => setTermsAccepted(e.target.checked)}
-                  className="mt-0.5 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600 shrink-0 cursor-pointer dark:border-slate-600 dark:text-teal-400"
+                  className="mt-0.5 w-4 h-4 rounded border-border-strong accent-[var(--accent)] shrink-0 cursor-pointer"
                 />
-                <span className="text-xs sm:text-sm text-slate-700 leading-relaxed dark:text-slate-300">
+                <span className="text-xs sm:text-[13px] text-ink-secondary leading-relaxed">
                   {t.onboarding.termsLabel}{' '}
                   <button
                     type="button"
@@ -285,7 +285,7 @@ export function OnboardingWizard({
                       e.preventDefault();
                       setTermsModalOpen(true);
                     }}
-                    className="font-semibold text-teal-700 hover:text-teal-900 underline cursor-pointer dark:text-teal-400"
+                    className="font-medium text-accent-fg hover:underline cursor-pointer"
                   >
                     {lang === 'bn'
                       ? '(শর্তাবলী ও নীতিমালা পড়ুন)'
@@ -298,7 +298,7 @@ export function OnboardingWizard({
             <button
               type="submit"
               disabled={submitting || !termsAccepted || selectedCategories.length === 0}
-              className="w-full min-h-[46px] px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-10 px-4 text-[13px] font-medium text-cta-fg bg-cta-bg hover:bg-cta-hover disabled:opacity-50 rounded-lg transition-colors inline-flex items-center justify-center gap-2 cursor-pointer shadow-[var(--shadow-card)]"
             >
               <CheckSquare className="w-4 h-4" />
               <span>{submitting ? t.onboarding.creating : t.onboarding.createBtn}</span>

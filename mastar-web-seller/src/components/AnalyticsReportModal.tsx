@@ -54,6 +54,7 @@ const REPORT_META: Record<
     subtitleEn: string;
     subtitleBn: string;
     strokeColor: string;
+    darkStrokeColor?: string;
     secondaryStrokeColor?: string;
     icon: React.ComponentType<{ className?: string }>;
   }
@@ -64,6 +65,7 @@ const REPORT_META: Record<
     subtitleEn: 'Orders placed across your selected dates',
     subtitleBn: 'নির্বাচিত তারিখের মোট অর্ডারের হিসাব',
     strokeColor: '#4F46E5',
+    darkStrokeColor: '#818CF8',
     icon: ShoppingBag,
   },
   pending_12h: {
@@ -79,7 +81,8 @@ const REPORT_META: Record<
     bn: 'মোট বিক্রি ও লাভের হিসাব (৳)',
     subtitleEn: 'Total sales, product cost, and actual net profit',
     subtitleBn: 'মোট বিক্রি, প্রোডাক্ট খরচ ও সব বাদে নিট লাভ',
-    strokeColor: '#059669',
+    strokeColor: '#4F46E5',
+    darkStrokeColor: '#818CF8',
     icon: DollarSign,
   },
   profit: {
@@ -87,7 +90,8 @@ const REPORT_META: Record<
     bn: 'নিট লাভ ও প্রোডাক্ট খরচ (৳)',
     subtitleEn: 'Actual Net Profit = Total Sales − Product Cost − Discounts',
     subtitleBn: 'নিট লাভ = মোট বিক্রি − প্রোডাক্ট খরচ − ডিসকাউন্ট',
-    strokeColor: '#7C3AED',
+    strokeColor: '#10B981',
+    darkStrokeColor: '#34D399',
     icon: TrendingUp,
   },
   fulfillment: {
@@ -96,6 +100,7 @@ const REPORT_META: Record<
     subtitleEn: 'Delivered orders vs cancelled or returned',
     subtitleBn: 'সফল ডেলিভারি বনাম বাতিল/রিটার্ন অর্ডার',
     strokeColor: '#10B981',
+    darkStrokeColor: '#34D399',
     secondaryStrokeColor: '#E11D48',
     icon: CheckCircle2,
   },
@@ -104,7 +109,8 @@ const REPORT_META: Record<
     bn: 'পণ্য ও স্টক',
     subtitleEn: 'Products and remaining stock units',
     subtitleBn: 'দোকানের পণ্য ও অবশিষ্ট স্টকের তালিকা',
-    strokeColor: '#0891B2',
+    strokeColor: '#52525B',
+    darkStrokeColor: '#A1A1AA',
     icon: Package,
   },
 };
@@ -672,7 +678,7 @@ export function AnalyticsReportModal({
             <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3 dark:bg-slate-900 dark:border-slate-700">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  <Calendar className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                  <Calendar className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400" />
                   <span>{lang === 'bn' ? 'তারিখ নির্বাচন করুন' : 'Date Range'}</span>
                 </div>
 
@@ -734,7 +740,7 @@ export function AnalyticsReportModal({
                     value={fromDate}
                     max={toDate || todayStr}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className="w-full min-h-[40px] px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium bg-white text-slate-900 border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
+                    className="w-full min-h-[40px] px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium bg-white text-slate-900 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
                   />
                 </div>
                 <div className="space-y-1">
@@ -747,7 +753,7 @@ export function AnalyticsReportModal({
                     value={toDate}
                     min={fromDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className="w-full min-h-[40px] px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium bg-white text-slate-900 border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
+                    className="w-full min-h-[40px] px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium bg-white text-slate-900 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 cursor-pointer dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
                   />
                 </div>
               </div>
@@ -806,17 +812,17 @@ export function AnalyticsReportModal({
                   >
                     <defs>
                       <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={meta.strokeColor} stopOpacity={0.38} />
-                        <stop offset="65%" stopColor={meta.strokeColor} stopOpacity={0.12} />
-                        <stop offset="100%" stopColor={meta.strokeColor} stopOpacity={0.01} />
+                        <stop offset="0%" stopColor={isDark && meta.darkStrokeColor ? meta.darkStrokeColor : meta.strokeColor} stopOpacity={0.18} />
+                        <stop offset="70%" stopColor={isDark && meta.darkStrokeColor ? meta.darkStrokeColor : meta.strokeColor} stopOpacity={0.04} />
+                        <stop offset="100%" stopColor={isDark && meta.darkStrokeColor ? meta.darkStrokeColor : meta.strokeColor} stopOpacity={0} />
                       </linearGradient>
                       <filter id={`glow-${reportType}`} x="-10%" y="-20%" width="120%" height="140%">
                         <feDropShadow
                           dx="0"
-                          dy="3"
-                          stdDeviation="3"
-                          floodColor={meta.strokeColor}
-                          floodOpacity="0.32"
+                          dy="2"
+                          stdDeviation="2"
+                          floodColor={isDark && meta.darkStrokeColor ? meta.darkStrokeColor : meta.strokeColor}
+                          floodOpacity="0.16"
                         />
                       </filter>
                       {reportType === 'fulfillment' && (
@@ -824,12 +830,12 @@ export function AnalyticsReportModal({
                           <stop
                             offset="0%"
                             stopColor={meta.secondaryStrokeColor || '#E11D48'}
-                            stopOpacity={0.3}
+                            stopOpacity={0.14}
                           />
                           <stop
                             offset="100%"
                             stopColor={meta.secondaryStrokeColor || '#E11D48'}
-                            stopOpacity={0.01}
+                            stopOpacity={0}
                           />
                         </linearGradient>
                       )}
@@ -838,12 +844,12 @@ export function AnalyticsReportModal({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke={isDark ? '#334155' : '#E2E8F0'}
+                      stroke={isDark ? '#232327' : '#E4E4E7'}
                     />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' }}
-                      axisLine={{ stroke: isDark ? '#334155' : '#E2E8F0' }}
+                      tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
+                      axisLine={{ stroke: isDark ? '#232327' : '#E4E4E7' }}
                       tickLine={false}
                       interval="preserveStartEnd"
                       minTickGap={22}
@@ -851,31 +857,31 @@ export function AnalyticsReportModal({
                     <YAxis
                       domain={[0, yMax]}
                       width={56}
-                      tick={{ fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' }}
+                      tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
                       axisLine={false}
                       tickLine={false}
                       allowDecimals={false}
                       tickFormatter={(val) => formatCompactAxisTick(Number(val), isCurrency)}
                     />
                     <Tooltip
-                      cursor={{ stroke: meta.strokeColor, strokeWidth: 1.5, strokeDasharray: '4 4' }}
+                      cursor={{ stroke: isDark ? '#34343A' : '#D4D4D8', strokeWidth: 1, strokeDasharray: '4 4' }}
                       contentStyle={{
-                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                        borderRadius: '12px',
-                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                        padding: '10px 14px',
-                        color: isDark ? '#F1F5F9' : '#0F172A',
+                        backgroundColor: isDark ? '#111113' : '#FFFFFF',
+                        borderRadius: '10px',
+                        border: isDark ? '1px solid #232327' : '1px solid #E4E4E7',
+                        padding: '10px 12px',
+                        color: isDark ? '#F4F4F5' : '#18181B',
                         fontSize: '12px',
                         boxShadow: isDark
-                          ? '0 12px 30px rgba(0,0,0,0.45)'
-                          : '0 12px 30px rgba(15,23,42,0.12)',
+                          ? '0 16px 40px rgba(0,0,0,0.55)'
+                          : '0 8px 30px rgba(9,9,11,0.08), 0 1px 2px rgba(9,9,11,0.04)',
                       }}
                       labelStyle={{
-                        color: isDark ? '#94A3B8' : '#64748B',
-                        fontWeight: 600,
+                        color: isDark ? '#A1A1AA' : '#71717A',
+                        fontWeight: 500,
                         marginBottom: '4px',
                       }}
-                      itemStyle={{ color: isDark ? '#F1F5F9' : '#0F172A', fontWeight: 700 }}
+                      itemStyle={{ color: isDark ? '#F4F4F5' : '#18181B', fontWeight: 600 }}
                       labelFormatter={(_label, payload) => {
                         const first = payload?.[0]?.payload as { fullLabel?: string } | undefined;
                         return first?.fullLabel || String(_label);
@@ -902,16 +908,16 @@ export function AnalyticsReportModal({
                               ? meta.bn
                               : meta.en
                       }
-                      stroke={meta.strokeColor}
-                      strokeWidth={3}
+                      stroke={isDark && meta.darkStrokeColor ? meta.darkStrokeColor : meta.strokeColor}
+                      strokeWidth={2.5}
                       filter={`url(#glow-${reportType})`}
                       fillOpacity={1}
                       fill={`url(#${gradientId})`}
                       activeDot={{
-                        r: 6,
-                        strokeWidth: 2.5,
-                        stroke: isDark ? '#0F172A' : '#FFFFFF',
-                        fill: meta.strokeColor,
+                        r: 5.5,
+                        strokeWidth: 2,
+                        stroke: isDark ? '#111113' : '#FFFFFF',
+                        fill: isDark && meta.darkStrokeColor ? meta.darkStrokeColor : meta.strokeColor,
                       }}
                     />
 
@@ -927,7 +933,7 @@ export function AnalyticsReportModal({
                         activeDot={{
                           r: 5.5,
                           strokeWidth: 2,
-                          stroke: isDark ? '#0F172A' : '#FFFFFF',
+                          stroke: isDark ? '#111113' : '#FFFFFF',
                           fill: '#E11D48',
                         }}
                       />

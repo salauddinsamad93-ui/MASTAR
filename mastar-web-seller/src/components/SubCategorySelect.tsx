@@ -87,7 +87,7 @@ export function SubCategorySelect({
           <button
             type="button"
             onClick={onManageStoreCategories}
-            className="text-[11px] font-semibold text-teal-700 hover:text-teal-900 cursor-pointer dark:text-teal-400"
+            className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer dark:text-indigo-400"
           >
             {lang === 'bn' ? '+ মেইন ক্যাটাগরি পরিবর্তন' : '+ Edit store categories'}
           </button>
@@ -102,7 +102,7 @@ export function SubCategorySelect({
         onClick={() => setOpen(true)}
         className={`w-full min-h-[44px] px-3.5 py-2 text-left text-sm bg-white border rounded-lg flex items-center justify-between gap-2 transition-colors cursor-pointer dark:bg-slate-900 ${
           open
-            ? 'border-teal-600 ring-2 ring-teal-600/20'
+            ? 'border-indigo-600 ring-2 ring-indigo-600/20'
             : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
         }`}
       >
@@ -121,7 +121,7 @@ export function SubCategorySelect({
         </span>
         <ChevronDown
           className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-            open ? 'rotate-180 text-teal-700 dark:text-teal-400' : ''
+            open ? 'rotate-180 text-indigo-700 dark:text-indigo-400' : ''
           }`}
         />
       </button>
@@ -180,7 +180,7 @@ export function SubCategorySelect({
                     placeholder={
                       lang === 'bn' ? 'সাব-ক্যাটাগরি খুঁজুন...' : 'Search sub-categories...'
                     }
-                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -211,7 +211,7 @@ export function SubCategorySelect({
                               }}
                               className={`w-full min-h-[50px] px-4 py-3 text-left text-sm flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                                 isSelected
-                                  ? 'bg-teal-50/45 text-slate-900 font-bold dark:bg-teal-950/35 dark:text-slate-100'
+                                  ? 'bg-indigo-50/45 text-slate-900 font-bold dark:bg-indigo-950/35 dark:text-slate-100'
                                   : 'bg-white text-slate-800 hover:bg-slate-50 font-medium dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
                               }`}
                             >
@@ -220,12 +220,12 @@ export function SubCategorySelect({
                                 aria-hidden="true"
                                 className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                                   isSelected
-                                    ? 'border-teal-600 bg-white dark:bg-slate-900'
+                                    ? 'border-indigo-600 bg-white dark:bg-slate-900'
                                     : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
                                 }`}
                               >
                                 {isSelected && (
-                                  <span className="w-2.5 h-2.5 rounded-full bg-teal-600" />
+                                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />
                                 )}
                               </span>
                             </button>

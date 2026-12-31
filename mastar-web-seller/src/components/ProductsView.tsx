@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import {
   COPY,
@@ -74,6 +75,8 @@ interface ProductsViewProps {
   ) => void;
   onManageStoreCategories: () => void;
   onErrorToast?: (title: string, message: string) => void;
+  quickJump?: { query: string; nonce: number } | null;
+  onConsumeQuickJump?: () => void;
 }
 
 const MAX_PRODUCT_IMAGES = 6;
@@ -118,9 +121,11 @@ export function ProductsView({
   onProductCascadeDeleted,
   onManageStoreCategories,
   onErrorToast,
+  quickJump,
+  onConsumeQuickJump,
 }: ProductsViewProps) {
   const t = COPY[lang];
-  const themeColor = primaryColor || '#F85606';
+  const themeColor = primaryColor || DEFAULT_MASTAR_BRAND_COLOR;
 
   const defaultSubCategory = useMemo(() => {
     const groups = getSubCategoriesForMainCategories(parseStoreCategories(storeCategory));
@@ -148,6 +153,14 @@ export function ProductsView({
   });
 
   const [search, setSearch] = useState('');
+  const lastQuickJumpNonceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!quickJump || quickJump.nonce === lastQuickJumpNonceRef.current) return;
+    lastQuickJumpNonceRef.current = quickJump.nonce;
+    setSearch(quickJump.query);
+    onConsumeQuickJump?.();
+  }, [quickJump, onConsumeQuickJump]);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalSessionKey, setModalSessionKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -635,7 +648,7 @@ export function ProductsView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t.products.searchPlaceholder}
-          className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+          className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
         />
       </div>
 
@@ -796,7 +809,7 @@ export function ProductsView({
                         onClick={() => openEditModal(product)}
                         title={lang === 'bn' ? 'এডিট করুন' : 'Edit Product'}
                         aria-label={`Edit ${product.title}`}
-                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-600 hover:text-teal-700 hover:bg-teal-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer dark:text-slate-400 dark:hover:text-teal-300 dark:hover:bg-teal-950/30"
+                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer dark:text-slate-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/30"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -899,7 +912,7 @@ export function ProductsView({
                     <div
                       key={`${idx}-${url.slice(-16)}`}
                       className={`relative aspect-square rounded-xl border overflow-hidden group bg-slate-50 dark:bg-slate-950 ${
-                        idx === 0 ? 'border-teal-600 ring-1 ring-teal-600' : 'border-slate-200 dark:border-slate-700'
+                        idx === 0 ? 'border-indigo-600 ring-1 ring-indigo-600' : 'border-slate-200 dark:border-slate-700'
                       }`}
                     >
                       <ResilientProductImage
@@ -908,7 +921,7 @@ export function ProductsView({
                         iconClassName="w-5 h-5 text-slate-400"
                       />
                       {idx === 0 ? (
-                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 text-[10px] font-semibold bg-teal-700 text-white rounded-xs">
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 text-[10px] font-semibold bg-indigo-700 text-white rounded-xs">
                           {lang === 'bn' ? 'কভার' : 'Cover'}
                         </span>
                       ) : (
@@ -937,7 +950,7 @@ export function ProductsView({
                       type="button"
                       disabled={compressing}
                       onClick={() => fileInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-teal-500 hover:bg-teal-50/40 text-slate-500 hover:text-teal-700 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50 dark:border-slate-600 dark:text-slate-400 dark:hover:border-teal-500 dark:hover:bg-teal-950/30 dark:hover:text-teal-300"
+                      className="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 text-slate-500 hover:text-indigo-700 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50 dark:border-slate-600 dark:text-slate-400 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/30 dark:hover:text-indigo-300"
                     >
                       <ImagePlus className="w-5 h-5" />
                       <span className="text-[11px] font-medium text-center px-1">
@@ -974,7 +987,7 @@ export function ProductsView({
                       ? 'যেমন: অরিজিনাল TWS ইয়ারবাড প্রো'
                       : 'e.g., Wireless ANC Earbuds Pro'
                   }
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:border-slate-700"
                 />
               </div>
 
@@ -1000,7 +1013,7 @@ export function ProductsView({
                       value={form.buying_price}
                       onChange={(e) => setForm((f) => ({ ...f, buying_price: e.target.value }))}
                       placeholder="950"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                      className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                     />
                   </div>
 
@@ -1020,7 +1033,7 @@ export function ProductsView({
                       value={form.selling_price}
                       onChange={(e) => setForm((f) => ({ ...f, selling_price: e.target.value }))}
                       placeholder="1450"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                      className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                     />
                   </div>
 
@@ -1041,7 +1054,7 @@ export function ProductsView({
                       value={form.original_price}
                       onChange={(e) => setForm((f) => ({ ...f, original_price: e.target.value }))}
                       placeholder="1890"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                      className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                     />
                   </div>
                 </div>
@@ -1092,7 +1105,7 @@ export function ProductsView({
                     value={form.stock}
                     onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
                     placeholder="10"
-                    className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
+                    className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:border-slate-700"
                   />
                 </div>
 
@@ -1167,7 +1180,7 @@ export function ProductsView({
                       ? 'পণ্যের মান, ব্যবহারের নিয়ম বা ওয়ারেন্টি সম্পর্কে সহজ ভাষায় লিখুন...'
                       : 'Write a clear, helpful description of your product...'
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:border-slate-700"
                 />
               </div>
 
@@ -1180,7 +1193,7 @@ export function ProductsView({
                   className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-100/70 active:scale-[0.99] transition-all duration-150 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <SlidersHorizontal className="w-4 h-4 text-teal-700 shrink-0 dark:text-teal-400" />
+                    <SlidersHorizontal className="w-4 h-4 text-indigo-700 shrink-0 dark:text-indigo-400" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {lang === 'bn' ? 'আরও অপশন (ঐচ্ছিক)' : 'More Options (Optional)'}
@@ -1194,7 +1207,7 @@ export function ProductsView({
                   </div>
                   <ChevronDown
                     className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 dark:text-slate-400 ${
-                      moreOptionsOpen ? 'rotate-180 text-teal-700 dark:text-teal-400' : ''
+                      moreOptionsOpen ? 'rotate-180 text-indigo-700 dark:text-indigo-400' : ''
                     }`}
                   />
                 </button>
@@ -1213,7 +1226,7 @@ export function ProductsView({
                           value={form.sku}
                           onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))}
                           placeholder="VEX-001"
-                          className="w-full min-h-[40px] px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:border-slate-700"
+                          className="w-full min-h-[40px] px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:border-slate-700"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1230,7 +1243,7 @@ export function ProductsView({
                           value={form.warranty}
                           onChange={(e) => setForm((f) => ({ ...f, warranty: e.target.value }))}
                           placeholder={lang === 'bn' ? '৬ মাস রিপ্লেসমেন্ট' : '6 Months Replacement'}
-                          className="w-full min-h-[40px] px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:border-slate-700"
+                          className="w-full min-h-[40px] px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:border-slate-700"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1247,7 +1260,7 @@ export function ProductsView({
                           value={form.sold_count}
                           onChange={(e) => setForm((f) => ({ ...f, sold_count: e.target.value }))}
                           placeholder="0"
-                          className="w-full min-h-[40px] px-3 py-1.5 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:border-slate-700"
+                          className="w-full min-h-[40px] px-3 py-1.5 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:border-slate-700"
                         />
                       </div>
                     </div>
@@ -1265,7 +1278,7 @@ export function ProductsView({
                           value={form.video_url}
                           onChange={(e) => setForm((f) => ({ ...f, video_url: e.target.value }))}
                           placeholder="https://youtube.com/watch?v=... or https://facebook.com/reel/..."
-                          className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:border-slate-700"
+                          className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:border-slate-700"
                         />
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed dark:text-slate-400">
@@ -1290,7 +1303,7 @@ export function ProductsView({
                         aria-checked={form.is_flash_sale}
                         onClick={() => setForm((f) => ({ ...f, is_flash_sale: !f.is_flash_sale }))}
                         className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
-                          form.is_flash_sale ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                          form.is_flash_sale ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
                         }`}
                       >
                         <span
@@ -1324,7 +1337,7 @@ export function ProductsView({
                               extra_details: [...f.extra_details, { label: '', value: '' }],
                             }))
                           }
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 cursor-pointer dark:text-teal-400"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer dark:text-indigo-400"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>{t.products.addSpec}</span>
@@ -1345,7 +1358,7 @@ export function ProductsView({
                                 }))
                               }
                               placeholder={t.products.specKey}
-                              className="col-span-5 min-h-[38px] px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:border-slate-700"
+                              className="col-span-5 min-h-[38px] px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:border-slate-700"
                             />
                             <input
                               type="text"
@@ -1359,7 +1372,7 @@ export function ProductsView({
                                 }))
                               }
                               placeholder={t.products.specVal}
-                              className="col-span-6 min-h-[38px] px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:border-slate-700"
+                              className="col-span-6 min-h-[38px] px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:border-slate-700"
                             />
                             <button
                               type="button"
@@ -1406,7 +1419,7 @@ export function ProductsView({
                         value={form.min_price}
                         onChange={(e) => setForm((f) => ({ ...f, min_price: e.target.value }))}
                         placeholder="1250"
-                        className="w-full sm:max-w-xs min-h-[40px] px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-slate-200 text-slate-900 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                        className="w-full sm:max-w-xs min-h-[40px] px-3 py-1.5 text-sm font-mono tabular-nums bg-white border border-slate-200 text-slate-900 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -1432,7 +1445,7 @@ export function ProductsView({
                 <button
                   type="submit"
                   disabled={saving || compressing}
-                  className="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-lg shadow-xs hover:shadow-md hover:shadow-teal-700/20 active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer"
+                  className="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 rounded-lg shadow-xs hover:shadow-md hover:shadow-indigo-700/20 active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer"
                 >
                   {saving
                     ? lang === 'bn'

@@ -2,7 +2,7 @@ import { PlatformSettingsRecord } from '../types/mastar';
 
 export const MASTAR_PLATFORM_BRANDING_KEY = 'mastar_platform_branding';
 export const MASTAR_LAST_STORE_COLOR_KEY = 'mastar_last_store_color';
-export const DEFAULT_MASTAR_BRAND_COLOR = '#F85606';
+export const DEFAULT_MASTAR_BRAND_COLOR = '#4F46E5';
 
 export interface PlatformBrandingCache {
   platform_name: string;

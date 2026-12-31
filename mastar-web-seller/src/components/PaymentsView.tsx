@@ -21,6 +21,7 @@ import {
   Webhook,
   X,
 } from 'lucide-react';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { COPY, formatTaka } from '../lib/i18n';
 import { formatSupabaseError, updateSellerStore } from '../lib/supabase';
@@ -164,7 +165,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
   const initialSf = getStorefrontSettings(store);
   const initialCfg = normalizePaymentConfig(store.payment_config);
 
-  const brandColor = store.primary_color || '#0F766E';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandContrast = getContrastTextColor(brandColor);
   const cardAccentStyle: React.CSSProperties = {
     borderColor: hexToRgba(brandColor, 0.24),
@@ -650,7 +651,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
   ];
 
   const inputClass =
-    'w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:focus:border-teal-500 transition-colors';
+    'w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:focus:border-indigo-500 transition-colors';
 
   return (
     <form onSubmit={handleSave} className="space-y-6">
@@ -823,7 +824,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-0.5 min-w-0">
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                   <span>
                     {lang === 'bn'
                       ? 'ফ্রি অর্ডার ক্যান্সেলেশন সুবিধা'
@@ -846,7 +847,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                   setSavedNotice(false);
                 }}
                 className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                  freeCancelEnabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                  freeCancelEnabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
                 }`}
               >
                 <span
@@ -894,7 +895,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                  <MapPin className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
                   <span>
                     {lang === 'bn'
                       ? 'কাস্টম এলাকা ভিত্তিক ডেলিভারি চার্জ'
@@ -928,7 +929,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                     ? 'এলাকা / জেলার নাম (যেমন: ফেনী সদর)'
                     : 'Area / District Name (e.g., Feni Sadar)'
                 }
-                className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-teal-600"
+                className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-indigo-600"
               />
               <div className="flex items-center gap-2">
                 <input
@@ -943,7 +944,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                     }
                   }}
                   placeholder={lang === 'bn' ? 'চার্জ (৳)' : 'Charge (৳)'}
-                  className="w-32 sm:w-36 min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-teal-600"
+                  className="w-32 sm:w-36 min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-indigo-600"
                 />
                 <button
                   type="button"
@@ -971,7 +972,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                       </span>
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-mono text-sm font-bold text-teal-800 dark:text-teal-300 tabular-nums">
+                      <span className="font-mono text-sm font-bold text-indigo-800 dark:text-indigo-300 tabular-nums">
                         {formatTaka(item.charge, lang)}
                       </span>
                       <button
@@ -1030,7 +1031,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                   key={cp.id}
                   className={`p-3.5 rounded-xl border text-left transition-all space-y-2 ${
                     isSelected
-                      ? 'border-teal-600 ring-1 ring-teal-600 bg-teal-50/20 dark:bg-teal-950/25'
+                      ? 'border-indigo-600 ring-1 ring-indigo-600 bg-indigo-50/20 dark:bg-indigo-950/25'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/40 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
@@ -1053,7 +1054,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                         handleUpdateCourier(cp.id, { enabled: !entry.enabled });
                       }}
                       className={`relative w-10 h-5 rounded-full transition-colors shrink-0 cursor-pointer ${
-                        entry.enabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                        entry.enabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
                     >
                       <span
@@ -1118,7 +1119,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                       onChange={(e) =>
                         handleUpdateCourier(expandedCourier, { enabled: e.target.checked })
                       }
-                      className="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600 cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-600 cursor-pointer"
                     />
                     <span>{lang === 'bn' ? 'চালু রাখুন' : 'Enable Courier'}</span>
                   </label>
@@ -1188,7 +1189,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
             aria-checked={config.cod_enabled}
             onClick={() => updateConfig((prev) => ({ ...prev, cod_enabled: !prev.cod_enabled }))}
             className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-              config.cod_enabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+              config.cod_enabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
             }`}
           >
             <span
@@ -1237,7 +1238,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                 setSavedNotice(false);
               }}
               className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                mobileBankingEnabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                mobileBankingEnabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
               }`}
             >
               <span
@@ -1266,7 +1267,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
                         <span
-                          className={`w-2.5 h-2.5 rounded-full ${MFS_DOT_CLASSES[acc.provider] || 'bg-teal-600'}`}
+                          className={`w-2.5 h-2.5 rounded-full ${MFS_DOT_CLASSES[acc.provider] || 'bg-indigo-600'}`}
                         />
                         {MFS_PROVIDER_LABELS[acc.provider] || acc.provider} ·{' '}
                         {MFS_TYPE_LABELS[acc.type]?.[lang] || acc.type}
@@ -1419,7 +1420,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                 setSavedNotice(false);
               }}
               className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                bankPaymentEnabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                bankPaymentEnabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
               }`}
             >
               <span
@@ -1606,7 +1607,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                 setSavedNotice(false);
               }}
               className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                advancePaymentEnabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                advancePaymentEnabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
               }`}
             >
               <span
@@ -1763,7 +1764,7 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                 onClick={handleToggleAdvanceGateway}
                 className={`relative w-12 h-7 rounded-full transition-colors shrink-0 ${
                   config.advance_enabled
-                    ? 'bg-teal-700 cursor-pointer'
+                    ? 'bg-indigo-700 cursor-pointer'
                     : validation.valid
                       ? 'bg-slate-300 dark:bg-slate-600 cursor-pointer'
                       : 'bg-slate-200 dark:bg-slate-700 opacity-60 cursor-not-allowed'
@@ -1809,14 +1810,14 @@ export function PaymentsView({ store, lang, onStoreUpdated }: PaymentsViewProps)
                     onClick={() => updateConfig((prev) => ({ ...prev, advance_mode: m.id }))}
                     className={`text-left p-4 rounded-xl border transition-colors space-y-1.5 cursor-pointer ${
                       active
-                        ? 'border-teal-600 bg-teal-50/40 dark:bg-teal-950/30'
+                        ? 'border-indigo-600 bg-indigo-50/40 dark:bg-indigo-950/30'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/40 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
                       <Icon
                         className={`w-4 h-4 ${
-                          active ? 'text-teal-700 dark:text-teal-400' : 'text-slate-500'
+                          active ? 'text-indigo-700 dark:text-indigo-400' : 'text-slate-500'
                         }`}
                       />
                       <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">

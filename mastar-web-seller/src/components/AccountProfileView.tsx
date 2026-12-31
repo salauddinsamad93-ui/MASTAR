@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   AlertCircle,
+  AlertTriangle,
   Camera,
   CheckCircle2,
+  Download,
   Eye,
   EyeOff,
+  FileJson,
   KeyRound,
   Loader2,
   Lock,
@@ -19,21 +22,32 @@ import {
   User,
 } from 'lucide-react';
 import { BD_LOCATIONS } from '../lib/bdLocations';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
+import { downloadCsv, downloadJson } from '../lib/csv';
 import { compressImageToWebP, uploadOrEncodeWebP } from '../lib/imageCompressor';
 import {
   deleteStorageFilesByUrls,
   formatSupabaseError,
+  sendPlatformSupportMessage,
   supabase,
   updateSellerStore,
 } from '../lib/supabase';
-import { Language, normalizePhoneDigits, StoreRecord } from '../types/mastar';
+import {
+  Language,
+  normalizePhoneDigits,
+  OrderRecord,
+  ProductRecord,
+  StoreRecord,
+} from '../types/mastar';
 import { WhiteSelectOption, WhiteSelectSheet } from './WhiteSelectSheet';
 
 interface AccountProfileViewProps {
   store: StoreRecord;
   lang: Language;
   session: Session | null;
+  products?: ProductRecord[];
+  orders?: OrderRecord[];
   onStoreUpdated: (updated: StoreRecord) => void;
   onSignOut: () => void;
   onErrorToast?: (title: string, message: string) => void;
@@ -43,13 +57,15 @@ export function AccountProfileView({
   store,
   lang,
   session,
+  products = [],
+  orders = [],
   onStoreUpdated,
   onSignOut,
   onErrorToast,
 }: AccountProfileViewProps) {
   const authUser = session?.user ?? null;
   const hasAuthSession = Boolean(authUser);
-  const brandColor = store.primary_color || '#F85606';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandContrast = getContrastTextColor(brandColor);
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -335,8 +351,8 @@ export function AccountProfileView({
     if (!hasAuthSession) {
       setSecurityError(
         lang === 'bn'
-          ? 'পাসওয়ার্ড পরিবর্তন করতে Supabase Auth ইমেইল/পাসওয়ার্ড অ্যাকাউন্ট দিয়ে লগইন থাকা প্রয়োজন।'
-          : 'Password changes require an active Supabase Auth email/password sign-in session.'
+          ? 'পাসওয়ার্ড পরিবর্তন করতে আপনার ইমেইল/পাসওয়ার্ড অ্যাকাউন্টে লগইন থাকা প্রয়োজন।'
+          : 'Password changes require an active email/password sign-in session.'
       );
       return;
     }
@@ -390,8 +406,8 @@ export function AccountProfileView({
     if (!hasAuthSession) {
       setSecurityError(
         lang === 'bn'
-          ? 'পাসওয়ার্ড রিসেট ইমেইল পাঠাতে Supabase Auth অ্যাকাউন্টে লগইন থাকা প্রয়োজন।'
-          : 'Sending a password reset email requires an active Supabase Auth account session.'
+          ? 'পাসওয়ার্ড রিসেট ইমেইল পাঠাতে আপনার অ্যাকাউন্টে লগইন থাকা প্রয়োজন।'
+          : 'Sending a password reset email requires an active account session.'
       );
       return;
     }
@@ -826,7 +842,7 @@ export function AccountProfileView({
         </section>
       </form>
 
-      {/* 4. Security & Password Card (Real Supabase Auth Only) */}
+      {/* 4. Security & Password Card */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
@@ -839,8 +855,8 @@ export function AccountProfileView({
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {lang === 'bn'
-                  ? 'সরাসরি Supabase Auth-এর মাধ্যমে পাসওয়ার্ড ও সেশন পরিচালনা করুন'
-                  : 'Managed exclusively through Supabase Auth — passwords are never stored in the store database'}
+                  ? 'এনক্রিপ্টেড অথেন্টিকেশন দ্বারা সুরক্ষিত — পাসওয়ার্ড কখনো প্লেইন টেক্সটে সংরক্ষিত হয় না।'
+                  : 'Secured by encrypted authentication — passwords are never stored in plain text.'}
               </p>
             </div>
           </div>
@@ -862,8 +878,8 @@ export function AccountProfileView({
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
             <span>
               {lang === 'bn'
-                ? 'বর্তমানে কোনো সক্রিয় Supabase Auth ইমেইল/পাসওয়ার্ড সেশন নেই (যেমন: ডেমো/ওয়ার্কস্পেস মোড)। পাসওয়ার্ড পরিবর্তন বা রিসেট ইমেইল পাঠাতে আপনার Supabase Auth অ্যাকাউন্ট দিয়ে সাইন ইন থাকতে হবে।'
-                : 'No active Supabase Auth email/password session is currently signed in. Password updates, email verification changes, and password reset emails require signing in with a Supabase Auth account.'}
+                ? 'বর্তমানে কোনো সক্রিয় ইমেইল/পাসওয়ার্ড সেশন নেই। পাসওয়ার্ড পরিবর্তন বা রিসেট ইমেইল পাঠাতে আপনার অ্যাকাউন্ট দিয়ে সাইন ইন থাকতে হবে।'
+                : 'No active email/password session is currently signed in. Password updates and reset emails require signing in with your merchant account.'}
             </span>
           </div>
         )}
@@ -1004,7 +1020,7 @@ export function AccountProfileView({
             <button
               type="submit"
               disabled={!hasAuthSession || updatingPassword}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2 rounded-xl bg-cta-bg hover:bg-cta-hover text-cta-fg text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               {updatingPassword ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1024,6 +1040,300 @@ export function AccountProfileView({
           </div>
         </form>
       </section>
+
+      {/* 5. Data Export & Portability (GDPR Best Practice) */}
+      <DataExportAndDangerZone
+        store={store}
+        lang={lang}
+        products={products}
+        orders={orders}
+        ownerEmail={authUser?.email || ownerEmail}
+      />
     </div>
+  );
+}
+
+function DataExportAndDangerZone({
+  store,
+  lang,
+  products,
+  orders,
+  ownerEmail,
+}: {
+  store: StoreRecord;
+  lang: Language;
+  products: ProductRecord[];
+  orders: OrderRecord[];
+  ownerEmail: string;
+}) {
+  const isBn = lang === 'bn';
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmName, setConfirmName] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteSent, setDeleteSent] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const customers = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; phone: string; address: string; orderCount: number; totalSpent: number }
+    >();
+    for (const o of orders) {
+      const key = (o.customer_phone || o.customer_name || o.id).trim();
+      const prev = map.get(key);
+      if (prev) {
+        prev.orderCount += 1;
+        prev.totalSpent += Number(o.total_amount || 0);
+      } else {
+        map.set(key, {
+          name: o.customer_name || '',
+          phone: o.customer_phone || '',
+          address: o.customer_address || '',
+          orderCount: 1,
+          totalSpent: Number(o.total_amount || 0),
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [orders]);
+
+  const slug = (store.name || 'mastar-store')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'mastar-store';
+  const dateStamp = new Date().toISOString().slice(0, 10);
+
+  const handleExportJson = () => {
+    downloadJson(`${slug}-backup-${dateStamp}.json`, {
+      exported_at: new Date().toISOString(),
+      store: {
+        id: store.id,
+        name: store.name,
+        subdomain: store.subdomain,
+        category: store.category,
+        plan: store.plan,
+      },
+      products,
+      orders,
+      customers,
+    });
+  };
+
+  const handleExportProductsCsv = () => {
+    downloadCsv(
+      `${slug}-products-${dateStamp}.csv`,
+      ['ID', 'Title', 'Category', 'Price', 'Buying Price', 'Stock', 'Status', 'Image URL'],
+      products.map((p) => [
+        p.id,
+        p.title,
+        p.category || '',
+        p.selling_price,
+        p.buying_price ?? '',
+        p.stock,
+        p.status,
+        p.image_url || '',
+      ])
+    );
+  };
+
+  const handleExportOrdersCsv = () => {
+    downloadCsv(
+      `${slug}-orders-${dateStamp}.csv`,
+      ['Order ID', 'Date', 'Customer', 'Phone', 'Address', 'Status', 'Total', 'Payment'],
+      orders.map((o) => [
+        o.order_number || o.id,
+        o.created_at,
+        o.customer_name,
+        o.customer_phone,
+        o.customer_address,
+        o.status,
+        o.total_amount,
+        o.payment_method || '',
+      ])
+    );
+  };
+
+  const handleExportCustomersCsv = () => {
+    downloadCsv(
+      `${slug}-customers-${dateStamp}.csv`,
+      ['Name', 'Phone', 'Address', 'Orders Count', 'Total Spent'],
+      customers.map((c) => [c.name, c.phone, c.address, c.orderCount, c.totalSpent])
+    );
+  };
+
+  const handleRequestDeletion = async () => {
+    setDeleteError(null);
+    if (confirmName.trim() !== store.name.trim()) {
+      setDeleteError(
+        isBn
+          ? 'নিশ্চিত করতে অনুগ্রহ করে আপনার স্টোরের সঠিক নাম লিখুন।'
+          : 'Please type your exact store name to confirm the deletion request.'
+      );
+      return;
+    }
+
+    setDeleteBusy(true);
+    try {
+      await sendPlatformSupportMessage({
+        store_id: store.id,
+        store_name: store.name,
+        sender_name: store.owner_name || ownerEmail || store.name,
+        message: `[ACCOUNT DELETION REQUEST] Merchant requested permanent deletion of store "${store.name}" (${store.subdomain}) and associated account (${ownerEmail || 'N/A'}).`,
+      });
+      setDeleteSent(true);
+      setConfirmName('');
+      setDeleteOpen(false);
+    } catch {
+      const subject = encodeURIComponent(`[Account Deletion Request] ${store.name}`);
+      const body = encodeURIComponent(
+        `Please permanently delete my MASTAR store "${store.name}" (${store.subdomain}) and associated account (${ownerEmail || 'N/A'}).`
+      );
+      window.location.href = `mailto:support@mastarstore.com?subject=${subject}&body=${body}`;
+      setDeleteSent(true);
+      setDeleteOpen(false);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+            <Download className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+              {isBn ? 'ডেটা এক্সপোর্ট ও ব্যাকআপ' : 'Data Export & Portability'}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {isBn
+                ? 'যেকোনো সময় আপনার পণ্য, অর্ডার ও ক্রেতার তালিকা JSON বা CSV ফরম্যাটে ডাউনলোড করুন।'
+                : 'Download your catalog, order ledger, and customer directory in JSON or CSV anytime.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <FileJson className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>{isBn ? 'পূর্ণ ব্যাকআপ (JSON)' : 'Full Backup (JSON)'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportProductsCsv}
+            className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{isBn ? `পণ্য CSV (${products.length})` : `Products CSV (${products.length})`}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportOrdersCsv}
+            className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{isBn ? `অর্ডার CSV (${orders.length})` : `Orders CSV (${orders.length})`}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCustomersCsv}
+            className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{isBn ? `ক্রেতা CSV (${customers.length})` : `Customers CSV (${customers.length})`}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 6. Danger Zone: Delete Store / Request Account Deletion */}
+      <section className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-bold text-rose-800 dark:text-rose-300">
+                {isBn ? 'ডেঞ্জার জোন: স্টোর / অ্যাকাউন্ট মুছে ফেলা' : 'Danger Zone: Delete Store / Account'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isBn
+                  ? 'স্থায়ীভাবে আপনার স্টোর ও অ্যাকাউন্ট ডিলিট করার অনুরোধ পাঠান। অনুরোধের আগে অবশ্যই ডেটা ব্যাকআপ ডাউনলোড করুন।'
+                  : 'Request permanent deletion of your store and merchant account. Export your backup before submitting.'}
+              </p>
+            </div>
+          </div>
+
+          {!deleteOpen && !deleteSent && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteOpen(true);
+                setDeleteError(null);
+              }}
+              className="h-9 px-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              {isBn ? 'ডিলিট রিকোয়েস্ট করুন' : 'Request Deletion'}
+            </button>
+          )}
+        </div>
+
+        {deleteSent && (
+          <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
+            {isBn
+              ? 'আপনার অ্যাকাউন্ট ডিলিট অনুরোধটি নথিভুক্ত হয়েছে। নিরাপত্তার স্বার্থে যাচাই শেষে আমাদের টিম আপনার স্টোর ও অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলবে।'
+              : 'Your deletion request has been logged. For security, our team verifies ownership before permanently removing your store and account (or email support@mastarstore.com).'}
+          </div>
+        )}
+
+        {deleteOpen && (
+          <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 space-y-3">
+            <p className="text-xs text-rose-900 dark:text-rose-200">
+              {isBn
+                ? `নিশ্চিত করতে নিচের ঘরে আপনার স্টোরের নাম লিখুন: "${store.name}"`
+                : `To confirm, type your exact store name below: "${store.name}"`}
+            </p>
+            {deleteError && (
+              <p className="text-xs font-medium text-rose-700 dark:text-rose-300">{deleteError}</p>
+            )}
+            <input
+              type="text"
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder={store.name}
+              className="w-full h-10 px-3 rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteOpen(false);
+                  setConfirmName('');
+                  setDeleteError(null);
+                }}
+                className="h-9 px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                {isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy || confirmName.trim() !== store.name.trim()}
+                onClick={handleRequestDeletion}
+                className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {deleteBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                <span>{isBn ? 'স্থায়ী ডিলিট অনুরোধ পাঠান' : 'Submit Deletion Request'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </>
   );
 }

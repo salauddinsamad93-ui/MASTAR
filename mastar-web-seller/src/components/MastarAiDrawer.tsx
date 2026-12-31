@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useBackLayer, useBodyScrollLock } from '../lib/backNavigation';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { formatTimeNow } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
@@ -82,7 +83,7 @@ export function MastarAiDrawer({
   onClose,
 }: MastarAiDrawerProps) {
   const isBn = lang === 'bn';
-  const brandColor = store.primary_color || '#F85606';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandText = getContrastTextColor(brandColor);
 
   // Session-only messages — zero database storage or persistence
@@ -755,7 +756,7 @@ export function MastarAiDrawer({
                   ? 'কমান্ড লিখুন...'
                   : 'Ask your store assistant...'
               }
-              className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-teal-600 resize-none overflow-hidden leading-snug"
+              className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-600 resize-none overflow-hidden leading-snug"
             />
 
             <button

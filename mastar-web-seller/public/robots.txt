@@ -1,0 +1,34 @@
+User-agent: *
+Allow: /
+Allow: /pricing
+Allow: /security
+Allow: /docs
+Allow: /changelog
+Allow: /status
+Allow: /contact
+Allow: /terms
+Allow: /privacy
+Allow: /dpa
+Allow: /aup
+Allow: /cookies
+
+Disallow: /dashboard
+Disallow: /orders
+Disallow: /products
+Disallow: /landing-pages
+Disallow: /reviews
+Disallow: /messages
+Disallow: /design
+Disallow: /payments
+Disallow: /billing
+Disallow: /notifications
+Disallow: /coupons
+Disallow: /customers
+Disallow: /blocklist
+Disallow: /marketing
+Disallow: /account
+Disallow: /support
+Disallow: /onboarding
+Disallow: /api/
+
+Sitemap: https://mastarstore.com/sitemap.xml

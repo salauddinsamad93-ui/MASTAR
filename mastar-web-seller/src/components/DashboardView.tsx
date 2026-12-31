@@ -8,7 +8,6 @@ import {
   Copy,
   CreditCard,
   Crown,
-  DollarSign,
   ExternalLink,
   LayoutTemplate,
   Megaphone,
@@ -18,15 +17,14 @@ import {
   ShoppingBag,
   Store,
   Tag,
-  TrendingUp,
   X,
 } from 'lucide-react';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import {
   getContrastTextColor,
-  getReadableAccentText,
-  hexToRgba,
   isLightHexColor,
 } from '../lib/colorUtils';
+import { useIsDarkClass } from '../lib/theme';
 import {
   COPY,
   formatDateTime,
@@ -35,11 +33,8 @@ import {
   getPending12hRemaining,
   ORDER_STATUS_META,
 } from '../lib/i18n';
-import {
-  formatStoreSubdomain,
-  getPublicStorefrontUrl,
-  getSellerStorefrontUrl,
-} from '../lib/storeUrl';
+import { formatStoreSubdomain, getPublicStorefrontUrl, getSellerStorefrontUrl } from '../lib/storeUrl';
+import { OnboardingChecklist } from './OnboardingChecklist';
 import { useBackLayer } from '../lib/backNavigation';
 import {
   AdminSection,
@@ -207,10 +202,10 @@ export function DashboardView({
   const subdomainPreview = formatStoreSubdomain(store.subdomain, store.name);
   const fullStoreUrl = getPublicStorefrontUrl(store);
   const sellerStorefrontUrl = getSellerStorefrontUrl(store);
-  const brandColor = store.primary_color || '#0F766E';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandContrastText = getContrastTextColor(brandColor);
   const brandIsLight = isLightHexColor(brandColor);
-  const brandAccentText = getReadableAccentText(brandColor);
+  const isDarkTheme = useIsDarkClass();
 
   const handleCopyStoreLink = async () => {
     try {
@@ -267,7 +262,7 @@ export function DashboardView({
     // 7-day buckets for sparklines
     const orderSeries = [0, 0, 0, 0, 0, 0, 0];
     const pendingSeries = [0, 0, 0, 0, 0, 0, 0];
-    const failSeries = [0, 0, 0, 0, 0, 0, 0];
+    const deliveredSeries = [0, 0, 0, 0, 0, 0, 0];
 
     for (const o of orders) {
       const diffDays = Math.floor(
@@ -278,9 +273,7 @@ export function DashboardView({
         const idx = 6 - diffDays;
         orderSeries[idx] += 1;
         if (o.status === 'pending_12h') pendingSeries[idx] += 1;
-        if (o.status === 'cancelled' || o.status === 'returned' || o.status === 'refunded') {
-          failSeries[idx] += 1;
-        }
+        if (o.status === 'delivered') deliveredSeries[idx] += 1;
       }
     }
 
@@ -302,7 +295,7 @@ export function DashboardView({
       lowStockCount,
       orderSeries: orderSeries.some((v) => v > 0) ? orderSeries : [1, 1, 2, 2, 3, 2, 4],
       pendingSeries: pendingSeries.some((v) => v > 0) ? pendingSeries : [1, 2, 1, 2, 1, 1, 2],
-      failSeries: failSeries.some((v) => v > 0) ? failSeries : [1, 1, 2, 1, 1, 0, 1],
+      deliveredSeries: deliveredSeries.some((v) => v > 0) ? deliveredSeries : [1, 2, 2, 3, 2, 4, 4],
       stockSeries,
     };
   }, [orders, products, productMap]);
@@ -314,10 +307,8 @@ export function DashboardView({
     label: string;
     value: string;
     subNote?: string;
+    subNoteClass?: string;
     icon: React.ComponentType<{ className?: string }>;
-    cardClass: string;
-    iconBg: string;
-    accentText: string;
     sparkColor: string;
     sparkValues: number[];
   }> = [
@@ -326,37 +317,43 @@ export function DashboardView({
       label: lang === 'bn' ? 'আজকের অর্ডার' : "Today's Orders",
       value: formatNumber(metrics.todaysOrders, lang),
       subNote: `${formatNumber(orders.length, lang)} ${lang === 'bn' ? 'মোট' : 'total'}`,
+      subNoteClass: 'text-ink-muted',
       icon: ShoppingBag,
-      cardClass:
-        'border-indigo-200/80 dark:border-indigo-900/70 bg-gradient-to-br from-white via-white to-indigo-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 hover:border-indigo-400 hover:shadow-md hover:shadow-indigo-500/12',
-      iconBg: 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300',
-      accentText: 'text-indigo-700 dark:text-indigo-300',
-      sparkColor: '#6366F1',
+      sparkColor: isDarkTheme ? '#818cf8' : '#4f46e5',
       sparkValues: metrics.orderSeries,
     },
     {
       id: 'pending_12h',
       label: lang === 'bn' ? 'পেন্ডিং অর্ডার' : 'Pending',
       value: formatNumber(metrics.pending12hOrders, lang),
+      subNote:
+        metrics.pending12hOrders > 0
+          ? lang === 'bn'
+            ? 'কনফার্মেশনের অপেক্ষায়'
+            : 'Awaiting confirmation'
+          : lang === 'bn'
+            ? 'সব সম্পন্ন'
+            : 'All clear',
+      subNoteClass:
+        metrics.pending12hOrders > 0
+          ? 'text-amber-700 dark:text-amber-400'
+          : 'text-ink-muted',
       icon: Clock,
-      cardClass:
-        'border-amber-200/80 dark:border-amber-900/70 bg-gradient-to-br from-white via-white to-amber-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 hover:border-amber-400 hover:shadow-md hover:shadow-amber-500/12',
-      iconBg: 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300',
-      accentText: 'text-amber-700 dark:text-amber-300',
-      sparkColor: '#D97706',
+      sparkColor: metrics.pending12hOrders > 0 ? '#d97706' : '#71717a',
       sparkValues: metrics.pendingSeries,
     },
     {
       id: 'fulfillment',
-      label: lang === 'bn' ? 'ডেলিভারি / বাতিল' : 'Delivered / Cancelled',
+      label: lang === 'bn' ? 'ডেলিভারি / বাতিল' : 'Fulfillment',
       value: `${formatNumber(metrics.deliveredCount, lang)} / ${formatNumber(metrics.cancelledReturnedCount, lang)}`,
+      subNote:
+        lang === 'bn'
+          ? 'ডেলিভার্ড বনাম বাতিল/রিটার্ন'
+          : 'Delivered vs cancelled',
+      subNoteClass: 'text-ink-muted',
       icon: CheckCircle2,
-      cardClass:
-        'border-rose-200/80 dark:border-rose-900/70 bg-gradient-to-br from-white via-white to-rose-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/40 hover:border-rose-400 hover:shadow-md hover:shadow-rose-500/12',
-      iconBg: 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300',
-      accentText: 'text-rose-700 dark:text-rose-300',
-      sparkColor: '#E11D48',
-      sparkValues: metrics.failSeries,
+      sparkColor: isDarkTheme ? '#34d399' : '#10b981',
+      sparkValues: metrics.deliveredSeries,
     },
     {
       id: 'inventory',
@@ -365,15 +362,17 @@ export function DashboardView({
       subNote:
         metrics.lowStockCount > 0
           ? lang === 'bn'
-            ? `${formatNumber(metrics.lowStockCount, lang)} কম`
-            : `${metrics.lowStockCount} low`
-          : undefined,
+            ? `${formatNumber(metrics.lowStockCount, lang)} কম স্টক`
+            : `${metrics.lowStockCount} low stock`
+          : lang === 'bn'
+            ? 'স্টক ঠিক আছে'
+            : 'Stock healthy',
+      subNoteClass:
+        metrics.lowStockCount > 0
+          ? 'text-amber-700 dark:text-amber-400'
+          : 'text-ink-muted',
       icon: metrics.lowStockCount > 0 ? AlertTriangle : Package,
-      cardClass:
-        'border-cyan-200/80 dark:border-cyan-900/70 bg-gradient-to-br from-white via-white to-cyan-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/40 hover:border-cyan-400 hover:shadow-md hover:shadow-cyan-500/12',
-      iconBg: 'bg-cyan-100 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300',
-      accentText: 'text-cyan-700 dark:text-cyan-300',
-      sparkColor: '#0891B2',
+      sparkColor: metrics.lowStockCount > 0 ? '#d97706' : '#71717a',
       sparkValues: metrics.stockSeries,
     },
   ];
@@ -382,16 +381,16 @@ export function DashboardView({
     <div className="space-y-5">
       {/* Super Admin Dismissible Seller Notice Banner */}
       {showSellerNotice && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 shadow-xs">
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 rounded-xl px-4 py-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-              <Megaphone className="w-4 h-4" />
+            <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+              <Megaphone className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0 space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-amber-900 dark:text-amber-200">
                 {lang === 'bn' ? 'MASTAR এডমিন নোটিশ' : 'MASTAR Notice'}
               </p>
-              <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100 leading-relaxed break-words">
+              <p className="text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed break-words">
                 {sellerNotice}
               </p>
             </div>
@@ -400,20 +399,20 @@ export function DashboardView({
             type="button"
             onClick={handleDismissNotice}
             aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Dismiss notice'}
-            className="w-7 h-7 rounded-lg hover:bg-amber-200/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-md hover:bg-amber-200/60 dark:hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Sleek Store Quick-Card with Logo, Live Dot, 1-Click Copy Link & View Store */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-xs">
+      {/* Compact Store Status Strip */}
+      <div className="bg-surface border border-border rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[var(--shadow-card)]">
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs overflow-hidden ${
-              (store.logo_url && !logoImgFailed) || brandIsLight
-                ? 'border border-slate-200/90 dark:border-slate-700'
+            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 overflow-hidden ${
+              (store.logo_url && !logoImgFailed) || brandIsLight || isDarkTheme
+                ? 'border border-border-strong'
                 : ''
             }`}
             style={{
@@ -430,34 +429,34 @@ export function DashboardView({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <Store className="w-5 h-5" />
+              <Store className="w-4.5 h-4.5" />
             )}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+              <h1 className="font-display text-[16px] sm:text-[18px] font-semibold text-ink tracking-[-0.02em] truncate">
                 {store.name}
               </h1>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900" />
+              <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full bg-emerald-100/85 dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-300 text-[11px] font-medium leading-none">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 {lang === 'bn' ? 'লাইভ' : 'Live'}
               </span>
               {!vipAccount && onOpenSubscription && (
                 <button
                   type="button"
                   onClick={onOpenSubscription}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-medium leading-none transition-colors cursor-pointer ${
                     subSummary.isExpired
-                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60'
+                      ? 'bg-rose-100/85 dark:bg-rose-500/15 text-rose-900 dark:text-rose-300'
                       : subSummary.isExpiringSoon
-                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        ? 'bg-amber-100/85 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300'
+                        : 'bg-surface-hover text-ink-secondary hover:text-ink'
                   }`}
                 >
                   <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                   <span>{subSummary.planName}</span>
                   {subSummary.daysLeft !== null && (
-                    <span className="tabular-nums opacity-85">
+                    <span className="tabular-nums opacity-80">
                       ·{' '}
                       {subSummary.isExpired
                         ? lang === 'bn'
@@ -471,14 +470,12 @@ export function DashboardView({
                 </button>
               )}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono">
-              <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
-                {subdomainPreview}
-              </span>
-              <span className="text-slate-300 dark:text-slate-600 hidden sm:inline" aria-hidden="true">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] font-mono text-ink-muted">
+              <span className="text-ink-secondary truncate">{subdomainPreview}</span>
+              <span className="text-border-strong hidden xl:inline" aria-hidden="true">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 truncate">{fullStoreUrl}</span>
+              <span className="truncate">{fullStoreUrl}</span>
             </div>
           </div>
         </div>
@@ -487,10 +484,10 @@ export function DashboardView({
           <button
             type="button"
             onClick={handleCopyStoreLink}
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl border active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap cursor-pointer flex-1 sm:flex-none ${
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 text-[12px] font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer flex-1 sm:flex-none ${
               copiedLink
-                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 shadow-xs'
-                : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:shadow-xs'
+                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                : 'bg-surface hover:bg-surface-hover text-ink-secondary hover:text-ink border-border'
             }`}
           >
             {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -498,7 +495,7 @@ export function DashboardView({
               {copiedLink
                 ? lang === 'bn'
                   ? 'কপি হয়েছে!'
-                  : 'Copied!'
+                  : 'Copied'
                 : lang === 'bn'
                   ? 'লিংক কপি'
                   : 'Copy Link'}
@@ -513,12 +510,12 @@ export function DashboardView({
             style={{
               backgroundColor: brandColor,
               color: brandContrastText,
-              boxShadow: `0 2px 10px ${hexToRgba(brandColor, 0.28)}`,
-              border: brandIsLight
-                ? `1px solid ${hexToRgba(brandColor, 0.65)}`
-                : '1px solid transparent',
+              border:
+                brandIsLight || isDarkTheme
+                  ? '1px solid var(--border-strong)'
+                  : '1px solid transparent',
             }}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-xl hover:brightness-95 active:scale-[0.96] transition-all duration-150 ease-out whitespace-nowrap cursor-pointer flex-1 sm:flex-none"
+            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 text-[12px] font-medium rounded-lg hover:brightness-95 transition-all whitespace-nowrap cursor-pointer flex-1 sm:flex-none"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{lang === 'bn' ? 'দোকান দেখুন' : 'View Store'}</span>
@@ -526,94 +523,110 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Core 3 Business Numbers: Total Sales, Product Cost, Actual Net Profit */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+      {!loading && (
+        <OnboardingChecklist
+          store={store}
+          products={products}
+          lang={lang}
+          onNavigate={onNavigate}
+        />
+      )}
+
+      {/* Unified Polaris-style 3-Column Financial Metric Bar */}
+      <div className="bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
         <button
           type="button"
           onClick={() => setActiveReport('revenue')}
-          className="text-left border border-emerald-200/90 dark:border-emerald-900/70 bg-gradient-to-br from-white via-white to-emerald-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/40 hover:border-emerald-400 hover:shadow-md active:scale-[0.97] transition-all duration-150 rounded-2xl p-3.5 sm:p-4 cursor-pointer flex items-center justify-between gap-3"
+          className="text-left p-4 sm:p-5 hover:bg-surface-subtle transition-colors cursor-pointer space-y-1.5"
         >
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-              {lang === 'bn' ? 'মোট বিক্রি (Total Sales)' : 'Total Sales'}
+          <p className="text-[12px] font-medium text-ink-muted">
+            {lang === 'bn' ? 'মোট বিক্রি (Total Sales)' : 'Total Sales'}
+          </p>
+          {loading ? (
+            <div className="h-8 w-28 bg-surface-hover rounded animate-pulse" />
+          ) : (
+            <p className="font-display text-2xl sm:text-[26px] font-semibold text-ink tabular-nums tracking-[-0.025em] truncate">
+              {formatTaka(metrics.totalSales, lang)}
             </p>
-            {loading ? (
-              <div className="h-7 w-24 bg-slate-200/70 dark:bg-slate-800 rounded animate-pulse" />
-            ) : (
-              <p className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate">
-                {formatTaka(metrics.totalSales, lang)}
-              </p>
-            )}
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {lang === 'bn' ? 'মোট বিক্রি করা টাকা' : 'Total sales amount'}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-            <DollarSign className="w-5 h-5" />
-          </div>
+          )}
+          <p className="text-[11px] text-ink-muted">
+            {lang === 'bn' ? 'মোট বিক্রি করা টাকা' : 'Gross sales from active orders'}
+          </p>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveReport('profit')}
-          className="text-left border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md active:scale-[0.97] transition-all duration-150 rounded-2xl p-3.5 sm:p-4 cursor-pointer flex items-center justify-between gap-3"
+          className="text-left p-4 sm:p-5 hover:bg-surface-subtle transition-colors cursor-pointer space-y-1.5"
         >
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {lang === 'bn' ? 'প্রোডাক্ট খরচ (Product Cost)' : 'Product Cost'}
+          <p className="text-[12px] font-medium text-ink-muted">
+            {lang === 'bn' ? 'প্রোডাক্ট খরচ (Product Cost)' : 'Product Cost'}
+          </p>
+          {loading ? (
+            <div className="h-8 w-28 bg-surface-hover rounded animate-pulse" />
+          ) : (
+            <p className="font-display text-2xl sm:text-[26px] font-semibold text-ink-secondary tabular-nums tracking-[-0.025em] truncate">
+              {formatTaka(metrics.totalCost, lang)}
             </p>
-            {loading ? (
-              <div className="h-7 w-24 bg-slate-200/70 dark:bg-slate-800 rounded animate-pulse" />
-            ) : (
-              <p className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate">
-                {formatTaka(metrics.totalCost, lang)}
-              </p>
-            )}
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {lang === 'bn' ? 'প্রোডাক্টের মোট কেনা খরচ' : 'Total cost of sold items'}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-            <Package className="w-5 h-5" />
-          </div>
+          )}
+          <p className="text-[11px] text-ink-muted">
+            {lang === 'bn' ? 'প্রোডাক্টের মোট কেনা খরচ' : 'Estimated cost of sold items'}
+          </p>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveReport('profit')}
-          className="text-left border border-violet-200/90 dark:border-violet-900/70 bg-gradient-to-br from-white via-white to-violet-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-violet-950/40 hover:border-violet-400 hover:shadow-md active:scale-[0.97] transition-all duration-150 rounded-2xl p-3.5 sm:p-4 cursor-pointer flex items-center justify-between gap-3"
+          className="text-left p-4 sm:p-5 hover:bg-surface-subtle transition-colors cursor-pointer space-y-1.5"
         >
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-semibold text-violet-800 dark:text-violet-300">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-medium text-ink-muted">
               {lang === 'bn' ? 'নিট লাভ (সব বাদে)' : 'Net Profit'}
             </p>
-            {loading ? (
-              <div className="h-7 w-24 bg-slate-200/70 dark:bg-slate-800 rounded animate-pulse" />
-            ) : (
-              <p
-                className={`font-display text-xl sm:text-2xl font-bold tabular-nums truncate ${
+            {!loading && (
+              <span
+                className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-[10px] font-medium leading-none ${
                   metrics.actualNetProfit >= 0
-                    ? 'text-violet-900 dark:text-violet-200'
-                    : 'text-rose-700 dark:text-rose-400'
+                    ? 'bg-emerald-100/85 dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-300'
+                    : 'bg-rose-100/85 dark:bg-rose-500/15 text-rose-900 dark:text-rose-300'
                 }`}
               >
-                {formatTaka(metrics.actualNetProfit, lang)}
-              </p>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    metrics.actualNetProfit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+                {metrics.actualNetProfit >= 0
+                  ? lang === 'bn'
+                    ? 'লাভ'
+                    : 'Positive'
+                  : lang === 'bn'
+                    ? 'ক্ষতি'
+                    : 'Loss'}
+              </span>
             )}
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {lang === 'bn'
-                ? 'বিক্রি − খরচ − ডিসকাউন্ট'
-                : 'Sales − Cost − Discounts'}
+          </div>
+          {loading ? (
+            <div className="h-8 w-28 bg-surface-hover rounded animate-pulse" />
+          ) : (
+            <p
+              className={`font-display text-2xl sm:text-[26px] font-semibold tabular-nums tracking-[-0.025em] truncate ${
+                metrics.actualNetProfit >= 0
+                  ? 'text-ink'
+                  : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {formatTaka(metrics.actualNetProfit, lang)}
             </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
+          )}
+          <p className="text-[11px] text-ink-muted">
+            {lang === 'bn' ? 'বিক্রি − খরচ − ডিসকাউন্ট' : 'Sales − Cost − Discounts'}
+          </p>
         </button>
       </div>
 
-      {/* Operational KPI Cards with Mini-Sparklines */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+      {/* Operational KPI Cards — Calm neutral hairline elevation */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -621,33 +634,31 @@ export function DashboardView({
               key={card.id}
               type="button"
               onClick={() => setActiveReport(card.id)}
-              className={`group text-left border rounded-2xl p-3 sm:p-4 shadow-xs hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer flex flex-col justify-between gap-2.5 min-h-[96px] ${card.cardClass}`}
+              className="group text-left bg-surface border border-border hover:border-border-strong rounded-xl p-3.5 sm:p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between gap-3 min-h-[100px]"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <span className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-md bg-surface-subtle border border-border-subtle text-ink-secondary flex items-center justify-center shrink-0">
+                    <Icon className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="text-[12px] font-medium text-ink-secondary leading-tight">
                     {card.label}
                   </span>
                 </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="hidden sm:block w-3.5 h-3.5 text-ink-muted opacity-0 group-hover:opacity-100 shrink-0 transition-opacity" />
               </div>
 
               <div className="flex items-end justify-between gap-2">
                 <div className="min-w-0">
                   {loading ? (
-                    <div className="h-6 w-16 bg-slate-200/70 dark:bg-slate-800 rounded animate-pulse" />
+                    <div className="h-6 w-14 bg-surface-hover rounded animate-pulse" />
                   ) : (
                     <>
-                      <p className="font-display text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums leading-none truncate">
+                      <p className="font-display text-xl sm:text-2xl font-semibold text-ink tabular-nums leading-none tracking-[-0.02em] truncate">
                         {card.value}
                       </p>
                       {card.subNote && (
-                        <p className={`text-[10px] sm:text-[11px] font-semibold mt-1 ${card.accentText}`}>
+                        <p className={`text-[11px] mt-1.5 leading-snug ${card.subNoteClass || 'text-ink-muted'}`}>
                           {card.subNote}
                         </p>
                       )}
@@ -656,11 +667,13 @@ export function DashboardView({
                 </div>
 
                 {!loading && (
-                  <MiniSparkline
-                    id={card.id}
-                    values={card.sparkValues}
-                    color={card.sparkColor}
-                  />
+                  <div className="hidden sm:block shrink-0">
+                    <MiniSparkline
+                      id={card.id}
+                      values={card.sparkValues}
+                      color={card.sparkColor}
+                    />
+                  </div>
                 )}
               </div>
             </button>
@@ -668,19 +681,18 @@ export function DashboardView({
         })}
       </div>
 
-      {/* Bottom 2-Column Section: Recent Orders + Clean Icon Quick Actions */}
+      {/* Bottom 2-Column Section: Recent Orders Table + Neutral Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Recent Orders */}
-        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+        <div className="lg:col-span-8 bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-border-subtle flex items-center justify-between gap-2">
+            <h2 className="font-display text-[14px] font-semibold text-ink tracking-[-0.01em]">
               {t.dashboard.recentOrders}
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('orders')}
-              style={{ color: brandAccentText }}
-              className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-80 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-ink-secondary hover:text-ink whitespace-nowrap cursor-pointer"
             >
               <span>{t.dashboard.viewAllOrders}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -690,167 +702,186 @@ export function DashboardView({
           {loading ? (
             <div className="p-4 space-y-2.5">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-12 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
+                <div key={i} className="h-12 bg-surface-hover rounded-lg animate-pulse" />
               ))}
             </div>
           ) : recentOrders.length === 0 ? (
-            <div className="p-8 text-center space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
-                <ShoppingBag className="w-5 h-5" />
+            <div className="p-10 text-center space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-surface-subtle border border-border text-ink-muted flex items-center justify-center mx-auto">
+                <ShoppingBag className="w-4 h-4" />
               </div>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <p className="text-[13px] font-medium text-ink">
                 {t.dashboard.noOrdersYet}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+              <p className="text-[12px] text-ink-muted max-w-xs mx-auto">
                 {t.dashboard.noOrdersHint}
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {recentOrders.map((order) => {
-                const statusMeta =
-                  ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending_12h;
-                const pendingInfo =
-                  order.status === 'pending_12h' && store.free_cancel_enabled !== false
-                    ? getPending12hRemaining(
-                        order.created_at,
-                        lang,
-                        nowMs,
-                        store.free_cancel_hours ?? 12
-                      )
-                    : null;
-                return (
-                  <div
-                    key={order.id}
-                    className="px-4 sm:px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3"
-                  >
+            <div className="overflow-x-auto">
+              {/* Desktop column headers */}
+              <div className="hidden sm:grid grid-cols-12 gap-3 px-5 py-2.5 bg-surface-subtle border-b border-border-subtle text-[11px] font-medium text-ink-muted">
+                <span className="col-span-4">{lang === 'bn' ? 'অর্ডার / কাস্টমার' : 'Order'}</span>
+                <span className="col-span-3">{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</span>
+                <span className="col-span-2">{lang === 'bn' ? 'পেমেন্ট' : 'Payment'}</span>
+                <span className="col-span-3 text-right">{lang === 'bn' ? 'মোট টাকা' : 'Total'}</span>
+              </div>
+
+              <div className="divide-y divide-border-subtle">
+                {recentOrders.map((order) => {
+                  const statusMeta =
+                    ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending_12h;
+                  const isDimmedAmount =
+                    order.status === 'cancelled' ||
+                    order.status === 'returned' ||
+                    order.status === 'refunded';
+                  const pendingInfo =
+                    order.status === 'pending_12h' && store.free_cancel_enabled !== false
+                      ? getPending12hRemaining(
+                          order.created_at,
+                          lang,
+                          nowMs,
+                          store.free_cancel_hours ?? 12
+                        )
+                      : null;
+
+                  return (
                     <button
+                      key={order.id}
                       type="button"
                       onClick={() => onNavigate('orders')}
-                      className="min-w-0 flex-1 text-left space-y-0.5 cursor-pointer"
+                      className="w-full text-left px-4 sm:px-5 py-3 hover:bg-surface-subtle transition-colors grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-center cursor-pointer"
                     >
-                      <div className="flex items-center gap-2 text-sm flex-wrap">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {order.customer_name}
-                        </span>
-                        <span className="text-xs font-mono text-slate-400 dark:text-slate-500">
-                          #{order.order_number || order.id.slice(0, 8)}
-                        </span>
+                      <div className="sm:col-span-4 min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[13px] font-medium text-ink truncate">
+                            {order.customer_name}
+                          </span>
+                          <span className="text-[11px] font-mono text-ink-muted shrink-0">
+                            #{order.order_number || order.id.slice(0, 8)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-ink-muted tabular-nums">
+                          {formatDateTime(order.created_at, lang)}
+                        </p>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
-                        <span className="tabular-nums">{formatDateTime(order.created_at, lang)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+
+                      <div className="sm:col-span-3 flex flex-row sm:flex-col items-center sm:items-start gap-2 sm:gap-1 min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full text-[11px] font-medium leading-none whitespace-nowrap shrink-0 ${statusMeta.colorClass}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusMeta.dotColor}`} />
                           {lang === 'bn' ? statusMeta.bn : statusMeta.en}
                         </span>
                         {pendingInfo && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-amber-700 dark:text-amber-400 font-mono font-medium tabular-nums">
-                              {pendingInfo.label}
-                            </span>
-                          </>
+                          <span
+                            title={pendingInfo.label}
+                            className={`inline-flex items-center gap-1 text-[10px] font-mono font-medium tabular-nums leading-none whitespace-nowrap ${
+                              pendingInfo.isUrgent
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            <Clock className="w-2.5 h-2.5 shrink-0" />
+                            <span>{pendingInfo.compactLabel}</span>
+                          </span>
                         )}
                       </div>
-                    </button>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="text-right">
-                        <p className="text-sm font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                          {formatTaka(order.total_amount, lang)}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 uppercase">
+                      <div className="hidden sm:block sm:col-span-2">
+                        <span className="text-[11px] font-medium uppercase text-ink-muted">
                           {order.payment_method === 'cod' ? 'COD' : order.payment_method}
-                        </p>
+                        </span>
                       </div>
-                    </div>
-                  </div>
-                );
-              })}
+
+                      <div className="sm:col-span-3 flex sm:block items-center justify-between sm:text-right">
+                        <span className="sm:hidden text-[11px] uppercase text-ink-muted">
+                          {order.payment_method === 'cod' ? 'COD' : order.payment_method}
+                        </span>
+                        <span
+                          className={`text-[13px] font-mono font-semibold tabular-nums ${
+                            isDimmedAmount ? 'text-ink-muted line-through' : 'text-ink'
+                          }`}
+                        >
+                          {formatTaka(order.total_amount, lang)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
 
-        {/* Quick Store Setup Shortcuts */}
-        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
-            {t.dashboard.quickActions}
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('products')}
-              className="p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/70 bg-indigo-50/40 dark:bg-indigo-950/30 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:border-indigo-300 dark:hover:border-indigo-700 hover:-translate-y-0.5 hover:shadow-md hover:shadow-indigo-500/10 active:translate-y-0 active:scale-[0.96] transition-all duration-150 ease-out text-left space-y-2 cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
-                <Plus className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {lang === 'bn' ? 'পণ্য যোগ করুন' : 'Add Product'}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('coupons')}
-              className="p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/70 bg-emerald-50/40 dark:bg-emerald-950/30 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:border-emerald-300 dark:hover:border-emerald-700 hover:-translate-y-0.5 hover:shadow-md hover:shadow-emerald-500/10 active:translate-y-0 active:scale-[0.96] transition-all duration-150 ease-out text-left space-y-2 cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                <Tag className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {lang === 'bn' ? 'প্রোমো কোড' : 'Promo Codes'}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('payments')}
-              className="p-3 rounded-xl border border-amber-100 dark:border-amber-900/70 bg-amber-50/40 dark:bg-amber-950/30 hover:bg-amber-50 dark:hover:bg-amber-950/50 hover:border-amber-300 dark:hover:border-amber-700 hover:-translate-y-0.5 hover:shadow-md hover:shadow-amber-500/10 active:translate-y-0 active:scale-[0.96] transition-all duration-150 ease-out text-left space-y-2 cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 flex items-center justify-center">
-                <CreditCard className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {lang === 'bn' ? 'পেমেন্ট সেটআপ' : 'Payments'}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('design')}
-              className="p-3 rounded-xl border border-violet-100 dark:border-violet-900/70 bg-violet-50/40 dark:bg-violet-950/30 hover:bg-violet-50 dark:hover:bg-violet-950/50 hover:border-violet-300 dark:hover:border-violet-700 hover:-translate-y-0.5 hover:shadow-md hover:shadow-violet-500/10 active:translate-y-0 active:scale-[0.96] transition-all duration-150 ease-out text-left space-y-2 cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-lg bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 flex items-center justify-center">
-                <Palette className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {lang === 'bn' ? 'দোকান ডিজাইন' : 'Store Design'}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('landing_pages')}
-              className="col-span-2 p-3 rounded-xl border border-teal-100 dark:border-teal-900/70 bg-teal-50/40 dark:bg-teal-950/30 hover:bg-teal-50 dark:hover:bg-teal-950/50 hover:border-teal-300 dark:hover:border-teal-700 hover:-translate-y-0.5 hover:shadow-md hover:shadow-teal-500/10 active:translate-y-0 active:scale-[0.96] transition-all duration-150 ease-out text-left flex items-center justify-between gap-3 cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-teal-100 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
-                  <LayoutTemplate className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                    {lang === 'bn' ? 'ল্যান্ডিং পেজ' : 'Landing Page'}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {lang === 'bn'
-                      ? 'সিঙ্গেল প্রোডাক্ট অফার পেজ তৈরি করুন'
-                      : 'Build high-converting offer pages'}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-            </button>
+        {/* Quick Actions Panel — Clean neutral interactive rows */}
+        <div className="lg:col-span-4 bg-surface border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-border-subtle">
+            <h2 className="font-display text-[14px] font-semibold text-ink tracking-[-0.01em]">
+              {t.dashboard.quickActions}
+            </h2>
+          </div>
+          <div className="divide-y divide-border-subtle">
+            {[
+              {
+                id: 'products' as AdminSection,
+                label: lang === 'bn' ? 'পণ্য যোগ করুন' : 'Add Product',
+                desc: lang === 'bn' ? 'নতুন পণ্য ও স্টক যুক্ত করুন' : 'Create listing & inventory',
+                icon: Plus,
+              },
+              {
+                id: 'coupons' as AdminSection,
+                label: lang === 'bn' ? 'প্রোমো কোড' : 'Promo Codes',
+                desc: lang === 'bn' ? 'ডিসকাউন্ট ও কুপন অফার' : 'Manage discounts & offers',
+                icon: Tag,
+              },
+              {
+                id: 'payments' as AdminSection,
+                label: lang === 'bn' ? 'পেমেন্ট সেটআপ' : 'Payments & Delivery',
+                desc: lang === 'bn' ? 'বিকাশ, নগদ ও ডেলিভারি চার্জ' : 'bKash, Nagad & shipping',
+                icon: CreditCard,
+              },
+              {
+                id: 'design' as AdminSection,
+                label: lang === 'bn' ? 'দোকান ডিজাইন' : 'Store Design',
+                desc: lang === 'bn' ? 'থিম, রঙ ও ব্যানার সাজান' : 'Theme, brand color & banners',
+                icon: Palette,
+              },
+              {
+                id: 'landing_pages' as AdminSection,
+                label: lang === 'bn' ? 'ল্যান্ডিং পেজ' : 'Landing Pages',
+                desc:
+                  lang === 'bn'
+                    ? 'সিঙ্গেল প্রোডাক্ট অফার পেজ'
+                    : 'High-converting offer pages',
+                icon: LayoutTemplate,
+              },
+            ].map((action) => {
+              const Icon = action.icon;
+              return (
+                <button
+                  key={action.id}
+                  type="button"
+                  onClick={() => onNavigate(action.id)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-surface-subtle transition-colors cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-surface-subtle border border-border-subtle text-ink-secondary group-hover:text-ink group-hover:border-border flex items-center justify-center shrink-0 transition-colors">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-ink truncate">
+                        {action.label}
+                      </p>
+                      <p className="text-[11px] text-ink-muted truncate">
+                        {action.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { formatDateTime, formatNumber, formatTaka } from '../lib/i18n';
 import { formatStoreSubdomain } from '../lib/storeUrl';
@@ -1040,7 +1041,7 @@ export function CreateManualOrderScreen({
 
   if (!open) return null;
 
-  const brandColor = store?.primary_color || '#F85606';
+  const brandColor = store?.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandText = getContrastTextColor(brandColor);
   const brandBorderStyle = { borderColor: hexToRgba(brandColor, 0.36) };
   const brandTintBg = hexToRgba(brandColor, 0.08);
@@ -1493,10 +1494,10 @@ export function CreateManualOrderScreen({
                 <button
                   type="button"
                   onClick={() => setDeliveryOpen((v) => !v)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-teal-50/30 dark:hover:bg-teal-950/20 transition-colors cursor-pointer"
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 dark:bg-teal-950/40">
+                    <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 dark:bg-indigo-950/40">
                       <Truck className="w-4.5 h-4.5" />
                     </span>
                     <div className="text-left min-w-0">
@@ -1509,7 +1510,7 @@ export function CreateManualOrderScreen({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-xs font-bold text-teal-700 tabular-nums dark:text-teal-400">
+                    <span className="font-mono text-xs font-bold text-indigo-700 tabular-nums dark:text-indigo-400">
                       {deliveryCharge > 0
                         ? formatMoney2(deliveryCharge, lang)
                         : lang === 'bn'
@@ -1540,7 +1541,7 @@ export function CreateManualOrderScreen({
                           label: opt.label,
                         }))}
                         onChange={handleDeliveryZoneChange}
-                        buttonClassName="min-h-[42px] bg-teal-50/30 border-teal-200/80 dark:bg-slate-800/50 dark:border-slate-700"
+                        buttonClassName="min-h-[42px] bg-indigo-50/30 border-indigo-200/80 dark:bg-slate-800/50 dark:border-slate-700"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1555,7 +1556,7 @@ export function CreateManualOrderScreen({
                         inputMode="decimal"
                         value={deliveryChargeInput}
                         onChange={(e) => setDeliveryChargeInput(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-teal-50/30 border border-teal-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-teal-500 dark:bg-slate-800/50 dark:border-slate-700 dark:focus:bg-slate-900"
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-indigo-50/30 border border-indigo-200/80 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 dark:bg-slate-800/50 dark:border-slate-700 dark:focus:bg-slate-900"
                       />
                     </div>
                   </div>

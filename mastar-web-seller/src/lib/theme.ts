@@ -31,6 +31,10 @@ export function applySellerTheme(mode: SellerThemeMode): boolean {
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = isDark ? 'dark' : 'light';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#09090b' : '#f6f6f7');
+    }
   }
   return isDark;
 }
@@ -86,4 +90,26 @@ export function useSellerTheme(): {
   }, []);
 
   return { themeMode, isDark, setThemeMode };
+}
+
+/**
+ * Lightweight hook to reactively read whether `.dark` is active on `<html>`.
+ */
+export function useIsDarkClass(): boolean {
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains('dark'));
+    sync();
+    if (typeof MutationObserver === 'undefined') return;
+    const obs = new MutationObserver(sync);
+    obs.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
+  return isDark;
 }

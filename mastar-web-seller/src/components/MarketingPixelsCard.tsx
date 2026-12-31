@@ -145,7 +145,7 @@ export function MarketingPixelsCard({
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-200 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{isBn ? 'সেটিংসে ফিরুন' : 'Back to Settings'}</span>
@@ -179,7 +179,7 @@ export function MarketingPixelsCard({
                   })
                 }
                 placeholder={placeholders?.fb_pixel_id || '123456789012345'}
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.fb_pixel_id.trim().length > 0 && !metaValid ? (
                 <p className="text-[11px] text-amber-700 font-medium">
@@ -221,7 +221,7 @@ export function MarketingPixelsCard({
                   })
                 }
                 placeholder={placeholders?.tiktok_pixel_id || 'C9XXXXXXXXXXXXXX'}
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.tiktok_pixel_id.trim().length > 0 && !tiktokValid ? (
                 <p className="text-[11px] text-amber-700 font-medium">
@@ -262,7 +262,7 @@ export function MarketingPixelsCard({
                   })
                 }
                 placeholder={placeholders?.ga4_measurement_id || 'G-XXXXXXXXXX'}
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.ga4_measurement_id.trim().length > 0 && !ga4Valid ? (
                 <p className="text-[11px] text-amber-700 font-medium">
@@ -303,7 +303,7 @@ export function MarketingPixelsCard({
                   })
                 }
                 placeholder={placeholders?.gtm_container_id || 'GTM-XXXXXXX'}
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.gtm_container_id.trim().length > 0 && !gtmValid ? (
                 <p className="text-[11px] text-amber-700 font-medium">
@@ -350,7 +350,7 @@ export function MarketingPixelsCard({
                   placeholders?.custom_pixel_code ||
                   '<script>\n  // Snapchat Pixel, Pinterest Tag, Microsoft Clarity, etc.\n</script>'
                 }
-                className="w-full px-3.5 py-2.5 text-xs font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 resize-y"
+                className="w-full px-3.5 py-2.5 text-xs font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 resize-y"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isBn

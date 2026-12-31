@@ -334,7 +334,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
       labelEn: 'Mark Refunded',
       labelBn: 'রিফান্ড সম্পন্ন',
       icon: <Wallet className="w-4 h-4 shrink-0" />,
-      activeClass: 'border-teal-600 bg-teal-50 text-teal-950 dark:bg-teal-950/40 dark:text-teal-200',
+      activeClass: 'border-indigo-600 bg-indigo-50 text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-200',
     },
     {
       id: 'rejected',
@@ -351,7 +351,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
       : decision === 'need_info'
         ? 'bg-amber-600 hover:bg-amber-700 text-white'
         : decision === 'refunded'
-          ? 'bg-teal-700 hover:bg-teal-800 text-white'
+          ? 'bg-indigo-700 hover:bg-indigo-800 text-white'
           : 'bg-rose-600 hover:bg-rose-700 text-white';
 
   return createPortal(
@@ -439,7 +439,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
 
               {(request?.refund_method || request?.refund_account) && (
                 <div className="flex items-center gap-2 text-xs text-slate-700 pt-1 border-t border-slate-200/70 dark:text-slate-300">
-                  <CreditCard className="w-3.5 h-3.5 text-teal-700 shrink-0 dark:text-teal-400" />
+                  <CreditCard className="w-3.5 h-3.5 text-indigo-700 shrink-0 dark:text-indigo-400" />
                   <span className="font-medium">
                     {lang === 'bn' ? 'রিফান্ড অ্যাকাউন্ট:' : 'Refund Account:'}
                   </span>
@@ -456,7 +456,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                       key={`sheet-photo-${idx}`}
                       type="button"
                       onClick={() => onZoomPhoto(url)}
-                      className="group relative w-14 h-14 rounded-lg border border-slate-200 bg-white overflow-hidden cursor-pointer hover:border-teal-500 transition-colors dark:border-slate-700 dark:bg-slate-900"
+                      className="group relative w-14 h-14 rounded-lg border border-slate-200 bg-white overflow-hidden cursor-pointer hover:border-indigo-500 transition-colors dark:border-slate-700 dark:bg-slate-900"
                       aria-label={lang === 'bn' ? 'ছবি বড় করে দেখুন' : 'Zoom photo'}
                     >
                       <ResilientProductImage
@@ -595,7 +595,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                       setValidationMsg(null);
                     }}
                     placeholder="e.g. 850"
-                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold tabular-nums border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900"
+                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold tabular-nums border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-600 dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
 
@@ -638,7 +638,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                         ? 'যেমন: BKA89X23Q'
                         : 'e.g., BKA89X23Q'
                   }
-                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-600 dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
 
@@ -659,7 +659,7 @@ export const ReturnReviewSheet: React.FC<ReturnReviewSheetProps> = ({
                       ? 'যেমন: আপনার বিকাশ নম্বরে টাকা পাঠানো হয়েছে'
                       : 'e.g., Sent to your bKash account'
                   }
-                  className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-600 dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
             </div>

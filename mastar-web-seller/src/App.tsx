@@ -4,7 +4,6 @@ import { AlertCircle, BellRing, RefreshCw, X } from 'lucide-react';
 import { AccountProfileView } from './components/AccountProfileView';
 import { AppShell } from './components/AppShell';
 import { AuthScreen } from './components/AuthScreen';
-import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
 import { HelpSupportView } from './components/HelpSupportView';
 import {
@@ -49,11 +48,6 @@ import {
   resolveLoadingAccentColor,
 } from './lib/branding';
 import { getContrastTextColor, hexToRgba } from './lib/colorUtils';
-import {
-  clearStoreDemoData,
-  hasAnyDemoRecords,
-  seedStoreDemoData,
-} from './lib/demoData';
 import { formatTaka, serializeStoreCategories } from './lib/i18n';
 import {
   BrowserNotificationState,
@@ -143,6 +137,16 @@ export default function App() {
   const { canGoBack, pushLayer, removeLayer, stepBack, resetToRoot } = useBackNav();
 
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
+  const lastQuickJumpIdRef = useRef(0);
+  const [orderQuickJump, setOrderQuickJump] = useState<{
+    query: string;
+    orderId?: string;
+    nonce: number;
+  } | null>(null);
+  const [productQuickJump, setProductQuickJump] = useState<{
+    query: string;
+    nonce: number;
+  } | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [platformTermsOpen, setPlatformTermsOpen] = useState(false);
@@ -173,8 +177,6 @@ export default function App() {
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
-  const [demoBusy, setDemoBusy] = useState(false);
-  const [clearDemoConfirmOpen, setClearDemoConfirmOpen] = useState(false);
 
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(
     DEFAULT_NOTIFICATION_PREFS
@@ -197,9 +199,6 @@ export default function App() {
   const langRef = useRef<Language>(lang);
   const moreLayerTokenRef = useRef<string>('');
 
-  useBackLayer(clearDemoConfirmOpen, () => setClearDemoConfirmOpen(false), {
-    modalKey: 'clear-demo-confirm',
-  });
   useBackLayer(bellOpen, () => setBellOpen(false), { bellOpen: true });
 
   useEffect(() => {
@@ -291,13 +290,40 @@ export default function App() {
       setMobileMoreOpen(false);
       setSubscriptionModalOpen(false);
       setPlatformTermsOpen(false);
-      setClearDemoConfirmOpen(false);
       moreLayerTokenRef.current = '';
       resetToRoot();
       setActiveSection(next);
     },
     [resetToRoot]
   );
+
+  const handleSelectOrderFromCommand = useCallback(
+    (order: OrderRecord) => {
+      const cleanCode = String(order.order_number || order.order_code || order.id.slice(0, 8)).replace(/^#/, '');
+      handleJumpToSection('orders');
+      lastQuickJumpIdRef.current += 1;
+      setOrderQuickJump({ query: cleanCode, orderId: order.id, nonce: lastQuickJumpIdRef.current });
+    },
+    [handleJumpToSection]
+  );
+
+  const handleSelectProductFromCommand = useCallback(
+    (product: ProductRecord) => {
+      const query = (product.sku && product.sku.trim()) || product.title;
+      handleJumpToSection('products');
+      lastQuickJumpIdRef.current += 1;
+      setProductQuickJump({ query, nonce: lastQuickJumpIdRef.current });
+    },
+    [handleJumpToSection]
+  );
+
+  const handleConsumeOrderQuickJump = useCallback(() => {
+    setOrderQuickJump(null);
+  }, []);
+
+  const handleConsumeProductQuickJump = useCallback(() => {
+    setProductQuickJump(null);
+  }, []);
 
   /**
    * Deeper drill-down navigation from Dashboard quick actions / in-page links
@@ -1494,106 +1520,20 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
-  const handleLoadDemoData = async () => {
-    if (!store?.id || demoBusy) return;
-    setDemoBusy(true);
-    try {
-      const seeded = await seedStoreDemoData(store.id);
-
-      seeded.orders.forEach((o) => knownOrderIdsRef.current.add(o.id));
-      seeded.reviews.forEach((r) => knownReviewIdsRef.current.add(r.id));
-
-      setProducts((prev) => {
-        const existingIds = new Set(prev.map((p) => p.id));
-        const fresh = seeded.products.filter((p) => !existingIds.has(p.id));
-        return [...fresh, ...prev];
-      });
-      setOrders((prev) => {
-        const existingIds = new Set(prev.map((o) => o.id));
-        const fresh = seeded.orders.filter((o) => !existingIds.has(o.id));
-        return [...fresh, ...prev].sort(
-          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-      });
-      setReviews((prev) => {
-        const existingIds = new Set(prev.map((r) => r.id));
-        const fresh = seeded.reviews.filter((r) => !existingIds.has(r.id));
-        return [...fresh, ...prev].sort(
-          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-      });
-
-      emitLiveAlert(
-        'daily_summary',
-        lang === 'bn' ? 'ডেমো ডেটা সফলভাবে লোড হয়েছে' : 'Demo Data Loaded',
-        lang === 'bn'
-          ? `${seeded.products.length}টি পণ্য, ${seeded.orders.length}টি অর্ডার এবং ${seeded.reviews.length}টি রিভিউ যোগ করা হয়েছে।`
-          : `Added ${seeded.products.length} products, ${seeded.orders.length} orders, and ${seeded.reviews.length} reviews.`,
-        { force: true }
-      );
-    } catch (err) {
-      emitLiveAlert(
-        'daily_summary',
-        lang === 'bn' ? 'ডেমো ডেটা লোড করা যায়নি' : 'Could not load demo data',
-        formatSupabaseError(err, lang),
-        { force: true, skipAddToList: true }
-      );
-    } finally {
-      setDemoBusy(false);
-    }
-  };
-
-  const handleConfirmClearDemoData = async () => {
-    if (!store?.id || demoBusy) return;
-    setDemoBusy(true);
-    try {
-      const { deletedProductIds, deletedOrderIds, deletedReviewIds } = await clearStoreDemoData(
-        store.id,
-        products,
-        orders,
-        reviews
-      );
-
-      setProducts((prev) => prev.filter((p) => !deletedProductIds.has(p.id)));
-      setOrders((prev) => prev.filter((o) => !deletedOrderIds.has(o.id)));
-      setReviews((prev) => prev.filter((r) => !deletedReviewIds.has(r.id)));
-      setClearDemoConfirmOpen(false);
-      void loadStoreData(store.id);
-
-      emitLiveAlert(
-        'daily_summary',
-        lang === 'bn' ? 'ডেমো ডেটা মুছে ফেলা হয়েছে' : 'Demo Data Cleared',
-        lang === 'bn'
-          ? `${deletedProductIds.size}টি ডেমো পণ্য, ${deletedOrderIds.size}টি অর্ডার ও ${deletedReviewIds.size}টি রিভিউ মুছে ফেলা হয়েছে।`
-          : `Removed ${deletedProductIds.size} demo products, ${deletedOrderIds.size} orders, and ${deletedReviewIds.size} reviews.`,
-        { force: true, skipAddToList: true }
-      );
-    } catch (err) {
-      emitLiveAlert(
-        'daily_summary',
-        lang === 'bn' ? 'ডেমো ডেটা মুছা যায়নি' : 'Could not clear demo data',
-        formatSupabaseError(err, lang),
-        { force: true, skipAddToList: true }
-      );
-    } finally {
-      setDemoBusy(false);
-    }
-  };
-
   // Floating Top Live Toast Alert (renders smoothly above both Admin Panel, Modals & Live Storefront)
   const toastNode = activeToast ? (
     <div
       role={activeToast.variant === 'error' ? 'alert' : 'status'}
       aria-live={activeToast.variant === 'error' ? 'assertive' : 'polite'}
-      className={`fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[80] text-white rounded-xl shadow-2xl border p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-200 ${
+      className={`fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[80] rounded-xl shadow-[var(--shadow-popover)] border p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-200 ${
         activeToast.variant === 'error'
-          ? 'bg-rose-950 border-rose-500/70'
-          : 'bg-slate-900 border-slate-700/80'
+          ? 'bg-rose-950 text-white border-rose-500/60'
+          : 'bg-cta-bg text-cta-fg border-border-strong'
       }`}
     >
       <div
         className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0 ${
-          activeToast.variant === 'error' ? 'bg-rose-600' : 'bg-teal-600'
+          activeToast.variant === 'error' ? 'bg-rose-600' : 'bg-accent'
         }`}
       >
         {activeToast.variant === 'error' ? (
@@ -1603,10 +1543,10 @@ export default function App() {
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-xs font-bold text-white leading-snug">{activeToast.title}</p>
+        <p className="text-xs font-semibold leading-snug">{activeToast.title}</p>
         <p
           className={`text-xs leading-relaxed ${
-            activeToast.variant === 'error' ? 'text-rose-100' : 'text-slate-300'
+            activeToast.variant === 'error' ? 'text-rose-100' : 'opacity-80'
           }`}
         >
           {activeToast.message}
@@ -1619,7 +1559,7 @@ export default function App() {
         className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 cursor-pointer ${
           activeToast.variant === 'error'
             ? 'text-rose-200 hover:text-white hover:bg-rose-900'
-            : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            : 'opacity-70 hover:opacity-100'
         }`}
       >
         <X className="w-4 h-4" />
@@ -1639,18 +1579,17 @@ export default function App() {
     platformSettings?.ai_logo_url ?? platformBranding?.ai_logo_url ?? null;
 
   const renderWorkspaceLoader = (message: string) => (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
       <div className="flex flex-col items-center gap-4 text-center">
         <div
-          className="relative w-20 h-20 rounded-3xl bg-white dark:bg-slate-900 flex items-center justify-center border transition-colors"
+          className="relative w-16 h-16 rounded-2xl bg-surface flex items-center justify-center border border-border shadow-[var(--shadow-card)] transition-colors"
           style={{
-            borderColor: hexToRgba(loadingAccentColor, 0.28),
-            boxShadow: `0 0 0 6px ${hexToRgba(loadingAccentColor, 0.08)}, 0 10px 26px -8px ${hexToRgba(loadingAccentColor, 0.2)}`,
+            boxShadow: `0 0 0 5px ${hexToRgba(loadingAccentColor, 0.08)}, 0 8px 24px -6px ${hexToRgba(loadingAccentColor, 0.16)}`,
           }}
         >
           <span
-            className="absolute inset-0 rounded-3xl border-2 animate-pulse pointer-events-none"
-            style={{ borderColor: hexToRgba(loadingAccentColor, 0.32) }}
+            className="absolute inset-0 rounded-2xl border animate-pulse pointer-events-none"
+            style={{ borderColor: hexToRgba(loadingAccentColor, 0.35) }}
             aria-hidden="true"
           />
           {loadingLogoUrl && !loadingLogoFailed ? (
@@ -1782,7 +1721,6 @@ export default function App() {
   const unreadSupportCount = supportMessages.filter(
     (m) => m.sender_role === 'admin' && !m.is_read
   ).length;
-  const hasDemoData = hasAnyDemoRecords(store.id, products, orders, reviews);
 
   return (
     <>
@@ -1800,13 +1738,13 @@ export default function App() {
         onOpenMobileMore={handleOpenMobileMore}
         onCloseMobileMore={handleCloseMobileMore}
         onSelectFromMore={handleSelectFromMore}
-        hasDemoData={hasDemoData}
-        demoBusy={demoBusy}
-        onLoadDemoData={handleLoadDemoData}
-        onRequestClearDemoData={() => setClearDemoConfirmOpen(true)}
         pendingOrdersCount={pendingOrdersCount}
         unreadMessagesCount={unreadMessagesCount}
         unreadSupportCount={unreadSupportCount}
+        orders={orders}
+        products={products}
+        onSelectOrderFromCommand={handleSelectOrderFromCommand}
+        onSelectProductFromCommand={handleSelectProductFromCommand}
         notifications={notifications}
         bellOpen={bellOpen}
         onToggleBell={handleToggleBell}
@@ -1877,6 +1815,8 @@ export default function App() {
               }
             }}
             onManageStoreCategories={() => handleDrillDownSection('design')}
+            quickJump={productQuickJump}
+            onConsumeQuickJump={handleConsumeProductQuickJump}
             onErrorToast={(title, message) =>
               emitLiveAlert('daily_summary', title, message, {
                 force: true,
@@ -1924,6 +1864,8 @@ export default function App() {
             }}
             onReviewsChange={setReviews}
             onReturnRequestsChange={setReturnRequests}
+            quickJump={orderQuickJump}
+            onConsumeQuickJump={handleConsumeOrderQuickJump}
             onErrorToast={(title, message) =>
               emitLiveAlert('daily_summary', title, message, {
                 force: true,
@@ -2127,21 +2069,6 @@ export default function App() {
         )}
         </Suspense>
       </AppShell>
-
-      <ConfirmDialog
-        open={clearDemoConfirmOpen}
-        title={lang === 'bn' ? 'ডেমো ডেটা মুছে ফেলবেন?' : 'Clear Demo Data?'}
-        message={
-          lang === 'bn'
-            ? 'এতে টেস্ট মোডে তৈরি করা সব স্যাম্পল পণ্য, ডেমো অর্ডার এবং ডেমো রিভিউ আপনার Supabase ডেটাবেজ থেকে স্থায়ীভাবে মুছে যাবে। আপনার নিজস্ব আসল পণ্য বা অর্ডার অক্ষুণ্ণ থাকবে।'
-            : 'This will permanently delete all Test Mode sample products, demo orders, and demo reviews from your Supabase database. Your own real products and orders will remain untouched.'
-        }
-        confirmLabel={lang === 'bn' ? 'ডেমো মুছে ফেলুন' : 'Clear Demo Data'}
-        cancelLabel={lang === 'bn' ? 'বাতিল' : 'Cancel'}
-        loading={demoBusy}
-        onConfirm={handleConfirmClearDemoData}
-        onCancel={() => setClearDemoConfirmOpen(false)}
-      />
 
       <MastarTermsModal
         open={platformTermsOpen}

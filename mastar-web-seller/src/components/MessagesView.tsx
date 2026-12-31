@@ -16,6 +16,7 @@ import {
   User,
 } from 'lucide-react';
 import { useBackLayer, useBackNav } from '../lib/backNavigation';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { formatDateTime } from '../lib/i18n';
 import {
@@ -111,7 +112,7 @@ export function MessagesView({
     return () => window.clearInterval(interval);
   }, [onRefresh]);
 
-  const brandColor = store.primary_color || '#0F766E';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandText = getContrastTextColor(brandColor);
 
   const threads = useMemo<MessageThread[]>(() => {
@@ -443,7 +444,7 @@ export function MessagesView({
                   placeholder={
                     lang === 'bn' ? 'নাম, ফোন বা মেসেজ খুঁজুন...' : 'Search name, phone, or message...'
                   }
-                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                 />
               </div>
             </div>
@@ -552,7 +553,7 @@ export function MessagesView({
                         {activeThread.customerPhone && (
                           <a
                             href={`tel:${activeThread.customerPhone}`}
-                            className="inline-flex items-center gap-1 font-mono text-teal-700 hover:underline dark:text-teal-400"
+                            className="inline-flex items-center gap-1 font-mono text-indigo-700 hover:underline dark:text-indigo-400"
                           >
                             <Phone className="w-3 h-3" />
                             <span>{activeThread.customerPhone}</span>
@@ -755,7 +756,7 @@ export function MessagesView({
                           ? 'নোটিফিকেশনের শিরোনাম (যেমন: স্পেশাল ডিসকাউন্ট / আপডেট)'
                           : 'Notification title (e.g., Delivery Update / Special Offer)'
                       }
-                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
                     />
                   )}
 
@@ -787,7 +788,7 @@ export function MessagesView({
                             ? 'কাস্টমারকে উত্তর লিখুন... (নতুন লাইনের জন্য Enter, পাঠাতে বোতামে চাপুন)'
                             : 'Write a reply... (Enter for new line, tap Send or Ctrl+Enter)'
                       }
-                      className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 resize-none overflow-y-auto leading-relaxed dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                      className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 resize-none overflow-y-auto leading-relaxed dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
                     />
                     <button
                       type="submit"

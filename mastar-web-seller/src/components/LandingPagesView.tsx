@@ -31,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { formatDateTime, formatNumber, formatTaka } from '../lib/i18n';
 import { compressImageToWebP, uploadOrEncodeWebP } from '../lib/imageCompressor';
@@ -408,7 +409,7 @@ export function LandingPagesView({
     });
   }, [allStoreProducts, productSearch]);
 
-  const brandColor = store.primary_color || '#0F766E';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandContrast = getContrastTextColor(brandColor);
 
   const openProductPickerModal = async () => {
@@ -1042,7 +1043,7 @@ export function LandingPagesView({
                     href={livePreviewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/70"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>{isBn ? 'প্রিভিউ' : 'Preview'}</span>
@@ -1055,7 +1056,7 @@ export function LandingPagesView({
                   type="checkbox"
                   checked={form.is_active}
                   onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-                  className="w-4 h-4 accent-teal-700 rounded cursor-pointer"
+                  className="w-4 h-4 accent-indigo-700 rounded cursor-pointer"
                 />
                 <span>
                   {form.is_active
@@ -1080,7 +1081,7 @@ export function LandingPagesView({
           {/* Section 1: Choose Product & Page Name */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <Package className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+              <Package className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isBn ? '১. প্রোডাক্ট বাছাই ও পেজের নাম' : '1. Choose Product & Page Name'}
               </h2>
@@ -1111,7 +1112,7 @@ export function LandingPagesView({
                         <p className="text-sm font-semibold text-slate-900 leading-snug line-clamp-2 dark:text-slate-100">
                           {selectedProduct.title}
                         </p>
-                        <p className="text-xs font-mono font-bold text-teal-700 mt-0.5 dark:text-teal-400">
+                        <p className="text-xs font-mono font-bold text-indigo-700 mt-0.5 dark:text-indigo-400">
                           {formatTaka(selectedProduct.selling_price, lang)}
                         </p>
                       </div>
@@ -1163,7 +1164,7 @@ export function LandingPagesView({
                     }));
                   }}
                   placeholder={isBn ? 'যেমন: ঈদ কম্বো অফার' : 'e.g., Eid Combo Offer'}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {isBn
@@ -1176,7 +1177,7 @@ export function LandingPagesView({
                 <label htmlFor="lp-slug" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   {isBn ? 'পেজের লিংক নাম' : 'Page Link Name'}
                 </label>
-                <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden focus-within:border-teal-600 bg-slate-50/50 dark:bg-slate-900 dark:border-slate-700">
+                <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden focus-within:border-indigo-600 bg-slate-50/50 dark:bg-slate-900 dark:border-slate-700">
                   <span className="px-2.5 text-xs font-mono text-slate-500 bg-slate-100 border-r border-slate-200 min-h-[42px] flex items-center shrink-0 dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700">
                     &lp=
                   </span>
@@ -1228,7 +1229,7 @@ export function LandingPagesView({
                     ? 'যেমন: মাত্র ৪৯০ টাকায় স্পেশাল কম্বো — আজই অর্ডার করুন!'
                     : 'e.g., Special Combo at ৳490 — Order Today!'
                 }
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isBn
@@ -1251,7 +1252,7 @@ export function LandingPagesView({
                     ? 'পণ্যের মূল বিশেষত্ব এবং অফারের সংক্ষিপ্ত বিবরণ লিখুন...'
                     : 'Tell customers what makes this offer worth buying...'
                 }
-                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isBn
@@ -1286,7 +1287,7 @@ export function LandingPagesView({
                       type="button"
                       disabled={uploadingImage}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl cursor-pointer disabled:opacity-60 dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl cursor-pointer disabled:opacity-60 dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/70"
                     >
                       {uploadingImage ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1322,7 +1323,7 @@ export function LandingPagesView({
                         ? 'অথবা ছবির লিংক বসান (https://...)'
                         : 'Or paste a photo link (https://...)'
                     }
-                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                   />
                 </div>
               </div>
@@ -1345,7 +1346,7 @@ export function LandingPagesView({
                   value={form.video_url}
                   onChange={(e) => setForm((f) => ({ ...f, video_url: e.target.value }))}
                   placeholder="https://youtube.com/watch?v=... or .mp4"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                 />
                 {videoPreview.kind === 'invalid' && (
                   <p className="text-[11px] font-medium text-rose-600">
@@ -1374,15 +1375,15 @@ export function LandingPagesView({
                   />
                 )}
                 {videoPreview.kind === 'external' && (
-                  <div className="px-3 py-2 rounded-xl border border-teal-200 bg-teal-50/70 flex items-center justify-between gap-2 text-xs dark:bg-teal-950/40 dark:border-teal-800/70">
-                    <span className="text-teal-800 font-medium truncate dark:text-teal-300">
+                  <div className="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between gap-2 text-xs dark:bg-indigo-950/40 dark:border-indigo-800/70">
+                    <span className="text-indigo-800 font-medium truncate dark:text-indigo-300">
                       {isBn ? 'ভিডিও লিংক যুক্ত হয়েছে' : 'Video link attached'}
                     </span>
                     <a
                       href={videoPreview.directUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-teal-800 underline shrink-0 dark:text-teal-300"
+                      className="inline-flex items-center gap-1 font-semibold text-indigo-800 underline shrink-0 dark:text-indigo-300"
                     >
                       <span>{isBn ? 'দেখুন' : 'Open'}</span>
                       <ExternalLink className="w-3 h-3" />
@@ -1401,7 +1402,7 @@ export function LandingPagesView({
                   value={form.cta_text}
                   onChange={(e) => setForm((f) => ({ ...f, cta_text: e.target.value }))}
                   placeholder={isBn ? DEFAULT_CTA_BN : DEFAULT_CTA_EN}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                 />
                 <div className="pt-2 space-y-2">
                   <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1.5 dark:text-slate-300">
@@ -1426,7 +1427,9 @@ export function LandingPagesView({
                     <input
                       type="color"
                       value={
-                        /^#[0-9A-Fa-f]{6}$/.test(form.accent_color) ? form.accent_color : '#0F766E'
+                        /^#[0-9A-Fa-f]{6}$/.test(form.accent_color)
+                          ? form.accent_color
+                          : DEFAULT_MASTAR_BRAND_COLOR
                       }
                       onChange={(e) => setForm((f) => ({ ...f, accent_color: e.target.value }))}
                       className="w-8 h-8 rounded-lg border border-slate-200 cursor-pointer bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900"
@@ -1466,7 +1469,7 @@ export function LandingPagesView({
                   aria-checked={form.show_countdown}
                   onClick={() => setForm((f) => ({ ...f, show_countdown: !f.show_countdown }))}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-                    form.show_countdown ? 'bg-teal-600' : 'bg-slate-200 dark:bg-slate-700'
+                    form.show_countdown ? 'bg-indigo-600' : 'bg-slate-200 dark:bg-slate-700'
                   }`}
                 >
                   <span
@@ -1492,7 +1495,7 @@ export function LandingPagesView({
                       }
                       className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         form.countdown_mode === 'date'
-                          ? 'bg-white border-teal-600 text-teal-800 shadow-2xs ring-1 ring-teal-600 dark:bg-slate-900 dark:text-teal-300'
+                          ? 'bg-white border-indigo-600 text-indigo-800 shadow-2xs ring-1 ring-indigo-600 dark:bg-slate-900 dark:text-indigo-300'
                           : 'bg-white/70 border-slate-200 text-slate-600 hover:bg-white dark:bg-slate-900/60 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1512,7 +1515,7 @@ export function LandingPagesView({
                       }
                       className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         form.countdown_mode === 'duration'
-                          ? 'bg-white border-teal-600 text-teal-800 shadow-2xs ring-1 ring-teal-600 dark:bg-slate-900 dark:text-teal-300'
+                          ? 'bg-white border-indigo-600 text-indigo-800 shadow-2xs ring-1 ring-indigo-600 dark:bg-slate-900 dark:text-indigo-300'
                           : 'bg-white/70 border-slate-200 text-slate-600 hover:bg-white dark:bg-slate-900/60 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1537,7 +1540,7 @@ export function LandingPagesView({
                         onChange={(e) =>
                           setForm((f) => ({ ...f, countdown_end_at: e.target.value }))
                         }
-                        className="w-full sm:max-w-xs min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                        className="w-full sm:max-w-xs min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                       />
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {isBn
@@ -1576,7 +1579,7 @@ export function LandingPagesView({
                               ),
                             }))
                           }
-                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                         />
                       </div>
 
@@ -1601,7 +1604,7 @@ export function LandingPagesView({
                               ),
                             }))
                           }
-                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                         />
                       </div>
 
@@ -1626,7 +1629,7 @@ export function LandingPagesView({
                               ),
                             }))
                           }
-                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                         />
                       </div>
                     </div>
@@ -1692,7 +1695,7 @@ export function LandingPagesView({
               <button
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, benefits: [...f.benefits, ''] }))}
-                className="inline-flex items-center gap-1 min-h-[34px] px-3 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg cursor-pointer shrink-0 dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70"
+                className="inline-flex items-center gap-1 min-h-[34px] px-3 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg cursor-pointer shrink-0 dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/70"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{isBn ? 'সুবিধা যোগ করুন' : 'Add Benefit'}</span>
@@ -1720,7 +1723,7 @@ export function LandingPagesView({
                         ? 'যেমন: ৭ দিনের ইজি রিটার্ন সুবিধা'
                         : 'e.g., 7-day easy return guarantee'
                     }
-                    className="flex-1 min-w-0 min-h-[40px] px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                    className="flex-1 min-w-0 min-h-[40px] px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                   />
                   <button
                     type="button"
@@ -1888,7 +1891,7 @@ export function LandingPagesView({
                           }));
                         }}
                         placeholder={isBn ? 'যেমন: ২ পিস কম্বো অফার' : 'e.g., 2 Pieces Combo'}
-                        className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                       />
                     </div>
 
@@ -1909,7 +1912,7 @@ export function LandingPagesView({
                             ),
                           }));
                         }}
-                        className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                       />
                     </div>
 
@@ -1930,7 +1933,7 @@ export function LandingPagesView({
                             ),
                           }));
                         }}
-                        className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                       />
                     </div>
 
@@ -1965,7 +1968,7 @@ export function LandingPagesView({
                         placeholder={
                           isBn ? 'যেমন: ফ্রি ডেলিভারি / সেরা অফার' : 'e.g., Free Delivery / Best Value'
                         }
-                        className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                       />
                     </div>
                   </div>
@@ -2116,7 +2119,7 @@ export function LandingPagesView({
                                       ? `ফাঁকা = ডিফল্ট (৳${storeDeliveryDefaults.inside})`
                                       : `Blank = default (৳${storeDeliveryDefaults.inside})`
                                   }
-                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                 />
                               </div>
 
@@ -2155,7 +2158,7 @@ export function LandingPagesView({
                                       ? `ফাঁকা = ডিফল্ট (৳${storeDeliveryDefaults.outside})`
                                       : `Blank = default (৳${storeDeliveryDefaults.outside})`
                                   }
-                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                                  className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                 />
                               </div>
                             </div>
@@ -2238,7 +2241,7 @@ export function LandingPagesView({
                                             ? 'যেমন: হাসানপুর, ফুলগাজী ফেনী'
                                             : 'e.g., Hasanpur, Fulgazi Feni'
                                         }
-                                        className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                                        className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                       />
                                       <div className="relative w-24 shrink-0">
                                         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
@@ -2273,7 +2276,7 @@ export function LandingPagesView({
                                               ),
                                             }));
                                           }}
-                                          className="w-full min-h-[36px] pl-6 pr-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                                          className="w-full min-h-[36px] pl-6 pr-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                                         />
                                       </div>
                                       <button
@@ -2412,7 +2415,7 @@ export function LandingPagesView({
                     placeholder={
                       isBn ? 'কাস্টমারের প্রশ্ন লিখুন...' : 'Type a customer question...'
                     }
-                    className="w-full min-h-[38px] px-3 py-1.5 text-sm font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-sm font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                   />
                   <textarea
                     rows={2}
@@ -2427,7 +2430,7 @@ export function LandingPagesView({
                       }));
                     }}
                     placeholder={isBn ? 'উত্তর লিখুন...' : 'Type the answer...'}
-                    className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                   />
                 </div>
               ))}
@@ -2585,7 +2588,7 @@ export function LandingPagesView({
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
                     placeholder={isBn ? 'আপনার প্রোডাক্ট খুঁজুন...' : 'Search your products...'}
-                    className="w-full min-h-[42px] pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                    className="w-full min-h-[42px] pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
                   />
                   {productSearch && (
                     <button
@@ -2687,7 +2690,7 @@ export function LandingPagesView({
                               <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
                                 {formatTaka(prod.selling_price, lang)}
                               </span>
-                              <span className="text-[11px] font-medium text-teal-700 group-hover:text-teal-800 dark:text-teal-400">
+                              <span className="text-[11px] font-medium text-indigo-700 group-hover:text-indigo-800 dark:text-indigo-400">
                                 {isBn ? 'বিস্তারিত দেখুন ↗' : 'View Product Details ↗'}
                               </span>
                             </div>
@@ -2791,7 +2794,7 @@ export function LandingPagesView({
                   <h4 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
                     {offlinePreviewProduct.title}
                   </h4>
-                  <p className="text-base font-mono font-bold text-teal-700 mt-1 dark:text-teal-400">
+                  <p className="text-base font-mono font-bold text-indigo-700 mt-1 dark:text-indigo-400">
                     {formatTaka(offlinePreviewProduct.selling_price, lang)}
                   </p>
                   {offlinePreviewProduct.category && (
@@ -2834,7 +2837,7 @@ export function LandingPagesView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5 dark:text-slate-100">
-            <span className="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center dark:bg-teal-950/50 dark:text-teal-300">
+            <span className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-800 flex items-center justify-center dark:bg-indigo-950/50 dark:text-indigo-300">
               <LayoutTemplate className="w-5 h-5" />
             </span>
             <span>{isBn ? 'প্রোডাক্ট ল্যান্ডিং পেজ' : 'Product Landing Pages'}</span>
@@ -2911,7 +2914,7 @@ export function LandingPagesView({
         </div>
       ) : landingPages.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3 dark:bg-slate-900 dark:border-slate-700">
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto dark:bg-teal-950/40 dark:text-teal-400">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center mx-auto dark:bg-indigo-950/40 dark:text-indigo-400">
             <LayoutTemplate className="w-6 h-6" />
           </div>
           <p className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -3051,7 +3054,7 @@ export function LandingPagesView({
                     href={liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/70"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>{isBn ? 'প্রিভিউ' : 'Preview'}</span>
@@ -3138,7 +3141,7 @@ function buildStarterForm(store: StoreRecord, lang: Language): BuilderFormState 
     subheadline: isBn ? DEFAULT_SUBHEADLINE_BN : DEFAULT_SUBHEADLINE_EN,
     hero_image: '',
     video_url: '',
-    accent_color: store.primary_color || '#0F766E',
+    accent_color: store.primary_color || DEFAULT_MASTAR_BRAND_COLOR,
     cta_text: isBn ? DEFAULT_CTA_BN : DEFAULT_CTA_EN,
     show_countdown: true,
     countdown_mode: 'duration',

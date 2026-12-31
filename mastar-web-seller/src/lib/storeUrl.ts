@@ -1,9 +1,9 @@
 import { StoreRecord } from '../types/mastar';
 
 export const STOREFRONT_BASE_URL = (
-  import.meta.env.VITE_STOREFRONT_URL || 'https://vexiso-store.vercel.app'
+  import.meta.env.VITE_STOREFRONT_URL || 'https://mastarstore.com'
 ).replace(/\/+$/, '');
-export const STORE_SUBDOMAIN_SUFFIX = '.vexiso.com';
+export const STORE_SUBDOMAIN_SUFFIX = '.mastarstore.com';
 
 /**
  * Sanitizes user input or a raw subdomain string into a clean URL slug.
@@ -28,7 +28,7 @@ export function sanitizeStoreSlug(raw: string): string {
 
 /**
  * Extracts the seller's individual store slug from `store.subdomain`
- * (the part before `.`, e.g. `deshbajar.vexiso.com` -> `deshbajar`).
+ * (the part before `.`, e.g. `deshbajar.mastarstore.com` -> `deshbajar`).
  */
 export function extractStoreSlug(
   subdomain?: string | null,
@@ -44,7 +44,7 @@ export function extractStoreSlug(
 }
 
 /**
- * Formats a slug or raw subdomain into `<slug>.vexiso.com`.
+ * Formats a slug or raw subdomain into `<slug>.mastarstore.com`.
  */
 export function formatStoreSubdomain(
   slugOrSubdomain?: string | null,
@@ -55,7 +55,7 @@ export function formatStoreSubdomain(
 
 /**
  * Returns the clean public customer storefront URL:
- * `https://vexiso-store.vercel.app/?store=<slug>`
+ * `https://mastarstore.com/?store=<slug>`
  */
 export function getPublicStorefrontUrl(
   store: Pick<StoreRecord, 'subdomain' | 'name'>
@@ -91,7 +91,7 @@ export function sanitizeLandingPageSlug(raw: string): string {
 
 /**
  * Returns the live customer URL for a specific landing page:
- * `https://vexiso-store.vercel.app/?store=<store_slug>&lp=<page_slug>`
+ * `https://mastarstore.com/?store=<store_slug>&lp=<page_slug>`
  */
 export function getLandingPageUrl(
   store: Pick<StoreRecord, 'subdomain' | 'name'>,
@@ -104,7 +104,7 @@ export function getLandingPageUrl(
 
 /**
  * Returns the actual product detail URL on the customer storefront:
- * `https://vexiso-store.vercel.app/?store=<store_slug>&product=<product_id>`
+ * `https://mastarstore.com/?store=<store_slug>&product=<product_id>`
  */
 export function getStorefrontProductUrl(
   store: Pick<StoreRecord, 'subdomain' | 'name'>,

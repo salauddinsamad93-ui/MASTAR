@@ -3,22 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>MASTAR WEB SELLER</title>
+    <title>MASTAR — Launch & Manage Your Online Store in Bangladesh</title>
     <meta
       name="description"
-      content="Mobile-first white-label e-commerce seller admin panel for Bangladeshi merchants on MASTAR, connected directly to Supabase."
+      content="Launch, brand, and manage your online store across Bangladesh with MASTAR. COD, bKash, Nagad, courier tracking, landing pages, and mobile-first seller tools."
     />
-    <meta property="og:title" content="MASTAR WEB SELLER" />
+    <meta property="og:title" content="MASTAR — E-Commerce Platform for Bangladesh" />
     <meta
       property="og:description"
-      content="Mobile-first white-label e-commerce seller admin panel for Bangladeshi merchants on MASTAR, connected directly to Supabase."
+      content="Launch, brand, and manage your online store across Bangladesh with MASTAR. COD, bKash, Nagad, courier tracking, landing pages, and mobile-first seller tools."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f6f6f7" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -30,15 +31,19 @@
             (mode === 'system' &&
               window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var meta = document.querySelector('meta[name="theme-color"]');
           if (isDark) {
             document.documentElement.classList.add('dark');
             document.documentElement.style.colorScheme = 'dark';
+            if (meta) meta.setAttribute('content', '#09090b');
+          } else {
+            if (meta) meta.setAttribute('content', '#f6f6f7');
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-teal-100 selection:text-teal-900 dark:selection:bg-teal-900/60 dark:selection:text-teal-100">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent-soft selection:text-accent-fg">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

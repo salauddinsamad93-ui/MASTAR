@@ -297,7 +297,7 @@ export function ReviewsView({
                     <button
                       type="button"
                       onClick={() => toggleExpandComment(review.id)}
-                      className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer dark:text-teal-400"
+                      className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer dark:text-indigo-400"
                     >
                       {isCommentExpanded
                         ? lang === 'bn'
@@ -354,7 +354,7 @@ export function ReviewsView({
                       value={draftReply}
                       onChange={(e) => setDraftReply(e.target.value)}
                       placeholder={t.reviews.replyPlaceholder}
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 dark:border-slate-700"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 dark:border-slate-700"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -371,7 +371,7 @@ export function ReviewsView({
                         type="button"
                         disabled={savingId === review.id || !draftReply.trim()}
                         onClick={() => handleSaveReply(review)}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 text-xs font-semibold text-white bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 rounded-lg cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5" />
                         <span>
@@ -387,7 +387,7 @@ export function ReviewsView({
                 ) : review.seller_reply ? (
                   <div className="pt-3 border-t border-slate-100 space-y-1.5 dark:border-slate-800">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs text-teal-800 font-semibold dark:text-teal-300">
+                      <div className="flex items-center gap-2 text-xs text-indigo-800 font-semibold dark:text-indigo-300">
                         <Check className="w-3.5 h-3.5" />
                         <span>{t.reviews.yourReply}</span>
                         {replyTimestamp && (
@@ -399,7 +399,7 @@ export function ReviewsView({
                       <button
                         type="button"
                         onClick={() => startReply(review)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-teal-700 cursor-pointer dark:text-slate-400"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-indigo-700 cursor-pointer dark:text-slate-400"
                       >
                         <Pencil className="w-3 h-3" />
                         <span>{t.reviews.editReply}</span>
@@ -414,7 +414,7 @@ export function ReviewsView({
                     <button
                       type="button"
                       onClick={() => startReply(review)}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors cursor-pointer dark:text-teal-400 dark:bg-teal-950/40"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer dark:text-indigo-400 dark:bg-indigo-950/40"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>{t.reviews.writeReply}</span>

@@ -118,7 +118,7 @@ function getNotifVisual(type?: string | null) {
     case 'new_messages':
       return { icon: MessageCircle, bg: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300' };
     default:
-      return { icon: Bell, bg: 'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300' };
+      return { icon: Bell, bg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300' };
   }
 }
 
@@ -344,7 +344,7 @@ export function NotificationsView({
             onClick={() => setTab('alerts')}
             className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out flex items-center gap-1.5 cursor-pointer ${
               tab === 'alerts'
-                ? 'bg-teal-700 text-white shadow-xs'
+                ? 'bg-indigo-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -362,7 +362,7 @@ export function NotificationsView({
             }}
             className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg active:scale-[0.96] transition-all duration-150 ease-out flex items-center gap-1.5 cursor-pointer ${
               tab === 'settings'
-                ? 'bg-teal-700 text-white shadow-xs'
+                ? 'bg-indigo-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -431,7 +431,7 @@ export function NotificationsView({
                 <button
                   type="button"
                   onClick={onSendTestNotification}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg hover:shadow-xs active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer dark:text-teal-300 dark:bg-teal-950/40 dark:border-teal-800/70"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg hover:shadow-xs active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer dark:text-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-800/70"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                   <span>{lang === 'bn' ? 'টেস্ট অ্যালার্ট' : 'Test Alert'}</span>
@@ -442,7 +442,7 @@ export function NotificationsView({
                     onClick={onMarkAllRead}
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg hover:shadow-xs active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer dark:text-slate-300 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-700"
                   >
-                    <CheckCheck className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                    <CheckCheck className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400" />
                     <span>{lang === 'bn' ? 'সব পড়া হয়েছে' : 'Mark all read'}</span>
                   </button>
                 )}
@@ -514,7 +514,7 @@ export function NotificationsView({
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden dark:bg-slate-900 dark:border-slate-700">
             {notifications.length === 0 ? (
               <div className="p-12 text-center space-y-2.5">
-                <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto dark:bg-teal-950/40">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto dark:bg-indigo-950/40">
                   <Bell className="w-6 h-6" />
                 </div>
                 <p className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
@@ -543,7 +543,7 @@ export function NotificationsView({
                       onClick={() => handleItemClick(n)}
                       className={`px-4 py-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-teal-50/80 dark:bg-teal-950/40'
+                          ? 'bg-indigo-50/80 dark:bg-indigo-950/40'
                           : n.is_read
                             ? 'bg-white hover:bg-slate-50/70 dark:bg-slate-900 dark:hover:bg-slate-800/60'
                             : 'bg-indigo-50/35 hover:bg-indigo-50/60 dark:bg-indigo-950/25 dark:hover:bg-indigo-950/40'
@@ -555,7 +555,7 @@ export function NotificationsView({
                           <span
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
                               isSelected
-                                ? 'bg-teal-600 border-teal-600 text-white'
+                                ? 'bg-indigo-600 border-indigo-600 text-white'
                                 : 'bg-white border-slate-300 dark:bg-slate-900 dark:border-slate-600'
                             }`}
                           >
@@ -584,7 +584,7 @@ export function NotificationsView({
                           <div className="flex items-center gap-1.5 shrink-0">
                             {!n.is_read && !selectionMode && (
                               <span
-                                className="w-2.5 h-2.5 rounded-full bg-teal-600 shrink-0"
+                                className="w-2.5 h-2.5 rounded-full bg-indigo-600 shrink-0"
                                 aria-label="Unread"
                               />
                             )}
@@ -620,7 +620,7 @@ export function NotificationsView({
           {/* Master Sound Chime */}
           <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0 dark:bg-teal-950/50 dark:text-teal-400">
+              <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 dark:bg-indigo-950/50 dark:text-indigo-400">
                 <Volume2 className="w-5 h-5" />
               </div>
               <div>
@@ -642,7 +642,7 @@ export function NotificationsView({
                 onUpdatePrefs({ ...notifPrefs, sound_enabled: !notifPrefs.sound_enabled })
               }
               className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                notifPrefs.sound_enabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                notifPrefs.sound_enabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
               }`}
             >
               <span
@@ -681,7 +681,7 @@ export function NotificationsView({
                     aria-checked={enabled}
                     onClick={() => toggleCategory(item.id)}
                     className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
-                      enabled ? 'bg-teal-700' : 'bg-slate-200 dark:bg-slate-700'
+                      enabled ? 'bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
                     }`}
                   >
                     <span
@@ -699,7 +699,7 @@ export function NotificationsView({
             <button
               type="button"
               onClick={onSendTestNotification}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl shadow-xs hover:shadow-md hover:shadow-teal-700/20 active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-indigo-700 hover:bg-indigo-800 rounded-xl shadow-xs hover:shadow-md hover:shadow-indigo-700/20 active:scale-[0.96] transition-all duration-150 ease-out cursor-pointer"
             >
               <Volume2 className="w-4 h-4" />
               <span>

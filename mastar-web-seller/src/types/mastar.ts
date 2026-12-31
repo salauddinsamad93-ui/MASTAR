@@ -796,6 +796,7 @@ export type AdminSection =
   | 'messages'
   | 'design'
   | 'payments'
+  | 'billing'
   | 'notifications'
   | 'coupons'
   | 'customers'

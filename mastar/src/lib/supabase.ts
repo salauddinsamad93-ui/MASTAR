@@ -37,8 +37,9 @@ import {
 } from "../types/store";
 import { processImageFile } from "../utils/imageUpload";
 
-const DEFAULT_SUBDOMAIN = "deshbajar.vexiso.com";
-const TENANT_ROOT_SUFFIX = ".vexiso.com";
+const DEFAULT_SUBDOMAIN = "deshbajar.mastarstore.com";
+const TENANT_ROOT_SUFFIX = ".mastarstore.com";
+const LEGACY_TENANT_SUFFIXES = [".vexiso.com"];
 const DEFAULT_FALLBACK_THEME_COLOR = "#18181b";
 
 export const RESOLVED_SUPABASE_URL = (
@@ -267,7 +268,7 @@ export function getComplementaryColor(hex: string): {
 
 /**
  * Formats the prefix of `store.subdomain` (before the first `.`) in Title Case.
- * Example: "deshbajar.vexiso.com" -> "Deshbajar", "dhaka-mart.vexiso.com" -> "Dhaka Mart".
+ * Example: "deshbajar.mastarstore.com" -> "Deshbajar", "dhaka-mart.mastarstore.com" -> "Dhaka Mart".
  */
 export function formatSubdomainTitleCase(subdomain: string): string {
   const trimmed = subdomain.trim();
@@ -282,13 +283,16 @@ export function formatSubdomainTitleCase(subdomain: string): string {
 }
 
 /**
- * Extracts the tenant slug prefix if hostname ends with `.vexiso.com`.
- * Example: "deshbajar.vexiso.com" -> "deshbajar".
+ * Extracts the tenant slug prefix if hostname ends with `.mastarstore.com` (or a legacy tenant suffix).
+ * Example: "deshbajar.mastarstore.com" -> "deshbajar".
  */
 export function extractSubdomainSlug(hostname: string): string | null {
   const cleanHost = hostname.trim().toLowerCase().replace(/:\d+$/, "");
-  if (!cleanHost.endsWith(TENANT_ROOT_SUFFIX)) return null;
-  const prefix = cleanHost.slice(0, -TENANT_ROOT_SUFFIX.length).trim();
+  const matchedSuffix = [TENANT_ROOT_SUFFIX, ...LEGACY_TENANT_SUFFIXES].find((s) =>
+    cleanHost.endsWith(s)
+  );
+  if (!matchedSuffix) return null;
+  const prefix = cleanHost.slice(0, -matchedSuffix.length).trim();
   if (!prefix || prefix === "www") return null;
   return prefix;
 }
@@ -1675,6 +1679,7 @@ export function normalizeSupabaseStore(
     ga4MeasurementId,
     gtmContainerId,
     customPixelCode,
+    plan: pickString(row.plan, row.plan_tier, row.subscription_plan) || undefined,
   };
 }
 
@@ -2195,10 +2200,10 @@ export interface StorefrontBundle {
 
 /**
  * Multi-tenant store resolution:
- * 1. Check `?store_id=` or `?store=` in URL, OR subdomain prefix if `hostname` ends with `.vexiso.com`.
- * 2. Match against `stores` where `id = store_id` OR `subdomain` equals `<slug>.vexiso.com` / starts with `<slug>.` (case-insensitive).
- * 3. If visited directly without a parameter (`vexiso-store.netlify.app`), load the store with
- *    `subdomain = 'deshbajar.vexiso.com'` or the latest active store in `stores`.
+ * 1. Check `?store_id=` or `?store=` in URL, OR subdomain prefix if `hostname` ends with `.mastarstore.com`.
+ * 2. Match against `stores` where `id = store_id` OR `subdomain` equals `<slug>.mastarstore.com` / starts with `<slug>.` (case-insensitive).
+ * 3. If visited directly without a parameter (`mastarstore.com`), load the store with
+ *    `subdomain = 'deshbajar.mastarstore.com'` or the latest active store in `stores`.
  */
 function resolveStoreRowFromList(
   storeRows: Record<string, unknown>[],
@@ -2226,7 +2231,7 @@ function resolveStoreRowFromList(
     return { resolvedStoreRow, resolvedStoreId };
   }
 
-  // 2. Explicit ?store= or *.vexiso.com subdomain match
+  // 2. Explicit ?store= or *.mastarstore.com subdomain match
   if (effectiveSlug) {
     resolvedStoreRow =
       storeRows.find((row) => rowMatchesSlug(row, effectiveSlug)) || null;
@@ -2236,7 +2241,7 @@ function resolveStoreRowFromList(
     }
   }
 
-  // 3. Direct visit fallback: subdomain = 'deshbajar.vexiso.com', else latest active store
+  // 3. Direct visit fallback: default subdomain, else latest active store
   if (storeRows.length > 0) {
     const defaultMatch = storeRows.find((row) =>
       rowMatchesSlug(row, DEFAULT_SUBDOMAIN)

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useBackLayer, useBackNav, useBodyScrollLock } from '../lib/backNavigation';
+import { DEFAULT_MASTAR_BRAND_COLOR } from '../lib/branding';
 import { getContrastTextColor, hexToRgba } from '../lib/colorUtils';
 import { formatDateTime } from '../lib/i18n';
 import { compressImageToWebP, uploadOrEncodeWebP } from '../lib/imageCompressor';
@@ -116,7 +117,7 @@ export function HelpSupportView({
   });
   useBodyScrollLock(Boolean(lightboxUrl));
 
-  const brandColor = store.primary_color || '#F85606';
+  const brandColor = store.primary_color || DEFAULT_MASTAR_BRAND_COLOR;
   const brandText = getContrastTextColor(brandColor);
 
   // Active 5-second live polling while Help & Support screen is open
@@ -493,13 +494,13 @@ export function HelpSupportView({
               <Headphones className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                 {lang === 'bn'
-                  ? 'সাপোর্ট চ্যাট টেবিল এখনও সেটআপ হয়নি'
-                  : 'Support chat table is not configured yet'}
+                  ? 'লাইভ সাপোর্ট চ্যাট এখনই উপলব্ধ নয়'
+                  : 'Live support chat is currently unavailable'}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {lang === 'bn'
-                  ? 'Supabase-এ `platform_support_messages` টেবিল যুক্ত হলে এখান থেকে সরাসরি মেসেজ পাঠাতে পারবেন।'
-                  : 'Create the `platform_support_messages` table in Supabase or use the direct contact channels above.'}
+                  ? 'দ্রুত সহায়তার জন্য অনুগ্রহ করে উপরের সরাসরি যোগাযোগের মাধ্যমগুলো (WhatsApp, ফোন বা ইমেইল) ব্যবহার করুন।'
+                  : 'Please use the direct contact channels above (WhatsApp, phone, or email) to reach our support team.'}
               </p>
             </div>
           ) : loading && supportMessages.length === 0 ? (

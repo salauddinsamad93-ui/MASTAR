@@ -202,7 +202,7 @@ function LinkedPhotoPicker({
             <button
               type="button"
               onClick={onOpenSheet}
-              className="text-[11px] font-semibold text-teal-700 hover:text-teal-900 cursor-pointer dark:text-teal-400"
+              className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer dark:text-indigo-400"
             >
               {lang === 'bn' ? 'ছবি বাছাই' : 'Pick Photo'}
             </button>
@@ -245,7 +245,7 @@ function LinkedPhotoPicker({
                 }
                 className={`relative ${thumbSize} rounded-lg border overflow-hidden shrink-0 bg-slate-100 transition-all cursor-pointer dark:bg-slate-800 ${
                   isSelected
-                    ? 'border-teal-600 ring-2 ring-teal-600/30'
+                    ? 'border-indigo-600 ring-2 ring-indigo-600/30'
                     : 'border-slate-200 hover:border-slate-400 opacity-85 hover:opacity-100 dark:border-slate-700'
                 }`}
               >
@@ -255,7 +255,7 @@ function LinkedPhotoPicker({
                   iconClassName="w-3.5 h-3.5 text-slate-400"
                 />
                 {isSelected && (
-                  <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-teal-600 text-white flex items-center justify-center shadow-xs">
+                  <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-xs">
                     <Check className="w-2.5 h-2.5" />
                   </span>
                 )}
@@ -578,14 +578,14 @@ export function ProductVariantsBuilder({
           type="button"
           onClick={() => setSectionExpanded((s) => !s)}
           aria-expanded={sectionExpanded}
-          className="flex items-center gap-1.5 min-w-0 text-left hover:text-teal-800 cursor-pointer"
+          className="flex items-center gap-1.5 min-w-0 text-left hover:text-indigo-800 cursor-pointer"
         >
           {sectionExpanded ? (
             <ChevronDown className="w-4 h-4 text-slate-500 shrink-0 dark:text-slate-400" />
           ) : (
             <ChevronRight className="w-4 h-4 text-slate-500 shrink-0 dark:text-slate-400" />
           )}
-          <Layers className="w-4 h-4 text-teal-700 shrink-0 dark:text-teal-400" />
+          <Layers className="w-4 h-4 text-indigo-700 shrink-0 dark:text-indigo-400" />
           <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate dark:text-slate-100">
             {lang === 'bn'
               ? 'প্রোডাক্ট ভেরিয়েন্ট ও সাব-ভেরিয়েন্ট'
@@ -621,7 +621,7 @@ export function ProductVariantsBuilder({
           <button
             type="button"
             onClick={addLevel1Option}
-            className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{lang === 'bn' ? 'ভেরিয়েন্ট যোগ' : 'Add Option'}</span>
@@ -649,7 +649,7 @@ export function ProductVariantsBuilder({
               placeholder={
                 lang === 'bn' ? 'যেমন: কালার অথবা ফ্লেভার' : 'e.g., Color, Size, Flavor'
               }
-              className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+              className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
 
@@ -673,10 +673,10 @@ export function ProductVariantsBuilder({
                 return (
                   <div
                     key={opt.id}
-                    className="rounded-xl border border-slate-200 border-l-4 border-l-teal-500 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900"
+                    className="rounded-xl border border-slate-200 border-l-4 border-l-indigo-500 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900"
                   >
                     {/* Level 1 Clickable Compact Header Bar */}
-                    <div className="bg-teal-50/70 hover:bg-teal-50 dark:bg-teal-950/35 dark:hover:bg-teal-950/50 px-2.5 py-2 flex items-center justify-between gap-2 transition-colors">
+                    <div className="bg-indigo-50/70 hover:bg-indigo-50 dark:bg-indigo-950/35 dark:hover:bg-indigo-950/50 px-2.5 py-2 flex items-center justify-between gap-2 transition-colors">
                       <button
                         type="button"
                         onClick={() => toggleSetId(setExpandedL1, opt.id)}
@@ -684,13 +684,13 @@ export function ProductVariantsBuilder({
                         className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                       >
                         {isL1Open ? (
-                          <ChevronDown className="w-4 h-4 text-teal-700 shrink-0 dark:text-teal-400" />
+                          <ChevronDown className="w-4 h-4 text-indigo-700 shrink-0 dark:text-indigo-400" />
                         ) : (
-                          <ChevronRight className="w-4 h-4 text-teal-700 shrink-0 dark:text-teal-400" />
+                          <ChevronRight className="w-4 h-4 text-indigo-700 shrink-0 dark:text-indigo-400" />
                         )}
 
                         {opt.image && (
-                          <span className="w-6 h-6 rounded border border-teal-200 overflow-hidden shrink-0 bg-white dark:border-teal-800/70 dark:bg-slate-900">
+                          <span className="w-6 h-6 rounded border border-indigo-200 overflow-hidden shrink-0 bg-white dark:border-indigo-800/70 dark:bg-slate-900">
                             <ResilientProductImage
                               src={opt.image}
                               alt={l1Title}
@@ -699,7 +699,7 @@ export function ProductVariantsBuilder({
                           </span>
                         )}
 
-                        <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-teal-600 text-white shrink-0">
+                        <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-indigo-600 text-white shrink-0">
                           L1
                         </span>
 
@@ -718,7 +718,7 @@ export function ProductVariantsBuilder({
                             </span>
                           )}
                           {subCount > 0 && (
-                            <span className="text-teal-800 font-medium dark:text-teal-300">
+                            <span className="text-indigo-800 font-medium dark:text-indigo-300">
                               {' '}
                               ·{' '}
                               {lang === 'bn'
@@ -744,7 +744,7 @@ export function ProductVariantsBuilder({
 
                     {/* Level 1 Expanded Body */}
                     {isL1Open && (
-                      <div className="p-3 space-y-3 border-t border-teal-100 bg-white dark:bg-slate-900">
+                      <div className="p-3 space-y-3 border-t border-indigo-100 bg-white dark:bg-slate-900">
                         {/* Option Name */}
                         <div className="space-y-1">
                           <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -757,7 +757,7 @@ export function ProductVariantsBuilder({
                               updateLevel1(opt.id, (prev) => ({ ...prev, name: e.target.value }))
                             }
                             placeholder={lang === 'bn' ? 'যেমন: নীল / Blue' : 'e.g., Blue'}
-                            className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                            className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                           />
                         </div>
 
@@ -775,7 +775,7 @@ export function ProductVariantsBuilder({
                                 updateLevel1(opt.id, (prev) => ({ ...prev, price: e.target.value }))
                               }
                               placeholder={lang === 'bn' ? 'মূল দাম' : 'Base price'}
-                              className="w-full min-h-[38px] px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                              className="w-full min-h-[38px] px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                             />
                           </div>
                           <div className="space-y-1">
@@ -790,7 +790,7 @@ export function ProductVariantsBuilder({
                                 updateLevel1(opt.id, (prev) => ({ ...prev, stock: e.target.value }))
                               }
                               placeholder={lang === 'bn' ? 'মূল স্টক' : 'Base stock'}
-                              className="w-full min-h-[38px] px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 dark:bg-slate-900 dark:border-slate-700"
+                              className="w-full min-h-[38px] px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                             />
                           </div>
                         </div>
@@ -1447,7 +1447,7 @@ export function ProductVariantsBuilder({
                               onClick={() => applyPickedPhoto(isSelected ? null : imgUrl)}
                               className={`relative aspect-square rounded-xl border-2 overflow-hidden bg-slate-50 transition-all cursor-pointer dark:bg-slate-950 ${
                                 isSelected
-                                  ? 'border-teal-600 ring-2 ring-teal-600/25'
+                                  ? 'border-indigo-600 ring-2 ring-indigo-600/25'
                                   : 'border-slate-200 hover:border-slate-400 dark:border-slate-700'
                               }`}
                             >
@@ -1457,7 +1457,7 @@ export function ProductVariantsBuilder({
                                 iconClassName="w-5 h-5 text-slate-400"
                               />
                               {isSelected && (
-                                <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shadow-xs">
+                                <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-xs">
                                   <Check className="w-3 h-3 stroke-[3]" />
                                 </span>
                               )}

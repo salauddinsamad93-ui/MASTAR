@@ -545,4 +545,5 @@ export interface StoreInfo {
   ga4MeasurementId?: string;
   gtmContainerId?: string;
   customPixelCode?: string;
+  plan?: string;
 }

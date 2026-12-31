@@ -161,7 +161,7 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
                         searchPlaceholder ||
                         (lang === 'bn' ? 'খুঁজুন...' : 'Search options...')
                       }
-                      className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-950 focus:border-teal-600"
+                      className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-600"
                     />
                   </div>
                 </div>
@@ -196,7 +196,7 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
                           option.disabled
                             ? 'bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-600 opacity-60 cursor-not-allowed'
                             : isSelected
-                              ? 'bg-teal-50/45 dark:bg-teal-950/35 text-slate-900 dark:text-slate-100 cursor-pointer'
+                              ? 'bg-indigo-50/45 dark:bg-indigo-950/35 text-slate-900 dark:text-slate-100 cursor-pointer'
                               : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 cursor-pointer'
                         }`}
                       >
@@ -234,12 +234,12 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
                             aria-hidden="true"
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
                               isSelected
-                                ? 'border-teal-600 dark:border-teal-400 bg-white dark:bg-slate-900'
+                                ? 'border-indigo-600 dark:border-indigo-400 bg-white dark:bg-slate-900'
                                 : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
                             }`}
                           >
                             {isSelected && (
-                              <span className="w-2.5 h-2.5 rounded-full bg-teal-600 dark:bg-teal-400" />
+                              <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
                             )}
                           </span>
                         </div>
@@ -265,7 +265,7 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
         onClick={() => {
           if (!disabled) setOpen(true);
         }}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-left text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-xs transition-all duration-150 ease-out hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-sm active:scale-[0.98] focus:border-teal-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${buttonClassName}`}
+        className={`flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-left text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-xs transition-all duration-150 ease-out hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-sm active:scale-[0.98] focus:border-indigo-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${buttonClassName}`}
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
           {selectedOption?.dotClass && (
@@ -283,7 +283,7 @@ export const WhiteSelectSheet: React.FC<WhiteSelectSheetProps> = ({
         </span>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${
-            open ? 'rotate-180 text-teal-700 dark:text-teal-400' : ''
+            open ? 'rotate-180 text-indigo-700 dark:text-indigo-400' : ''
           }`}
         />
       </button>

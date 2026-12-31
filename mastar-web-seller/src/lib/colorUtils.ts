@@ -2,6 +2,8 @@
  * Color luminance, tinting, and accessible contrast utilities for dynamic merchant themes.
  */
 
+import { DEFAULT_MASTAR_BRAND_COLOR } from './branding';
+
 function parseHexColor(hex?: string | null): { r: number; g: number; b: number } | null {
   if (!hex || typeof hex !== 'string') return null;
   let cleaned = hex.trim().replace(/^#/, '');
@@ -45,40 +47,64 @@ export function isLightHexColor(hex?: string | null): boolean {
 }
 
 /**
- * Returns a high-contrast foreground hex color ('#0F172A' for light backgrounds
+ * Returns a high-contrast foreground hex color ('#18181B' for light backgrounds
  * like cyan/yellow/white, '#FFFFFF' for dark/saturated backgrounds).
  */
 export function getContrastTextColor(hex?: string | null): string {
-  return isLightHexColor(hex) ? '#0F172A' : '#FFFFFF';
+  return isLightHexColor(hex) ? '#18181B' : '#FFFFFF';
 }
 
 /**
  * Converts a hex color into an rgba() string with the requested alpha opacity.
  */
 export function hexToRgba(hex?: string | null, alpha = 1): string {
-  const rgb = parseHexColor(hex) ?? { r: 15, g: 118, b: 110 };
+  const rgb = parseHexColor(hex) ?? parseHexColor(DEFAULT_MASTAR_BRAND_COLOR) ?? { r: 79, g: 70, b: 229 };
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
 }
 
 /**
- * Returns a readable accent foreground color suitable for text & icons on light/white surfaces.
- * Darkens bright/light brand colors (like cyan, yellow, or white) while preserving hue.
+ * Mixes an RGB color toward white (amount 0..1) while keeping hue crisp.
  */
-export function getReadableAccentText(hex?: string | null): string {
+function lightenRgb(rgb: { r: number; g: number; b: number }, amount: number): string {
+  const r = Math.min(255, Math.round(rgb.r + (255 - rgb.r) * amount));
+  const g = Math.min(255, Math.round(rgb.g + (255 - rgb.g) * amount));
+  const b = Math.min(255, Math.round(rgb.b + (255 - rgb.b) * amount));
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Returns a readable accent foreground color suitable for text & icons on light or dark surfaces.
+ * - Light mode: darkens bright/light brand colors (like cyan, yellow, or white).
+ * - Dark mode: lightens dark/saturated brand colors (like deep navy, charcoal, or forest green).
+ */
+export function getReadableAccentText(hex?: string | null, isDark = false): string {
   const rgb = parseHexColor(hex);
-  if (!rgb) return '#0F766E';
+  if (!rgb) return isDark ? '#818CF8' : DEFAULT_MASTAR_BRAND_COLOR;
   const lum = getRelativeLuminance(rgb);
-  if (lum <= 0.35) {
+  const saturationSpread = Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b);
+
+  if (isDark) {
+    if (lum >= 0.45) {
+      return `#${[rgb.r, rgb.g, rgb.b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    }
+    // Near-black/charcoal neutral falls back to crisp light zinc
+    if (lum < 0.04 && saturationSpread < 25) {
+      return '#F4F4F5';
+    }
+    const mixAmount = lum < 0.08 ? 0.58 : lum < 0.2 ? 0.45 : 0.32;
+    return lightenRgb(rgb, mixAmount);
+  }
+
+  if (lum <= 0.15) {
     return `#${[rgb.r, rgb.g, rgb.b]
       .map((v) => v.toString(16).padStart(2, '0'))
       .join('')}`;
   }
-  // Very pale/near-white colors fall back to crisp slate
-  const saturationSpread = Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b);
+  // Very pale/near-white colors fall back to crisp zinc
   if (lum > 0.85 && saturationSpread < 30) {
-    return '#0F172A';
+    return '#18181B';
   }
-  const factor = lum > 0.6 ? 0.42 : 0.55;
+  const factor = lum > 0.6 ? 0.42 : lum > 0.35 ? 0.55 : 0.72;
   const r = Math.max(0, Math.round(rgb.r * factor));
   const g = Math.max(0, Math.round(rgb.g * factor));
   const b = Math.max(0, Math.round(rgb.b * factor));

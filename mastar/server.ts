@@ -114,8 +114,9 @@ configureServerAuthSupabase(getServerSupabase, () =>
   isConfiguredEnv((process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim())
 );
 
-const DEFAULT_SUBDOMAIN = "deshbajar.vexiso.com";
-const TENANT_ROOT_SUFFIX = ".vexiso.com";
+const DEFAULT_SUBDOMAIN = "deshbajar.mastarstore.com";
+const TENANT_ROOT_SUFFIX = ".mastarstore.com";
+const LEGACY_TENANT_SUFFIXES = [".vexiso.com"];
 
 function getServerStoreId(row: Record<string, unknown>): string {
   const raw = row.id ?? row.store_id;
@@ -124,8 +125,11 @@ function getServerStoreId(row: Record<string, unknown>): string {
 
 function extractServerTenantSlug(hostname: string): string | null {
   const cleanHost = hostname.trim().toLowerCase().replace(/:\d+$/, "");
-  if (!cleanHost.endsWith(TENANT_ROOT_SUFFIX)) return null;
-  const prefix = cleanHost.slice(0, -TENANT_ROOT_SUFFIX.length).trim();
+  const matchedSuffix = [TENANT_ROOT_SUFFIX, ...LEGACY_TENANT_SUFFIXES].find((s) =>
+    cleanHost.endsWith(s)
+  );
+  if (!matchedSuffix) return null;
+  const prefix = cleanHost.slice(0, -matchedSuffix.length).trim();
   if (!prefix || prefix === "www") return null;
   return prefix;
 }
@@ -5465,10 +5469,99 @@ RULES:
     }
   });
 
+  // Expose lightweight AI availability flag so clients never show a dead/unconfigured drawer
+  app.get("/api/ai/status", (_req, res) => {
+    const gatewayUrl = (
+      process.env.MASTAR_AI_GATEWAY_URL ||
+      process.env.VEXISO_AI_GATEWAY_URL ||
+      process.env.AI_ASSISTANT_EDGE_FUNCTION_URL ||
+      ""
+    ).trim();
+    const gatewayKey = (
+      process.env.MASTAR_AI_GATEWAY_KEY ||
+      process.env.VEXISO_AI_GATEWAY_KEY ||
+      ""
+    ).trim();
+    res.json({
+      ok: true,
+      customerEnabled: Boolean(gatewayUrl),
+      sellerEnabled: Boolean(gatewayUrl && gatewayKey),
+    });
+  });
+
+  // Robots policy for customer storefronts
+  app.get("/robots.txt", (_req, res) => {
+    res
+      .type("text/plain")
+      .send("User-agent: *\nAllow: /\nDisallow: /api/\n");
+  });
+
   // Return JSON 404 for any unmatched /api/* route (never fall through to SPA index.html)
   app.all("/api/*", (_req, res) => {
     res.status(404).json({ ok: false, error: "API endpoint not found." });
   });
+
+  const escapeHtmlAttr = (val: string) =>
+    val
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const storeMetaCache = new Map<string, { title: string; description: string; image: string; expiresAt: number }>();
+
+  const injectTenantMetadata = async (html: string, req: express.Request): Promise<string> => {
+    try {
+      const storeId = typeof req.query.store_id === "string" ? req.query.store_id.trim() : "";
+      const storeSlug = typeof req.query.store === "string" ? req.query.store.trim() : "";
+      const hostname = (req.hostname || req.headers.host || "").toString();
+      const cacheKey = `${hostname}|${storeId}|${storeSlug}`;
+      const now = Date.now();
+      let meta = storeMetaCache.get(cacheKey);
+      if (!meta || meta.expiresAt < now) {
+        const sb = getServerSupabase();
+        if (!sb) return html;
+        const { data: rows, error } = await sb
+          .from("stores")
+          .select("id, name, store_name, subdomain, status, is_active, logo_url, brand_tagline, description, created_at")
+          .limit(200);
+        if (error || !Array.isArray(rows)) return html;
+        const resolved = resolveStoreRowOnServer(rows as Record<string, unknown>[], {
+          storeId,
+          storeSlug,
+          hostname,
+        });
+        if (!resolved.store) return html;
+        const rawName = String(resolved.store.name ?? resolved.store.store_name ?? "").trim();
+        if (!rawName) return html;
+        const rawDesc = String(resolved.store.brand_tagline ?? resolved.store.description ?? "").trim();
+        const rawLogo = String(resolved.store.logo_url ?? "").trim();
+        meta = {
+          title: `${rawName} — Online Store`,
+          description: rawDesc || `Shop quality products online from ${rawName} with fast delivery across Bangladesh.`,
+          image: rawLogo.startsWith("http") ? rawLogo : "",
+          expiresAt: now + 5 * 60 * 1000,
+        };
+        storeMetaCache.set(cacheKey, meta);
+      }
+      const safeTitle = escapeHtmlAttr(meta.title);
+      const safeDesc = escapeHtmlAttr(meta.description);
+      let out = html
+        .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+        .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${safeDesc}" />`)
+        .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${safeTitle}" />`)
+        .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${safeDesc}" />`);
+      if (meta.image) {
+        out = out.replace(
+          /<\/head>/i,
+          `  <meta property="og:image" content="${escapeHtmlAttr(meta.image)}" />\n  </head>`
+        );
+      }
+      return out;
+    } catch {
+      return html;
+    }
+  };
 
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
@@ -5481,9 +5574,18 @@ RULES:
     const distPath = fs.existsSync(path.join(__dirname, "index.html"))
       ? __dirname
       : path.resolve(__dirname, "dist");
-    app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+    const indexHtmlPath = path.join(distPath, "index.html");
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, "utf8")
+      : "";
+    app.use(express.static(distPath, { index: false }));
+    app.get("*", async (req, res) => {
+      if (!cachedIndexHtml) {
+        res.sendFile(indexHtmlPath);
+        return;
+      }
+      const injected = await injectTenantMetadata(cachedIndexHtml, req);
+      res.type("html").send(injected);
     });
   }
 
