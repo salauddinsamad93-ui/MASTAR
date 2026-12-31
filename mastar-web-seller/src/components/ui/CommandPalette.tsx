@@ -11,7 +11,6 @@ import {
   Package,
   Search,
   ShoppingBag,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -53,7 +52,6 @@ interface CommandPaletteProps {
   themeMode: SellerThemeMode;
   onChangeThemeMode?: (mode: SellerThemeMode) => void;
   onToggleLang: () => void;
-  onOpenAiAssistant?: () => void;
   onOpenNotifications: () => void;
   onOpenSupport?: () => void;
   onOpenSubscription?: () => void;
@@ -95,7 +93,6 @@ export function CommandPalette({
   themeMode,
   onChangeThemeMode,
   onToggleLang,
-  onOpenAiAssistant,
   onOpenNotifications,
   onOpenSupport,
   onOpenSubscription,
@@ -152,20 +149,6 @@ export function CommandPalette({
         onClose();
       },
     });
-
-    if (onOpenAiAssistant) {
-      list.push({
-        key: 'act-ai',
-        label: lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট খুলুন' : 'Ask MASTAR AI Assistant',
-        hint: 'AI',
-        group: actionsGroup,
-        icon: Sparkles,
-        keywords: 'ai assistant chat help copilot এআই',
-        action: () => {
-          closeThen(onOpenAiAssistant);
-        },
-      });
-    }
 
     list.push({
       key: 'act-notifications',
@@ -267,7 +250,6 @@ export function CommandPalette({
     navItems,
     onChangeThemeMode,
     onClose,
-    onOpenAiAssistant,
     onOpenNotifications,
     onOpenSubscription,
     onOpenSupport,

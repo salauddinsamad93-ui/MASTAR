@@ -628,7 +628,7 @@ export function SubscriptionModal({
                               key={`${plan.id}-feat-${idx}`}
                               className="text-xs sm:text-sm text-slate-700 flex items-start gap-2 dark:text-slate-300"
                             >
-                              <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                               <span>{localizePlanFeature(feat, lang)}</span>
                             </li>
                           ))}
@@ -756,8 +756,8 @@ export function SubscriptionModal({
                           >
                             {isCopied ? (
                               <>
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                <span className="text-emerald-700">
+                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span className="text-emerald-700 dark:text-emerald-300">
                                   {lang === 'bn' ? 'কপি হয়েছে' : 'Copied'}
                                 </span>
                               </>

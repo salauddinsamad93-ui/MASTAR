@@ -1148,7 +1148,7 @@ export function ProductsView({
                           </span>
                         )}
                         {product.is_flash_sale && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                             <Zap className="w-3 h-3" />
                             {t.products.flashSaleTag}
                           </span>
@@ -1169,9 +1169,9 @@ export function ProductsView({
                         <span
                           className={`tabular-nums font-medium ${
                             product.stock === 0
-                              ? 'text-rose-600'
+                              ? 'text-rose-600 dark:text-rose-400'
                               : isLowStock
-                                ? 'text-amber-700'
+                                ? 'text-amber-700 dark:text-amber-300'
                                 : 'text-slate-700 dark:text-slate-300'
                           }`}
                         >
@@ -1351,7 +1351,7 @@ export function ProductsView({
                           type="button"
                           onClick={() => makePrimaryImage(idx)}
                           title={lang === 'bn' ? 'কভার ছবি করুন' : 'Set as cover photo'}
-                          className="absolute bottom-1 left-1 w-6 h-6 rounded bg-slate-900/75 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                          className="absolute bottom-1 left-1 w-6 h-6 rounded bg-slate-900/75 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                         >
                           <Star className="w-3 h-3" />
                         </button>
@@ -1612,7 +1612,7 @@ export function ProductsView({
                   type="button"
                   onClick={() => setMoreOptionsOpen((o) => !o)}
                   aria-expanded={moreOptionsOpen}
-                  className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-100/70 active:scale-[0.99] transition-all duration-150 cursor-pointer"
+                  className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/60 active:scale-[0.99] transition-all duration-150 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <SlidersHorizontal className="w-4 h-4 text-indigo-700 shrink-0 dark:text-indigo-400" />
@@ -1656,7 +1656,7 @@ export function ProductsView({
                           htmlFor="prod-warranty"
                           className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>{lang === 'bn' ? 'ওয়ারেন্টি' : 'Warranty'}</span>
                         </label>
                         <input
@@ -1714,7 +1714,7 @@ export function ProductsView({
                     <div className="flex items-center justify-between gap-4 py-2.5 border-y border-slate-100 dark:border-slate-800">
                       <div>
                         <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
-                          <Zap className="w-4 h-4 text-amber-600" />
+                          <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                           {t.products.flashSaleLabel}
                         </p>
                         <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">{t.products.flashSaleHint}</p>
@@ -1808,7 +1808,7 @@ export function ProductsView({
                                 }))
                               }
                               aria-label="Remove detail row"
-                              className="col-span-1 min-h-[38px] flex items-center justify-center text-slate-400 hover:text-rose-600 cursor-pointer"
+                              className="col-span-1 min-h-[38px] flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                             >
                               <X className="w-4 h-4" />
                             </button>
@@ -1829,7 +1829,7 @@ export function ProductsView({
                             </span>
                           </h3>
                           <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed dark:text-slate-400">
-                            {t.products.secretAiNote}
+                            {t.products.privateMinPriceNote}
                           </p>
                         </div>
                       </div>

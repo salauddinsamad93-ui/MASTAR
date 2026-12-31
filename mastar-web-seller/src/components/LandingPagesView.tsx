@@ -22,7 +22,6 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  Sparkles,
   Tag,
   Timer,
   Trash2,
@@ -1027,8 +1026,8 @@ export function LandingPagesView({
                   >
                     {copiedPageId === 'editor-copy' ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-700 dark:text-emerald-300">
                           {isBn ? 'কপি হয়েছে!' : 'Copied!'}
                         </span>
                       </>
@@ -1208,7 +1207,7 @@ export function LandingPagesView({
           {/* Section 2: Main Offer Title, Description, Media & Full Countdown Timer */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <Sparkles className="w-4 h-4 text-amber-600" />
+              <Tag className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isBn ? '২. মূল অফার, ছবি ও সময়' : '2. Main Offer, Photos & Countdown'}
               </h2>
@@ -1349,7 +1348,7 @@ export function LandingPagesView({
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 dark:bg-slate-900 dark:border-slate-700"
                 />
                 {videoPreview.kind === 'invalid' && (
-                  <p className="text-[11px] font-medium text-rose-600">
+                  <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
                     {isBn
                       ? 'সঠিক লিংক দিন (https:// দিয়ে শুরু হতে হবে)'
                       : 'Enter a valid video link starting with https://'}
@@ -1450,7 +1449,7 @@ export function LandingPagesView({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5 dark:text-slate-200">
-                    <Clock className="w-4 h-4 text-amber-600" />
+                    <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span>
                       {isBn
                         ? 'অফার শেষ হওয়ার টাইমার'
@@ -1548,7 +1547,7 @@ export function LandingPagesView({
                           : 'Pick the exact calendar date and clock time when this offer ends'}
                       </p>
                       {dateExpired && (
-                        <p className="text-[11px] font-semibold text-amber-700">
+                        <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                           {isBn
                             ? 'নির্বাচিত সময়টি পার হয়ে গেছে — অনুগ্রহ করে ভবিষ্যতের তারিখ ও সময় দিন'
                             : 'Selected date & time is in the past — choose a future time'}
@@ -1641,7 +1640,7 @@ export function LandingPagesView({
                       <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         {isBn ? 'লাইভ টাইমার প্রিভিউ' : 'Live Timer Preview'}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         <span>{isBn ? 'চলছে' : 'Live'}</span>
                       </span>
@@ -1680,7 +1679,7 @@ export function LandingPagesView({
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {isBn ? '৩. কেন আমাদের থেকে কিনবেন' : '3. Why Buy From Us (Key Benefits)'}
@@ -1775,7 +1774,7 @@ export function LandingPagesView({
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <Tag className="w-4 h-4 text-indigo-600" />
+                <Tag className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {isBn ? '৪. অফার প্যাকেজ ও দাম' : '4. Offer Packages & Prices'}
@@ -2320,7 +2319,7 @@ export function LandingPagesView({
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-sky-600" />
+                <HelpCircle className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {isBn ? '৫. সাধারণ প্রশ্ন ও উত্তর' : '5. Common Questions & Answers'}
@@ -2876,7 +2875,7 @@ export function LandingPagesView({
           <button
             type="button"
             onClick={() => setSavedMsg(null)}
-            className="p-1 text-emerald-700 hover:bg-emerald-100 rounded cursor-pointer"
+            className="p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-950/60 rounded cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -3037,8 +3036,8 @@ export function LandingPagesView({
                   >
                     {isCopied ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-700 dark:text-emerald-300">
                           {isBn ? 'কপি হয়েছে!' : 'Copied!'}
                         </span>
                       </>

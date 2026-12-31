@@ -155,7 +155,7 @@ function FlashSaleCard({
         </div>
 
         <div className="pt-1 space-y-1">
-          <div className="w-full h-1.5 rounded-full bg-rose-100 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-rose-100 dark:bg-rose-950/60 overflow-hidden">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#F85606]"
               style={{ width: `${claimedPercent}%` }}
@@ -1118,7 +1118,7 @@ export default function Homepage({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-6 h-6 rounded-md bg-amber-50 text-[#F59E0B] flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/50 text-[#F59E0B] flex items-center justify-center shrink-0">
               <Zap className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
             </span>
             <h2
@@ -1179,7 +1179,7 @@ export default function Homepage({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-6 h-6 rounded-md bg-amber-50 text-[#F59E0B] flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/50 text-[#F59E0B] flex items-center justify-center shrink-0">
               <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
             </span>
             <h2

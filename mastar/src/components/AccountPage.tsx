@@ -475,16 +475,16 @@ function OrderHistoryCard({
   );
 
   const statusTone = isPending
-    ? "bg-amber-50 text-amber-800 border-amber-200"
+    ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70"
     : isCancelled
-    ? "bg-rose-50 text-rose-700 border-rose-200"
+    ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70"
     : isReturnRequested
-    ? "bg-amber-50 text-amber-800 border-amber-200"
+    ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70"
     : isReturned
-    ? "bg-zinc-100 text-zinc-700 border-zinc-300"
+    ? "bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
     : isRefunded
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70"
+    : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70";
 
   const findExistingReview = (
     productId: string,
@@ -531,38 +531,38 @@ function OrderHistoryCard({
       case "need_info":
         return {
           label: t.returnStatusNeedInfo,
-          badgeClass: "bg-amber-100 border-amber-300 text-amber-900",
+          badgeClass: "bg-amber-100 border-amber-300 text-amber-900 dark:bg-amber-950/70 dark:border-amber-700/80 dark:text-amber-200",
           Icon: AlertTriangle,
         };
       case "approved":
         return {
           label: t.returnStatusApproved,
-          badgeClass: "bg-sky-50 border-sky-200 text-sky-800",
+          badgeClass: "bg-sky-50 border-sky-200 text-sky-800 dark:bg-sky-950/50 dark:border-sky-800/70 dark:text-sky-300",
           Icon: CheckCircle2,
         };
       case "refunded":
         return {
           label: t.returnStatusRefunded,
-          badgeClass: "bg-emerald-50 border-emerald-200 text-emerald-800",
+          badgeClass: "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/50 dark:border-emerald-800/70 dark:text-emerald-300",
           Icon: Wallet,
         };
       case "not_eligible":
         return {
           label: t.returnStatusNotEligible,
-          badgeClass: "bg-zinc-100 border-zinc-300 text-zinc-700",
+          badgeClass: "bg-zinc-100 border-zinc-300 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300",
           Icon: Ban,
         };
       case "rejected":
         return {
           label: t.returnStatusRejected,
-          badgeClass: "bg-rose-50 border-rose-200 text-rose-800",
+          badgeClass: "bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/50 dark:border-rose-800/70 dark:text-rose-300",
           Icon: XCircle,
         };
       case "pending":
       default:
         return {
           label: t.returnStatusPending,
-          badgeClass: "bg-amber-50 border-amber-200 text-amber-800",
+          badgeClass: "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800/70 dark:text-amber-300",
           Icon: Clock,
         };
     }
@@ -585,7 +585,7 @@ function OrderHistoryCard({
         selected && isDeletable
           ? "bg-white border-brand ring-2 ring-brand/80"
           : isNeedInfoReturn
-          ? "bg-amber-50/45 border-amber-300 ring-1 ring-amber-200/80 shadow-xs"
+          ? "bg-amber-50/45 border-amber-300 ring-1 ring-amber-200/80 dark:bg-amber-950/25 dark:border-amber-700/70 dark:ring-amber-800/50 shadow-xs"
           : isExpanded
           ? "bg-white border-brand/50 shadow-sm"
           : "bg-white border-zinc-200/80 hover:border-zinc-300"
@@ -681,11 +681,11 @@ function OrderHistoryCard({
         <div
           className={`px-3 sm:px-4 py-2.5 border-t space-y-2 text-xs ${
             isNeedInfoReturn
-              ? "bg-amber-50/75 border-amber-200/80"
+              ? "bg-amber-50/75 border-amber-200/80 dark:bg-amber-950/40 dark:border-amber-800/70"
               : returnStatusKey === "rejected"
-              ? "bg-rose-50/45 border-rose-200/70"
+              ? "bg-rose-50/45 border-rose-200/70 dark:bg-rose-950/35 dark:border-rose-800/60"
               : returnStatusKey === "refunded"
-              ? "bg-emerald-50/45 border-emerald-200/70"
+              ? "bg-emerald-50/45 border-emerald-200/70 dark:bg-emerald-950/35 dark:border-emerald-800/60"
               : "bg-[#fafafa] border-zinc-100"
           }`}
         >
@@ -730,7 +730,7 @@ function OrderHistoryCard({
                 <button
                   type="button"
                   onClick={() => onRequestDeleteReturnRequest(returnRequest)}
-                  className="h-8 px-2.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-600 text-rose-700 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="h-8 px-2.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-600 text-rose-700 hover:text-white dark:border-rose-800/70 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>{t.cancelReturnRequest}</span>
@@ -743,7 +743,7 @@ function OrderHistoryCard({
             ((returnRequest.refund_amount !== undefined &&
               returnRequest.refund_amount > 0) ||
               Boolean(returnRequest.refund_trx_id)) && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-emerald-900 bg-white/80 border border-emerald-200/80 rounded-lg px-2.5 py-1.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-emerald-900 bg-white/80 border border-emerald-200/80 dark:text-emerald-200 dark:bg-emerald-950/50 dark:border-emerald-800/70 rounded-lg px-2.5 py-1.5">
                 {returnRequest.refund_amount !== undefined &&
                   returnRequest.refund_amount > 0 && (
                     <span className="font-bold tabular-nums">
@@ -752,7 +752,7 @@ function OrderHistoryCard({
                     </span>
                   )}
                 {returnRequest.refund_trx_id && (
-                  <span className="font-mono font-semibold text-emerald-800">
+                  <span className="font-mono font-semibold text-emerald-800 dark:text-emerald-300">
                     {t.refundTrxIdLabel}: {returnRequest.refund_trx_id}
                   </span>
                 )}
@@ -760,7 +760,7 @@ function OrderHistoryCard({
             )}
 
           {isNeedInfoReturn && (
-            <p className="text-[11px] text-amber-900 leading-snug font-medium">
+            <p className="text-[11px] text-amber-900 dark:text-amber-200 leading-snug font-medium">
               {t.needInfoPrompt}
             </p>
           )}
@@ -769,9 +769,9 @@ function OrderHistoryCard({
             <div
               className={`rounded-lg px-2.5 py-2 text-[11px] leading-relaxed border ${
                 returnStatusKey === "rejected"
-                  ? "bg-white/90 border-rose-200 text-rose-900"
+                  ? "bg-white/90 border-rose-200 text-rose-900 dark:border-rose-800/70 dark:text-rose-200"
                   : isNeedInfoReturn
-                  ? "bg-white/90 border-amber-200 text-amber-950"
+                  ? "bg-white/90 border-amber-200 text-amber-950 dark:border-amber-800/70 dark:text-amber-200"
                   : "bg-white border-zinc-200/80 text-zinc-700"
               }`}
             >
@@ -791,16 +791,16 @@ function OrderHistoryCard({
         <div className="border-t border-zinc-100">
           {/* 12-Hour Pending Window Countdown & Self-Cancel Panel */}
           {isPending && (
-            <div className="px-4 py-3 bg-amber-50/70 border-b border-amber-200/70 space-y-2.5">
+            <div className="px-4 py-3 bg-amber-50/70 border-b border-amber-200/70 dark:bg-amber-950/40 dark:border-amber-800/70 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-1.5 text-amber-900 text-xs sm:text-sm font-bold tabular-nums">
-                    <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-200 text-xs sm:text-sm font-bold tabular-nums">
+                    <Clock className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
                     <span>
                       {t.autoConfirmsIn(formatRemainingCountdown(remainingMs))}
                     </span>
                   </div>
-                  <p className="text-xs text-amber-800/90 leading-snug">
+                  <p className="text-xs text-amber-800/90 dark:text-amber-300/90 leading-snug">
                     {t.cancelWindowNote}
                   </p>
                 </div>
@@ -822,7 +822,7 @@ function OrderHistoryCard({
           {/* 5-Step Tracking Timeline */}
           <div className="px-4 py-3.5 border-b border-zinc-100 space-y-2">
             {isCancelled ? (
-              <div className="flex items-center gap-2 text-xs font-semibold text-rose-700">
+              <div className="flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
                 <XCircle className="w-4 h-4 shrink-0" />
                 <span>
                   {language === "bn"
@@ -831,8 +831,8 @@ function OrderHistoryCard({
                 </span>
               </div>
             ) : isReturnRequested ? (
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
-                <RotateCcw className="w-4 h-4 shrink-0 text-amber-700" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                <RotateCcw className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-300" />
                 <span>
                   {language === "bn"
                     ? "আপনার রিটার্ন / রিফান্ড অনুরোধ পর্যালোচনাধীন রয়েছে।"
@@ -840,8 +840,8 @@ function OrderHistoryCard({
                 </span>
               </div>
             ) : isRefunded ? (
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
-                <RotateCcw className="w-4 h-4 shrink-0 text-emerald-600" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <RotateCcw className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>
                   {language === "bn"
                     ? "এই অর্ডারের রিফান্ড সম্পন্ন হয়েছে।"
@@ -1215,7 +1215,7 @@ function OrderHistoryCard({
                           </div>
 
                           {reviewRating === 0 && (
-                            <p className="text-[11px] font-medium text-amber-700">
+                            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
                               {t.selectStarRatingPrompt}
                             </p>
                           )}
@@ -1318,7 +1318,7 @@ function OrderHistoryCard({
                           </div>
 
                           {reviewError && (
-                            <p className="text-xs font-mono text-rose-600 break-words">
+                            <p className="text-xs font-mono text-rose-600 dark:text-rose-400 break-words">
                               {reviewError}
                             </p>
                           )}
@@ -1433,7 +1433,7 @@ function OrderHistoryCard({
                                   onClick={() =>
                                     onRequestDeleteReview(existingReview)
                                   }
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline"
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                   <span>{t.deleteReview}</span>
@@ -1574,13 +1574,13 @@ function OrderHistoryCard({
               <div className="space-y-0.5">
                 {order.promo_discount !== undefined &&
                   order.promo_discount > 0 && (
-                    <p className="text-emerald-700 font-semibold tabular-nums">
+                    <p className="text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">
                       {t.promoCouponDiscount(order.promo_code || "PROMO")}: -
                       {formatTaka(order.promo_discount)}
                     </p>
                   )}
                 {order.advance_discount > 0 && (
-                  <p className="text-emerald-700 font-semibold tabular-nums">
+                  <p className="text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">
                     {t.advanceDiscount}: -{formatTaka(order.advance_discount)}
                   </p>
                 )}
@@ -1610,7 +1610,7 @@ function OrderHistoryCard({
                   ) : (
                     isDelivered &&
                     (hasReturnRequested ? (
-                      <span className="h-9 px-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <span className="h-9 px-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800/70 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>{t.returnRequestedBadge}</span>
                       </span>
@@ -1619,7 +1619,7 @@ function OrderHistoryCard({
                         <button
                           type="button"
                           onClick={() => onRequestReturn(order)}
-                          className="h-9 px-3 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          className="h-9 px-3 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>{t.returnAndRefundBtn}</span>
@@ -2007,45 +2007,45 @@ export default function AccountPage({
       label: t.statusPending12h,
       icon: Clock,
       count: bucketCounts.pending_12h,
-      circleTone: "bg-amber-50 text-amber-600 group-hover:bg-amber-100",
+      circleTone: "bg-amber-50 text-amber-600 group-hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 dark:group-hover:bg-amber-900/60",
       badgeTone: "bg-[#EF4444] text-white",
-      labelHoverTone: "group-hover:text-amber-700",
+      labelHoverTone: "group-hover:text-amber-700 dark:group-hover:text-amber-300",
     },
     {
       id: "to_ship",
       label: t.statusToShip,
       icon: Package,
       count: bucketCounts.to_ship,
-      circleTone: "bg-sky-50 text-sky-600 group-hover:bg-sky-100",
+      circleTone: "bg-sky-50 text-sky-600 group-hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-400 dark:group-hover:bg-sky-900/60",
       badgeTone: "bg-[#EF4444] text-white",
-      labelHoverTone: "group-hover:text-sky-700",
+      labelHoverTone: "group-hover:text-sky-700 dark:group-hover:text-sky-300",
     },
     {
       id: "to_receive",
       label: t.statusToReceive,
       icon: Truck,
       count: bucketCounts.to_receive,
-      circleTone: "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100",
+      circleTone: "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-400 dark:group-hover:bg-indigo-900/60",
       badgeTone: "bg-[#EF4444] text-white",
-      labelHoverTone: "group-hover:text-indigo-700",
+      labelHoverTone: "group-hover:text-indigo-700 dark:group-hover:text-indigo-300",
     },
     {
       id: "to_review",
       label: t.statusToReview,
       icon: Star,
       count: bucketCounts.to_review,
-      circleTone: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100",
+      circleTone: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400 dark:group-hover:bg-emerald-900/60",
       badgeTone: "bg-[#EF4444] text-white",
-      labelHoverTone: "group-hover:text-emerald-700",
+      labelHoverTone: "group-hover:text-emerald-700 dark:group-hover:text-emerald-300",
     },
     {
       id: "returns_cancellations",
       label: returnPolicyEnabled ? t.statusReturns : t.statusCancellationsOnly,
       icon: RotateCcw,
       count: bucketCounts.returns_cancellations,
-      circleTone: "bg-rose-50 text-rose-600 group-hover:bg-rose-100",
+      circleTone: "bg-rose-50 text-rose-600 group-hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400 dark:group-hover:bg-rose-900/60",
       badgeTone: "bg-[#EF4444] text-white",
-      labelHoverTone: "group-hover:text-rose-700",
+      labelHoverTone: "group-hover:text-rose-700 dark:group-hover:text-rose-300",
     },
   ];
 
@@ -2179,7 +2179,7 @@ export default function AccountPage({
                     onClick={() => setConfirmDeleteOrdersOpen(true)}
                     aria-label="Delete selected orders"
                     title="Delete selected"
-                    className="w-9 h-9 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 flex items-center justify-center shrink-0 transition-colors"
+                    className="w-9 h-9 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white flex items-center justify-center shrink-0 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -2280,17 +2280,17 @@ export default function AccountPage({
         {ordersError && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 flex items-start justify-between gap-3"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200 flex items-start justify-between gap-3"
           >
             <div className="flex items-start gap-2 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <p className="font-mono break-words">{ordersError}</p>
             </div>
             {onRefreshOrders && (
               <button
                 type="button"
                 onClick={onRefreshOrders}
-                className="shrink-0 font-semibold text-rose-900 underline underline-offset-2"
+                className="shrink-0 font-semibold text-rose-900 dark:text-rose-200 underline underline-offset-2"
               >
                 {language === "bn" ? "আবার চেষ্টা" : "Retry"}
               </button>
@@ -2428,7 +2428,7 @@ export default function AccountPage({
             />
             <div className="relative w-full max-w-sm bg-white rounded-2xl border border-zinc-200 shadow-2xl p-5 space-y-4">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div className="space-y-1 min-w-0">
@@ -2618,7 +2618,7 @@ export default function AccountPage({
             >
               <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 flex items-center justify-center shrink-0">
                     <RotateCcw className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
@@ -2645,8 +2645,8 @@ export default function AccountPage({
 
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
                 {editingReturnRequest?.seller_note && (
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-xs text-amber-950">
-                    <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 dark:bg-amber-950/50 dark:border-amber-800/70 p-3 flex items-start gap-2 text-xs text-amber-950 dark:text-amber-200">
+                    <Info className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
                     <div className="space-y-0.5 min-w-0">
                       <p className="font-bold">{t.sellerNoteLabel}</p>
                       <p className="leading-relaxed break-words">
@@ -2778,8 +2778,8 @@ export default function AccountPage({
                     <span
                       className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
                         returnProofPhotos.length >= 2
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-700"
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
                       }`}
                     >
                       {returnProofPhotos.length} / 4
@@ -2885,7 +2885,7 @@ export default function AccountPage({
                 </div>
 
                 {returnModalError && (
-                  <p className="text-xs font-mono text-rose-600 break-words bg-rose-50 border border-rose-200 rounded-lg p-2.5">
+                  <p className="text-xs font-mono text-rose-600 break-words bg-rose-50 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/50 dark:border-rose-800/70 rounded-lg p-2.5">
                     {returnModalError}
                   </p>
                 )}
@@ -2960,7 +2960,7 @@ export default function AccountPage({
                   {t.deleteReviewConfirmBody}
                 </p>
                 {deleteReviewError && (
-                  <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2 break-words">
+                  <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/50 dark:border-rose-800/70 rounded-lg p-2 break-words">
                     {deleteReviewError}
                   </p>
                 )}
@@ -3033,7 +3033,7 @@ export default function AccountPage({
                   {t.deleteReturnConfirmBody}
                 </p>
                 {deleteReturnError && (
-                  <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2 break-words">
+                  <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/50 dark:border-rose-800/70 rounded-lg p-2 break-words">
                     {deleteReturnError}
                   </p>
                 )}
@@ -3191,7 +3191,7 @@ export default function AccountPage({
                   <button
                     type="button"
                     onClick={() => onOpenAuth("login")}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-white/90 text-xs font-bold transition-colors shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-white/90 dark:hover:bg-zinc-800 text-xs font-bold transition-colors shadow-xs"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>{t.signInRegister}</span>
@@ -3214,7 +3214,7 @@ export default function AccountPage({
         </div>
 
         {avatarUploadError && (
-          <p className="text-xs font-mono bg-white/95 text-rose-700 rounded-lg px-3 py-1.5 break-words">
+          <p className="text-xs font-mono bg-white/95 text-rose-700 dark:text-rose-300 rounded-lg px-3 py-1.5 break-words">
             {avatarUploadError}
           </p>
         )}
@@ -3293,11 +3293,11 @@ export default function AccountPage({
           <button
             type="button"
             onClick={() => setOrdersViewFilter("pending_12h")}
-            className="w-full p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-left hover:bg-amber-100/60 transition-colors"
+            className="w-full p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/50 dark:border-amber-800/70 flex items-center justify-between gap-2 text-left hover:bg-amber-100/60 dark:hover:bg-amber-900/50 transition-colors"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Clock className="w-4 h-4 text-amber-700 shrink-0" />
-              <span className="text-xs font-semibold text-amber-900 truncate">
+              <Clock className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+              <span className="text-xs font-semibold text-amber-900 dark:text-amber-200 truncate">
                 {language === "bn"
                   ? `${bucketCounts.pending_12h}টি অর্ডার ১২ ঘণ্টার পেন্ডিং উইন্ডোতে আছে · পরিচালনা বা বাতিল করতে ট্যাপ করুন`
                   : `${bucketCounts.pending_12h} order${
@@ -3305,7 +3305,7 @@ export default function AccountPage({
                     } in 12-hour pending window · Tap to manage or cancel`}
               </span>
             </div>
-            <ChevronRight className="w-4 h-4 text-amber-700 shrink-0" />
+            <ChevronRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
           </button>
         )}
       </section>
@@ -3452,7 +3452,7 @@ export default function AccountPage({
                             {formatTaka(item.selling_price)}
                           </span>
                           {item.stock === 0 && (
-                            <span className="text-[11px] font-semibold text-rose-600">
+                            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                               · {t.outOfStock}
                             </span>
                           )}
@@ -3468,7 +3468,7 @@ export default function AccountPage({
                       }}
                       aria-label={`Remove ${item.name} from wishlist`}
                       title={language === "bn" ? "মুছে ফেলুন" : "Remove"}
-                      className="w-9 h-9 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 transition-colors"
+                      className="w-9 h-9 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 flex items-center justify-center shrink-0 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

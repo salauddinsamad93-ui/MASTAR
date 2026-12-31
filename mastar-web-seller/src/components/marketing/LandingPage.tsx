@@ -12,7 +12,6 @@ import {
   Palette,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Truck,
   Webhook,
 } from 'lucide-react';
@@ -130,7 +129,7 @@ export function LandingPage({ lang }: LandingPageProps) {
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-16">
         <div className="max-w-3xl mx-auto text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-surface text-[12px] font-medium text-ink-secondary">
-            <Sparkles className="w-3.5 h-3.5 text-accent" />
+            <Globe className="w-3.5 h-3.5 text-accent" />
             <span>
               {isBn
                 ? 'বাংলাদেশের অনলাইন ব্যবসার জন্য আধুনিক কমার্স অপারেটিং সিস্টেম'

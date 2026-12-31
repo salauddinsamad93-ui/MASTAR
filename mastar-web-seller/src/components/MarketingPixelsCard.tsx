@@ -182,7 +182,7 @@ export function MarketingPixelsCard({
                 className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.fb_pixel_id.trim().length > 0 && !metaValid ? (
-                <p className="text-[11px] text-amber-700 font-medium">
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                   {isBn
                     ? 'সঠিক সংখ্যার Pixel ID দিন (কমপক্ষে ৮ সংখ্যা)'
                     : 'Enter a numeric Pixel ID with at least 8 digits'}
@@ -224,7 +224,7 @@ export function MarketingPixelsCard({
                 className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.tiktok_pixel_id.trim().length > 0 && !tiktokValid ? (
-                <p className="text-[11px] text-amber-700 font-medium">
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                   {isBn
                     ? 'কমপক্ষে ৮ অক্ষর/সংখ্যার সঠিক TikTok Pixel ID দিন'
                     : 'Enter an alphanumeric TikTok Pixel ID (min. 8 characters)'}
@@ -265,7 +265,7 @@ export function MarketingPixelsCard({
                 className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.ga4_measurement_id.trim().length > 0 && !ga4Valid ? (
-                <p className="text-[11px] text-amber-700 font-medium">
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                   {isBn
                     ? 'G- দিয়ে শুরু হওয়া সঠিক GA4 ID দিন (যেমন: G-XXXXXXXXXX)'
                     : 'Must start with G- (e.g., G-XXXXXXXXXX)'}
@@ -306,7 +306,7 @@ export function MarketingPixelsCard({
                 className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600"
               />
               {value.gtm_container_id.trim().length > 0 && !gtmValid ? (
-                <p className="text-[11px] text-amber-700 font-medium">
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                   {isBn
                     ? 'GTM- দিয়ে শুরু হওয়া সঠিক Container ID দিন (যেমন: GTM-XXXXXXX)'
                     : 'Must start with GTM- (e.g., GTM-XXXXXXX)'}

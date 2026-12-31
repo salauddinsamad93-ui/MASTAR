@@ -1277,7 +1277,7 @@ export default function LandingPageView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200/80">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200/80 dark:bg-amber-950/50 dark:border-amber-800/70">
                     <div className="flex items-center gap-0.5">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star
@@ -1325,7 +1325,7 @@ export default function LandingPageView({
                               <p className="text-sm font-bold text-zinc-900 truncate">
                                 {rev.author}
                               </p>
-                              <p className="text-[11px] text-emerald-700 font-medium inline-flex items-center gap-1">
+                              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
                                 <CheckCircle2 className="w-3 h-3" />
                                 <span>{t.verifiedPurchase}</span>
                                 {rev.date && (
@@ -1463,7 +1463,7 @@ export default function LandingPageView({
         >
           {confirmedOrder ? (
             <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm p-6 sm:p-10 text-center space-y-5">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 dark:bg-emerald-950/50 dark:border-emerald-800/70 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-9 h-9" />
               </div>
 
@@ -1506,7 +1506,7 @@ export default function LandingPageView({
                 </div>
                 {confirmedOrder.promo_discount !== undefined &&
                   confirmedOrder.promo_discount > 0 && (
-                    <div className="flex justify-between gap-2 text-emerald-700 font-medium">
+                    <div className="flex justify-between gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
                       <span>
                         {t.promoCouponDiscount(confirmedOrder.promo_code || "PROMO")}
                       </span>
@@ -1575,9 +1575,9 @@ export default function LandingPageView({
                 {submitError && (
                   <div
                     role="alert"
-                    className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-sm text-rose-800"
+                    className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70 flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200"
                   >
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                     <p className="text-xs sm:text-sm font-medium break-words">
                       {submitError}
                     </p>
@@ -1680,7 +1680,7 @@ export default function LandingPageView({
                                   </span>
                                 )}
                                 {pkg.free_delivery === true && (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold">
                                     {language === "bn" ? "ফ্রি ডেলিভারি" : "Free Delivery"}
                                   </span>
                                 )}
@@ -1841,16 +1841,16 @@ export default function LandingPageView({
                       </label>
 
                       {pkgFreeDelivery ? (
-                        <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-800">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800/70 dark:bg-emerald-950/50 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             <span>
                               {language === "bn"
                                 ? "এই প্যাকেজে ফ্রি ডেলিভারি প্রযোজ্য!"
                                 : "Free Delivery included with this package!"}
                             </span>
                           </span>
-                          <span className="text-xs sm:text-sm font-extrabold text-emerald-700 tabular-nums">
+                          <span className="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
                             ৳0
                           </span>
                         </div>
@@ -1964,7 +1964,7 @@ export default function LandingPageView({
                             }`}
                           >
                             <span className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-zinc-900">
-                              <Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
+                              <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>{t.cashOnDelivery}</span>
                             </span>
                             <span
@@ -1982,7 +1982,7 @@ export default function LandingPageView({
                           <div
                             className={`rounded-xl border transition-colors ${
                               paymentGroup === "mobile"
-                                ? "border-zinc-900 bg-zinc-50/70"
+                                ? "border-zinc-900 bg-zinc-50/70 dark:bg-zinc-800/50"
                                 : "border-zinc-200 bg-white"
                             }`}
                           >
@@ -1992,14 +1992,14 @@ export default function LandingPageView({
                               className="w-full flex items-center justify-between gap-3 p-3.5 text-left cursor-pointer"
                             >
                               <span className="flex items-center gap-2.5 flex-wrap">
-                                <Smartphone className="w-4 h-4 text-pink-600 shrink-0" />
+                                <Smartphone className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0" />
                                 <span className="text-xs sm:text-sm font-bold text-zinc-900">
                                   {language === "bn"
                                     ? "মোবাইল ব্যাংকিং (bKash/Nagad/Rocket/Upay)"
                                     : "Mobile Banking"}
                                 </span>
                                 {advanceDiscountBadgeLabel && (
-                                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold tabular-nums">
+                                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold tabular-nums">
                                     {advanceDiscountBadgeLabel}
                                   </span>
                                 )}
@@ -2034,7 +2034,7 @@ export default function LandingPageView({
                                         className={`p-3 rounded-lg border text-left space-y-1.5 transition-colors cursor-pointer ${
                                           active
                                             ? "border-zinc-900 bg-white"
-                                            : "border-zinc-200 bg-white/70 hover:border-zinc-300"
+                                            : "border-zinc-200 bg-white/70 dark:bg-zinc-900/70 hover:border-zinc-300"
                                         }`}
                                       >
                                         <div className="flex items-center justify-between gap-2">
@@ -2054,7 +2054,7 @@ export default function LandingPageView({
                                           >
                                             {copiedKey === copyKey ? (
                                               <>
-                                                <Check className="w-3 h-3 text-emerald-600" />
+                                                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                                 <span>Copied</span>
                                               </>
                                             ) : (
@@ -2124,7 +2124,7 @@ export default function LandingPageView({
                           <div
                             className={`rounded-xl border transition-colors ${
                               paymentGroup === "bank"
-                                ? "border-zinc-900 bg-zinc-50/70"
+                                ? "border-zinc-900 bg-zinc-50/70 dark:bg-zinc-800/50"
                                 : "border-zinc-200 bg-white"
                             }`}
                           >
@@ -2134,14 +2134,14 @@ export default function LandingPageView({
                               className="w-full flex items-center justify-between gap-3 p-3.5 text-left cursor-pointer"
                             >
                               <span className="flex items-center gap-2.5 flex-wrap">
-                                <Building2 className="w-4 h-4 text-blue-600 shrink-0" />
+                                <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                                 <span className="text-xs sm:text-sm font-bold text-zinc-900">
                                   {language === "bn"
                                     ? "কার্ড / ব্যাংক ট্রান্সফার"
                                     : "Card / Bank Transfer"}
                                 </span>
                                 {advanceDiscountBadgeLabel && (
-                                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold tabular-nums">
+                                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold tabular-nums">
                                     {advanceDiscountBadgeLabel}
                                   </span>
                                 )}
@@ -2176,7 +2176,7 @@ export default function LandingPageView({
                                         className={`p-3 rounded-lg border text-left space-y-1 transition-colors cursor-pointer ${
                                           active
                                             ? "border-zinc-900 bg-white"
-                                            : "border-zinc-200 bg-white/70 hover:border-zinc-300"
+                                            : "border-zinc-200 bg-white/70 dark:bg-zinc-900/70 hover:border-zinc-300"
                                         }`}
                                       >
                                         <div className="flex items-center justify-between gap-2">
@@ -2196,7 +2196,7 @@ export default function LandingPageView({
                                           >
                                             {copiedKey === copyKey ? (
                                               <>
-                                                <Check className="w-3 h-3 text-emerald-600" />
+                                                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                                 <span>Copied</span>
                                               </>
                                             ) : (
@@ -2339,7 +2339,7 @@ export default function LandingPageView({
                         </span>
                         <span
                           className={`font-semibold tabular-nums ${
-                            pkgFreeDelivery ? "text-emerald-700" : "text-zinc-900"
+                            pkgFreeDelivery ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-900"
                           }`}
                         >
                           {pkgFreeDelivery
@@ -2350,7 +2350,7 @@ export default function LandingPageView({
                         </span>
                       </div>
                       {appliedPromo && promoDiscount > 0 && (
-                        <div className="flex justify-between text-emerald-700 font-medium">
+                        <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
                           <span>{t.promoCouponDiscount(appliedPromo.code)}</span>
                           <span className="tabular-nums">
                             -{formatTaka(promoDiscount)}
@@ -2358,7 +2358,7 @@ export default function LandingPageView({
                         </div>
                       )}
                       {advanceDiscount > 0 && (
-                        <div className="flex justify-between text-emerald-700 font-medium">
+                        <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
                           <span>{t.advanceDiscount}</span>
                           <span className="tabular-nums">
                             -{formatTaka(advanceDiscount)}

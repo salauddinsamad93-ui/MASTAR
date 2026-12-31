@@ -458,14 +458,14 @@ export default function SettingsPage({
                   <span>{t.changePhoto}</span>
                 </button>
                 {avatarSaved && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     {language === "bn" ? "ছবি আপডেট হয়েছে" : "Photo updated"}
                   </span>
                 )}
               </div>
               {avatarError && (
-                <p className="text-xs font-mono text-rose-600 break-words">
+                <p className="text-xs font-mono text-rose-600 dark:text-rose-400 break-words">
                   {avatarError}
                 </p>
               )}
@@ -490,7 +490,7 @@ export default function SettingsPage({
           ) : (
             <form onSubmit={handleSaveProfile} className="space-y-3.5">
               {profileError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2 text-xs text-rose-800">
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70 flex items-start gap-2 text-xs text-rose-800 dark:text-rose-200">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{profileError}</span>
                 </div>
@@ -549,7 +549,7 @@ export default function SettingsPage({
               </button>
 
               {profileSaved && (
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 sm:ml-3">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 sm:ml-3">
                   <CheckCircle2 className="w-4 h-4" />
                   {language === "bn"
                     ? "অ্যাকাউন্ট তথ্য সংরক্ষিত হয়েছে"
@@ -561,7 +561,7 @@ export default function SettingsPage({
 
           {currentUser && onDeleteAccountAndData && (
             <div className="pt-4 border-t border-zinc-200/80 space-y-2">
-              <p className="text-xs font-bold text-rose-700">
+              <p className="text-xs font-bold text-rose-700 dark:text-rose-400">
                 {t.deleteAccountTitle}
               </p>
               <p className="text-xs text-zinc-500 leading-relaxed">
@@ -573,7 +573,7 @@ export default function SettingsPage({
                   setDeleteAccountError(null);
                   setConfirmDeleteAccountOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{t.deleteAccountBtn}</span>
@@ -669,7 +669,7 @@ export default function SettingsPage({
               </button>
 
               {addressSaved && (
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 sm:ml-3">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 sm:ml-3">
                   <CheckCircle2 className="w-4 h-4" />
                   {language === "bn"
                     ? "ঠিকানা সংরক্ষিত হয়েছে"
@@ -737,7 +737,7 @@ export default function SettingsPage({
       return (
         <section className="space-y-3">
           {notifSavedNotice && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs font-semibold text-emerald-800">
+            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/50 dark:border-emerald-800/70 flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{t.preferenceSaved}</span>
             </div>
@@ -779,7 +779,7 @@ export default function SettingsPage({
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     {isSuppressedWarning && !enabled ? (
-                      <span className="text-[11px] font-medium text-amber-700">
+                      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
                         {t.toggleOffSuppressed}
                       </span>
                     ) : (
@@ -897,7 +897,7 @@ export default function SettingsPage({
           ) : (
             <form onSubmit={handleSubmitPassword} className="space-y-3.5">
               {pwError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2 text-xs text-rose-800">
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70 flex items-start gap-2 text-xs text-rose-800 dark:text-rose-200">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{pwError}</span>
                 </div>
@@ -954,7 +954,7 @@ export default function SettingsPage({
               </button>
 
               {pwSaved && (
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 sm:ml-3">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 sm:ml-3">
                   <CheckCircle2 className="w-4 h-4" />
                   {language === "bn"
                     ? "পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে"
@@ -1034,7 +1034,7 @@ export default function SettingsPage({
                   href={tgHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs sm:text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 dark:text-sky-300 text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <Send className="w-3.5 h-3.5 shrink-0" />
                   <span>Telegram</span>
@@ -1261,7 +1261,7 @@ export default function SettingsPage({
 
               {onDeleteAccountAndData && (
                 <div className="bg-white rounded-xl border border-rose-200/80 p-4 space-y-2">
-                  <p className="text-xs font-bold text-rose-700">
+                  <p className="text-xs font-bold text-rose-700 dark:text-rose-400">
                     {t.deleteAccountTitle}
                   </p>
                   <p className="text-xs text-zinc-500 leading-relaxed">
@@ -1273,7 +1273,7 @@ export default function SettingsPage({
                       setDeleteAccountError(null);
                       setConfirmDeleteAccountOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{t.deleteAccountBtn}</span>
@@ -1315,7 +1315,7 @@ export default function SettingsPage({
                 {t.deleteAccountConfirmBody}
               </p>
               {deleteAccountError && (
-                <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2 break-words">
+                <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/50 dark:border-rose-800/70 rounded-lg p-2 break-words">
                   {deleteAccountError}
                 </p>
               )}

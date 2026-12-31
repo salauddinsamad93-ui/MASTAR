@@ -480,21 +480,21 @@ export function AccountProfileView({
       {/* Feedback Alerts */}
       {profileError && (
         <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
           <span>{profileError}</span>
         </div>
       )}
 
       {emailVerificationNotice && (
         <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-200">
-          <Mail className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+          <Mail className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-300" />
           <span>{emailVerificationNotice}</span>
         </div>
       )}
 
       {profileSuccess && (
         <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 flex items-start gap-2.5 text-sm text-emerald-800 dark:text-emerald-200">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
           <span>{profileSuccess}</span>
         </div>
       )}
@@ -894,7 +894,7 @@ export function AccountProfileView({
 
         {securitySuccess && (
           <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 flex items-start gap-2.5 text-sm text-emerald-800 dark:text-emerald-200">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
             <span>{securitySuccess}</span>
           </div>
         )}

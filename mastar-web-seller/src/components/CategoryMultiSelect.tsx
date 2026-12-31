@@ -161,7 +161,7 @@ export function CategoryMultiSelect({
                 type="button"
                 onClick={() => removeCategory(val)}
                 aria-label={`Remove ${val}`}
-                className="w-5 h-5 rounded flex items-center justify-center text-indigo-700 hover:bg-indigo-100 hover:text-indigo-950 transition-colors cursor-pointer dark:text-indigo-400"
+                className="w-5 h-5 rounded flex items-center justify-center text-indigo-700 hover:bg-indigo-100 hover:text-indigo-950 transition-colors cursor-pointer dark:text-indigo-400 dark:hover:bg-indigo-900/60 dark:hover:text-indigo-100"
               >
                 <X className="w-3 h-3" />
               </button>

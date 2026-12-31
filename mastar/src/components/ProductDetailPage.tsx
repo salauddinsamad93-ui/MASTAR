@@ -13,8 +13,8 @@ import {
   Wallet,
   ChevronRight,
   Camera,
+  Search,
   Store,
-  Sparkles,
   Heart,
   Check,
 } from "lucide-react";
@@ -555,7 +555,7 @@ export default function ProductDetailPage({
                     aria-label={t.findSimilar}
                     className="absolute bottom-3 right-3 z-20 bg-zinc-950/70 hover:bg-zinc-950/90 backdrop-blur-md text-white border border-white/25 text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 shadow-md transition-all active:scale-95 whitespace-nowrap"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-white/85 shrink-0" />
+                    <Search className="w-3.5 h-3.5 text-white/85 shrink-0" />
                     <span>{t.findSimilar}</span>
                   </button>
                 </>
@@ -670,7 +670,7 @@ export default function ProductDetailPage({
               </div>
               <p
                 className={`text-xs font-semibold tabular-nums ${
-                  currentStock > 0 ? "text-emerald-700" : "text-rose-600"
+                  currentStock > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                 }`}
               >
                 {currentStock > 0 ? t.inStock(currentStock) : t.outOfStock}
@@ -700,7 +700,7 @@ export default function ProductDetailPage({
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
                               isSelected
                                 ? optOos
-                                  ? "border-rose-500 bg-rose-50 text-rose-700 font-semibold shadow-2xs"
+                                  ? "border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 font-semibold shadow-2xs"
                                   : "border-brand bg-brand/10 text-brand font-semibold shadow-2xs"
                                 : "border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500"
                             } ${optOos && !isSelected ? "opacity-65" : ""}`}
@@ -723,7 +723,7 @@ export default function ProductDetailPage({
                               {opt.label}
                             </span>
                             {optOos && (
-                              <span className="text-[10px] font-semibold text-rose-600 no-underline">
+                              <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 no-underline">
                                 ({t.outOfStock})
                               </span>
                             )}
@@ -766,7 +766,7 @@ export default function ProductDetailPage({
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium border transition-colors ${
                             isSelected
                               ? variantOos
-                                ? "border-rose-500 bg-rose-50 text-rose-700 font-semibold"
+                                ? "border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 font-semibold"
                                 : "border-brand bg-brand/10 text-brand font-semibold"
                               : "border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500"
                           } ${variantOos && !isSelected ? "opacity-65" : ""}`}
@@ -783,7 +783,7 @@ export default function ProductDetailPage({
                             {variant.label}
                           </span>
                           {variantOos && (
-                            <span className="ml-1 text-[10px] font-semibold text-rose-600 no-underline inline-block">
+                            <span className="ml-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400 no-underline inline-block">
                               ({t.outOfStock})
                             </span>
                           )}
@@ -835,7 +835,7 @@ export default function ProductDetailPage({
                   onClick={() => onToggleWishlist(product)}
                   className={`w-full h-11 px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                     isWishlisted
-                      ? "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300"
+                      ? "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950/50 dark:hover:bg-rose-950/80 dark:text-rose-300 dark:border-rose-800/70"
                       : "bg-brand hover:bg-brand-hover text-brand-fg shadow-xs"
                   }`}
                 >
@@ -1167,7 +1167,7 @@ export default function ProductDetailPage({
                             {review.author}
                           </span>
                           {review.verified && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700">
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                               <CheckCircle2 className="w-3 h-3 shrink-0" />
                               Verified
                             </span>
@@ -1288,7 +1288,7 @@ export default function ProductDetailPage({
           <button
             type="button"
             onClick={() => openAllReviews("all")}
-            className="w-full py-3 px-4 border-t border-zinc-100 bg-[#fafafa] hover:bg-blue-50/70 text-xs sm:text-sm font-semibold text-[#2563EB] flex items-center justify-center gap-1 transition-colors"
+            className="w-full py-3 px-4 border-t border-zinc-100 bg-[#fafafa] hover:bg-blue-50/70 dark:hover:bg-blue-950/40 text-xs sm:text-sm font-semibold text-[#2563EB] dark:text-blue-400 flex items-center justify-center gap-1 transition-colors"
           >
             <span>{t.viewAllReviews(mergedProductReviews.length)}</span>
             <ChevronRight className="w-4 h-4" />
@@ -1338,7 +1338,7 @@ export default function ProductDetailPage({
             onClick={() => onToggleWishlist(product)}
             className={`w-full h-11 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
               isWishlisted
-                ? "bg-rose-50 text-rose-700 border border-rose-300"
+                ? "bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70"
                 : "bg-brand hover:bg-brand-hover text-brand-fg"
             }`}
           >

@@ -1035,6 +1035,15 @@ export async function getGuestThreadMessageIds(
   return new Set(thread ? thread.messageIds : []);
 }
 
+export function getGuestCustomerId(token: string): string {
+  const hash = crypto
+    .createHash("sha256")
+    .update(`mastar-guest-chat:${token}`)
+    .digest("hex")
+    .slice(0, 24);
+  return `guest:${hash}`;
+}
+
 export async function setGuestChatCookie(
   req: express.Request,
   res: express.Response,

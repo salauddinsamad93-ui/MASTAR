@@ -28,7 +28,6 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   Store,
   SunMoon,
   Trash2,
@@ -1180,7 +1179,7 @@ export function DesignView({
               htmlFor="design-tagline"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <Palette className="w-3.5 h-3.5 text-amber-500" />
               <span>{lang === 'bn' ? 'দোকানের ট্যাগলাইন' : 'Store Tagline'}</span>
             </label>
             <input
@@ -2258,7 +2257,7 @@ export function DesignView({
               htmlFor="design-support-phone"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <Phone className="w-4 h-4 text-indigo-600" />
+              <Phone className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>
                 {lang === 'bn' ? 'কাস্টমার কেয়ার ফোন নম্বর' : 'Customer Care Phone Number'}
               </span>
@@ -2282,7 +2281,7 @@ export function DesignView({
               htmlFor="design-whatsapp"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <MessageCircle className="w-4 h-4 text-emerald-600" />
+              <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>{lang === 'bn' ? 'হোয়াটসঅ্যাপ নম্বর' : 'WhatsApp Number'}</span>
             </label>
             <input
@@ -2304,7 +2303,7 @@ export function DesignView({
               htmlFor="design-facebook"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <Globe className="w-4 h-4 text-blue-600" />
+              <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>{lang === 'bn' ? 'ফেসবুক পেজ লিংক' : 'Facebook Page URL'}</span>
             </label>
             <input
@@ -2325,7 +2324,7 @@ export function DesignView({
               htmlFor="design-messenger"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <MessageCircle className="w-4 h-4 text-indigo-600" />
+              <MessageCircle className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>{lang === 'bn' ? 'মেসেঞ্জার লিংক' : 'Messenger Link'}</span>
             </label>
             <input
@@ -2346,7 +2345,7 @@ export function DesignView({
               htmlFor="design-support-email"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <Mail className="w-4 h-4 text-sky-600" />
+              <Mail className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               <span>{lang === 'bn' ? 'সাপোর্ট ইমেইল' : 'Support Email'}</span>
             </label>
             <input
@@ -2368,7 +2367,7 @@ export function DesignView({
               htmlFor="design-telegram-number"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <Send className="w-4 h-4 text-cyan-600" />
+              <Send className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
               <span>{lang === 'bn' ? 'টেলিগ্রাম ফোন নম্বর' : 'Telegram Phone Number'}</span>
             </label>
             <input
@@ -2390,7 +2389,7 @@ export function DesignView({
               htmlFor="design-address"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
             >
-              <MapPin className="w-4 h-4 text-rose-600" />
+              <MapPin className="w-4 h-4 text-rose-600 dark:text-rose-400" />
               <span>
                 {lang === 'bn' ? 'দোকানের ঠিকানা (ফুটারের জন্য)' : 'Store Physical Address (Footer)'}
               </span>

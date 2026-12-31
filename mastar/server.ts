@@ -3,7 +3,6 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
   AuthStoreError,
@@ -15,6 +14,7 @@ import {
   findCustomerAuthById,
   findCustomerAuthByIdentifier,
   getGuestChatSession,
+  getGuestCustomerId,
   getGuestThreadMessageIds,
   getRequestSession,
   hasDuplicateCustomerAuth,
@@ -36,13 +36,6 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
 const ALLOWED_STORAGE_BUCKETS = new Set(["review-media", "return-proofs"]);
-
-interface CatalogItemPayload {
-  id: string;
-  name: string;
-  category: string;
-  specs?: Record<string, string | string[]>;
-}
 
 function isConfiguredEnv(val: string | undefined): val is string {
   if (!val) return false;
@@ -3974,6 +3967,56 @@ async function startServer() {
   // =========================================================================
   // Live Supabase Store Messages Endpoints (NEVER leak blank-phone rows)
   // =========================================================================
+  function isSellerMessageRow(row: Record<string, unknown>): boolean {
+    if (row.is_from_seller === true) return true;
+    const isSellerRoleVal = (val: unknown): boolean => {
+      const s = typeof val === "string" ? val.trim().toLowerCase() : "";
+      return (
+        s === "seller" ||
+        s === "admin" ||
+        s === "merchant" ||
+        s === "store" ||
+        s === "outbound"
+      );
+    };
+    const roleCandidates = [
+      row.sender_role,
+      row.sender_type,
+      row.sender,
+      row.direction,
+      row.role,
+    ];
+    for (const candidate of roleCandidates) {
+      if (typeof candidate === "string" && candidate.trim()) {
+        if (isSellerRoleVal(candidate)) return true;
+      }
+    }
+    return false;
+  }
+
+  function resolveMessageRoleServer(row: Record<string, unknown>): string {
+    if (isSellerMessageRow(row)) return "seller";
+    const candidates = [
+      row.sender_role,
+      row.sender_type,
+      row.sender,
+      row.direction,
+      row.role,
+    ];
+    for (const candidate of candidates) {
+      if (typeof candidate === "string" && candidate.trim()) {
+        return candidate.trim().toLowerCase();
+      }
+    }
+    return "customer";
+  }
+
+  function stripGuestMessageFields(row: Record<string, unknown>): Record<string, unknown> {
+    const safe = { ...row };
+    delete safe.customer_id;
+    return safe;
+  }
+
   app.post("/api/messages/guest", async (req, res) => {
     setNoCacheHeaders(res);
     const body = (req.body || {}) as Record<string, unknown>;
@@ -4066,6 +4109,10 @@ async function startServer() {
         !session && guestSession && guestSession.store_id === storeId
           ? await getGuestThreadMessageIds(guestSession.token, storeId)
           : null;
+      const guestCustomerId =
+        !session && guestSession && guestSession.store_id === storeId
+          ? getGuestCustomerId(guestSession.token)
+          : null;
       const matched = rows.filter((row) => {
         const rawPhone =
           typeof row.customer_phone === "string" ? row.customer_phone.trim() : "";
@@ -4074,13 +4121,28 @@ async function startServer() {
         if (!phonesMatchServer(rawPhone, effectivePhone)) return false;
         if (guestAllowedIds !== null) {
           const rowId = typeof row.id === "string" ? row.id.trim() : String(row.id ?? "").trim();
-          return Boolean(rowId) && guestAllowedIds.has(rowId);
+          if (Boolean(rowId) && guestAllowedIds.has(rowId)) {
+            return true;
+          }
+          // Include seller replies specifically tagged to this guest thread's opaque customer_id
+          if (
+            guestCustomerId &&
+            isSellerMessageRow(row) &&
+            typeof row.customer_id === "string" &&
+            row.customer_id === guestCustomerId
+          ) {
+            return true;
+          }
+          return false;
         }
         return true;
       });
 
+      const responseRows =
+        guestAllowedIds !== null ? matched.map(stripGuestMessageFields) : matched;
+
       res.json({
-        messages: sortServerRowsNewestFirst(matched),
+        messages: sortServerRowsNewestFirst(responseRows),
         connected: true,
         errorMessage: null,
       });
@@ -4145,8 +4207,13 @@ async function startServer() {
     }
 
     // Explicit allowlist
+    const guestCustomerId =
+      !session && !isVerifiedSeller && activeGuestSession
+        ? getGuestCustomerId(activeGuestSession.token)
+        : null;
     const insertRow = {
       store_id: storeId,
+      customer_id: guestCustomerId ?? (session?.sub || null),
       customer_phone: customerPhone,
       customer_name:
         typeof body.customer_name === "string" && body.customer_name.trim()
@@ -4175,12 +4242,15 @@ async function startServer() {
         (created as Record<string, unknown>).id !== undefined
           ? String((created as Record<string, unknown>).id).trim()
           : "";
-      if (!session && activeGuestSession && createdId) {
+      if (!session && !isVerifiedSeller && activeGuestSession && createdId) {
         await recordGuestThreadMessageId(activeGuestSession.token, storeId, createdId);
       }
       res.json({
         ok: true,
-        message: created,
+        message:
+          created && guestCustomerId
+            ? stripGuestMessageFields(created as Record<string, unknown>)
+            : created,
       });
     } catch {
       res.status(500).json({ ok: false });
@@ -4192,7 +4262,12 @@ async function startServer() {
     const storeId =
       typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
     const ids = Array.isArray(req.body?.ids)
-      ? req.body.ids.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
+      ? req.body.ids.filter(
+          (id: unknown): id is string =>
+            typeof id === "string" &&
+            id.trim().length > 0 &&
+            !id.trim().startsWith("reply:")
+        )
       : [];
     const session = getRequestSession(req);
     const guestSession = await getGuestChatSession(req);
@@ -4226,11 +4301,24 @@ async function startServer() {
         !session && guestSession && guestSession.store_id === storeId
           ? await getGuestThreadMessageIds(guestSession.token, storeId)
           : null;
+      const guestCustomerId =
+        !session && guestSession && guestSession.store_id === storeId
+          ? getGuestCustomerId(guestSession.token)
+          : null;
       const allowedIds = (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [])
         .filter((r) => {
           if (!phonesMatchServer(r.customer_phone, phone)) return false;
           if (guestAllowedIds !== null) {
-            return guestAllowedIds.has(String(r.id));
+            if (guestAllowedIds.has(String(r.id))) return true;
+            if (
+              guestCustomerId &&
+              isSellerMessageRow(r) &&
+              typeof r.customer_id === "string" &&
+              r.customer_id === guestCustomerId
+            ) {
+              return true;
+            }
+            return false;
           }
           return true;
         })
@@ -4253,8 +4341,20 @@ async function startServer() {
   app.delete("/api/messages/:id", async (req, res) => {
     const requestedStoreId =
       typeof req.body?.store_id === "string" ? req.body.store_id.trim() : "";
-    const session = requireCustomerSession(req, res, requestedStoreId || undefined);
-    if (!session) return;
+    const session = getRequestSession(req);
+    const guestSession = !session ? await getGuestChatSession(req) : null;
+
+    if (!session && !guestSession) {
+      res.status(401).json({ ok: false, error: "Authentication required." });
+      return;
+    }
+
+    const effectiveStoreId = session ? session.store_id : guestSession!.store_id;
+    const effectivePhone = session ? session.phone : guestSession!.phone;
+    if (requestedStoreId && requestedStoreId !== effectiveStoreId) {
+      res.status(403).json({ ok: false, error: "Access denied for this store." });
+      return;
+    }
 
     const supabase = getServerSupabase();
     const messageId = (req.params.id || "").trim();
@@ -4263,10 +4363,21 @@ async function startServer() {
       return;
     }
     try {
+      if (!session && guestSession) {
+        const guestAllowedIds = await getGuestThreadMessageIds(
+          guestSession.token,
+          effectiveStoreId
+        );
+        if (!guestAllowedIds.has(messageId)) {
+          res.status(403).json({ ok: false, error: "Access denied." });
+          return;
+        }
+      }
+
       const { data: existing } = await supabase
         .from("store_messages")
         .select("*")
-        .eq("store_id", session.store_id)
+        .eq("store_id", effectiveStoreId)
         .eq("id", messageId)
         .maybeSingle();
       if (!existing) {
@@ -4274,19 +4385,30 @@ async function startServer() {
         return;
       }
       const rec = existing as Record<string, unknown>;
-      if (rec.sender_role !== "customer" || !phonesMatchServer(rec.customer_phone, session.phone)) {
+      if (
+        isSellerMessageRow(rec) ||
+        resolveMessageRoleServer(rec) !== "customer" ||
+        !phonesMatchServer(rec.customer_phone, effectivePhone)
+      ) {
         res.status(403).json({ ok: false, error: "Access denied." });
         return;
       }
 
-      const { error } = await supabase
+      let deleteQuery = supabase
         .from("store_messages")
         .delete()
-        .eq("store_id", session.store_id)
-        .eq("id", messageId)
-        .eq("sender_role", "customer");
+        .eq("store_id", effectiveStoreId)
+        .eq("id", messageId);
+      if (typeof rec.sender_role === "string" && rec.sender_role.trim()) {
+        deleteQuery = deleteQuery.eq("sender_role", rec.sender_role);
+      }
+      const { data: deletedRows, error } = await deleteQuery.select("id");
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
+        return;
+      }
+      if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
+        res.status(404).json({ ok: false, error: "Message not found." });
         return;
       }
       res.json({ ok: true });
@@ -5025,468 +5147,6 @@ async function startServer() {
     } catch {
       res.status(500).json({ ok: false, error: "Failed to delete customer data." });
     }
-  });
-
-  // =========================================================================
-  // Server-side Honest Visual Image Search endpoint using Gemini Vision
-  // =========================================================================
-  app.post("/api/image-search", async (req, res) => {
-    try {
-      const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-      if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
-        res.status(503).json({
-          error: "Visual search AI key not configured.",
-        });
-        return;
-      }
-
-      const { imageBase64, mimeType, catalog } = req.body as {
-        imageBase64?: string;
-        mimeType?: string;
-        catalog?: CatalogItemPayload[];
-      };
-
-      if (!imageBase64 || !Array.isArray(catalog) || catalog.length === 0) {
-        res.status(400).json({ error: "Invalid image or catalog payload." });
-        return;
-      }
-
-      const safeMime =
-        typeof mimeType === "string" && mimeType.startsWith("image/")
-          ? mimeType
-          : "image/jpeg";
-
-      const modelId = (process.env.GEMINI_IMAGE_SEARCH_MODEL || "gemini-4-hydrogen").trim();
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            "User-Agent": "aistudio-build",
-          },
-        },
-      });
-
-      const catalogSummary = catalog
-        .map(
-          (item) =>
-            `- ID: ${item.id} | Name: ${item.name} | Category: ${item.category}`
-        )
-        .join("\n");
-
-      const prompt = `You are a forgiving, honest visual product-matching engine for an e-commerce storefront.
-The uploaded image may be cropped, slightly blurry, taken in dim lighting, a partial product view, or a mobile screenshot.
-
-Examine the uploaded image carefully and compare what you see against the store's actual catalog below:
-
-${catalogSummary}
-
-RULES:
-1. "detectedItem": Short, clear name of the main object visible in the photo.
-2. "hasExactMatch": Set to TRUE if the store sells that exact type of product—even if the photo is cropped, blurry, or a different angle/color. Set to FALSE if the object is NOT sold in this catalog. Never fabricate an exact match.
-3. "exactMatchIds": Array of catalog IDs that genuinely match the product type shown. MUST be [] when hasExactMatch is false.
-4. "relatedProductIds": Provide up to 6 catalog IDs ranked by visual, color, material, or category similarity (do not repeat IDs already in exactMatchIds).`;
-
-      const response = await ai.models.generateContent({
-        model: modelId,
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: safeMime,
-                data: imageBase64,
-              },
-            },
-            { text: prompt },
-          ],
-        },
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              detectedItem: {
-                type: Type.STRING,
-                description: "Short name of the main item detected in the image.",
-              },
-              hasExactMatch: {
-                type: Type.BOOLEAN,
-                description:
-                  "True if the store catalog carries this product type (forgiving of crops/blur).",
-              },
-              exactMatchIds: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: "Matching catalog product IDs (empty if no exact match).",
-              },
-              relatedProductIds: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description:
-                  "Up to 6 visually similar or related catalog product IDs ranked by similarity.",
-              },
-            },
-            required: [
-              "detectedItem",
-              "hasExactMatch",
-              "exactMatchIds",
-              "relatedProductIds",
-            ],
-          },
-        },
-      });
-
-      const rawText = (response.text ?? "{}")
-        .trim()
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/```$/i, "")
-        .trim();
-
-      const parsed = JSON.parse(rawText) as {
-        detectedItem?: string;
-        hasExactMatch?: boolean;
-        exactMatchIds?: string[];
-        relatedProductIds?: string[];
-      };
-
-      const validIds = new Set(catalog.map((c) => c.id));
-      const exactMatchIds = (parsed.exactMatchIds || []).filter((id) =>
-        validIds.has(id)
-      );
-      const exactSet = new Set(exactMatchIds);
-      const relatedProductIds = (parsed.relatedProductIds || [])
-        .filter((id) => validIds.has(id) && !exactSet.has(id))
-        .slice(0, 6);
-
-      const hasExactMatch =
-        Boolean(parsed.hasExactMatch) && exactMatchIds.length > 0;
-
-      res.json({
-        detectedItem: parsed.detectedItem || "Uploaded Photo",
-        hasExactMatch,
-        exactMatchIds: hasExactMatch ? exactMatchIds : [],
-        relatedProductIds,
-      });
-    } catch (err) {
-      console.error("Image search API error:", err);
-      res.status(502).json({
-        error: "Visual search service unavailable.",
-      });
-    }
-  });
-
-  // =========================================================================
-  // Platform Settings Endpoint
-  // =========================================================================
-  app.get("/api/platform-settings", async (_req, res) => {
-    setNoCacheHeaders(res);
-    const supabase = getServerSupabase();
-    if (!supabase) {
-      res.json({ ai_logo_url: null, connected: false });
-      return;
-    }
-    try {
-      const { data, error } = await supabase
-        .from("platform_settings")
-        .select("ai_logo_url")
-        .limit(1)
-        .maybeSingle();
-      if (error || !data) {
-        res.json({ ai_logo_url: null, connected: true });
-        return;
-      }
-      const aiLogoUrl =
-        typeof (data as Record<string, unknown>).ai_logo_url === "string"
-          ? ((data as Record<string, unknown>).ai_logo_url as string).trim()
-          : null;
-      res.json({ ai_logo_url: aiLogoUrl || null, connected: true });
-    } catch {
-      res.json({ ai_logo_url: null, connected: true });
-    }
-  });
-
-  // =========================================================================
-  // AI Assistant Gateway Proxy (verified seller auth + customer-friendly 503)
-  // =========================================================================
-  app.post("/api/ai-assistant", async (req, res) => {
-    setNoCacheHeaders(res);
-    const body = (
-      req.body && typeof req.body === "object" && !Array.isArray(req.body)
-        ? req.body
-        : {}
-    ) as {
-      role?: unknown;
-      store_id?: unknown;
-      message?: unknown;
-      history?: unknown;
-      language?: unknown;
-      lang?: unknown;
-      action?: unknown;
-      action_id?: unknown;
-    };
-
-    const rawLang =
-      typeof body.lang === "string"
-        ? body.lang
-        : typeof body.language === "string"
-        ? body.language
-        : "";
-    const lang: "bn" | "en" =
-      rawLang.trim().toLowerCase() === "bn" ? "bn" : "en";
-    const requestedRole =
-      typeof body.role === "string" ? body.role.trim().toLowerCase() : "customer";
-    const isSeller = requestedRole === "seller";
-    const storeId = typeof body.store_id === "string" ? body.store_id.trim() : "";
-    const message = typeof body.message === "string" ? body.message.trim() : "";
-    const action =
-      body.action === "confirm" || body.action === "cancel"
-        ? body.action
-        : undefined;
-    const actionId =
-      typeof body.action_id === "string" ? body.action_id.trim() : "";
-
-    if (!storeId) {
-      res.status(400).json({ ok: false, error: "Missing active store_id." });
-      return;
-    }
-
-    let sellerUserId = "";
-    let sellerStoreName = "";
-
-    if (isSeller) {
-      const authHeader =
-        typeof req.headers.authorization === "string"
-          ? req.headers.authorization.trim()
-          : "";
-      const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader);
-      const accessToken = bearerMatch ? bearerMatch[1].trim() : "";
-      if (!accessToken) {
-        res.status(401).json({
-          ok: false,
-          error:
-            lang === "bn"
-              ? "সেলার এআই অ্যাসিস্ট্যান্ট ব্যবহার করতে অনুগ্রহ করে লগইন করুন।"
-              : "Seller authentication required.",
-        });
-        return;
-      }
-
-      const supabase = getServerSupabase();
-      if (!supabase) {
-        res.status(503).json({
-          ok: false,
-          notDeployed: true,
-          error:
-            lang === "bn"
-              ? "সার্ভার কনফিগারেশন অনুপস্থিত থাকায় সেলার এআই অ্যাসিস্ট্যান্ট সাময়িকভাবে অনুপলব্ধ।"
-              : "Seller AI assistant is temporarily unavailable because the server backend is not configured.",
-        });
-        return;
-      }
-
-      const { data: userData, error: authErr } =
-        await supabase.auth.getUser(accessToken);
-      const user = userData?.user;
-      if (authErr || !user?.id) {
-        res.status(401).json({
-          ok: false,
-          error:
-            lang === "bn"
-              ? "অবৈধ বা মেয়াদোত্তীর্ণ সেলার সেশন। অনুগ্রহ করে আবার লগইন করুন।"
-              : "Invalid or expired seller session. Please sign in again.",
-        });
-        return;
-      }
-
-      const { data: storeRow, error: storeErr } = await supabase
-        .from("stores")
-        .select("id, owner_id, user_id, name")
-        .eq("id", storeId)
-        .maybeSingle();
-
-      if (storeErr) {
-        const isInvalidUuid = storeErr.code === "22P02";
-        res.status(isInvalidUuid ? 400 : 500).json({
-          ok: false,
-          error: isInvalidUuid
-            ? lang === "bn"
-              ? "অবৈধ স্টোর আইডি।"
-              : "Invalid store_id."
-            : lang === "bn"
-            ? "স্টোরের মালিকানা যাচাই করা যায়নি।"
-            : "Unable to verify store ownership.",
-        });
-        return;
-      }
-
-      if (!storeRow) {
-        res.status(404).json({
-          ok: false,
-          error: lang === "bn" ? "স্টোর পাওয়া যায়নি।" : "Store not found.",
-        });
-        return;
-      }
-
-      const rec = storeRow as Record<string, unknown>;
-      const ownerId =
-        typeof rec.owner_id === "string" && rec.owner_id.trim()
-          ? rec.owner_id.trim()
-          : typeof rec.user_id === "string" && rec.user_id.trim()
-          ? rec.user_id.trim()
-          : "";
-      if (!ownerId || ownerId !== user.id) {
-        res.status(403).json({
-          ok: false,
-          error:
-            lang === "bn"
-              ? "এই স্টোরের জন্য আপনার অনুমতি নেই।"
-              : "Access denied for this store.",
-        });
-        return;
-      }
-
-      sellerUserId = user.id;
-      sellerStoreName = typeof rec.name === "string" ? rec.name.trim() : "";
-
-      if (action) {
-        if (!actionId) {
-          res.status(400).json({
-            ok: false,
-            error: "action_id is required when confirming or cancelling an action.",
-          });
-          return;
-        }
-      } else if (!message) {
-        res.status(400).json({ ok: false, error: "Message is required." });
-        return;
-      }
-    } else if (!message) {
-      res.status(400).json({ ok: false, error: "Message is required." });
-      return;
-    }
-
-    const gatewayUrl = (
-      process.env.MASTAR_AI_GATEWAY_URL ||
-      process.env.VEXISO_AI_GATEWAY_URL ||
-      process.env.AI_ASSISTANT_EDGE_FUNCTION_URL ||
-      ""
-    ).trim();
-    const gatewayKey = (
-      process.env.MASTAR_AI_GATEWAY_KEY ||
-      process.env.VEXISO_AI_GATEWAY_KEY ||
-      ""
-    ).trim();
-
-    if (!gatewayUrl || (isSeller && !gatewayKey)) {
-      res.status(503).json({
-        ok: false,
-        notDeployed: true,
-        error: isSeller
-          ? lang === "bn"
-            ? "সেলার এআই অ্যাসিস্ট্যান্ট গেটওয়ে এখনো যুক্ত করা হয়নি। সার্ভারে গেটওয়ে URL এবং API কী কনফিগার করুন।"
-            : "Seller AI assistant gateway is not connected yet. Please configure the AI gateway URL and API key on the server."
-          : lang === "bn"
-          ? "এআই অ্যাসিস্ট্যান্ট সাময়িকভাবে অনুপলব্ধ। যেকোনো সহায়তার জন্য আমাদের লাইভ চ্যাটে যোগাযোগ করুন।"
-          : "AI assistant is temporarily unavailable. You can reach us anytime via Live Chat.",
-      });
-      return;
-    }
-
-    const safeHistory = Array.isArray(body.history)
-      ? body.history
-          .filter(
-            (item): item is { role: string; content: string } =>
-              Boolean(item) &&
-              typeof item === "object" &&
-              ((item as Record<string, unknown>).role === "user" ||
-                (item as Record<string, unknown>).role === "assistant") &&
-              typeof (item as Record<string, unknown>).content === "string"
-          )
-          .slice(-12)
-          .map((item) => ({
-            role: item.role,
-            content: item.content.slice(0, 4000),
-          }))
-      : [];
-
-    const upstreamPayload: Record<string, unknown> = {
-      // Never blindly trust req.body.role: only verified sellers get role "seller"
-      role: isSeller ? "seller" : "customer",
-      store_id: storeId,
-      history: safeHistory,
-      language: lang,
-      lang,
-    };
-
-    if (isSeller) {
-      upstreamPayload.seller_user_id = sellerUserId;
-      upstreamPayload.store_name = sellerStoreName;
-      if (action) {
-        upstreamPayload.action = action;
-        upstreamPayload.action_id = actionId;
-      }
-      if (message) {
-        upstreamPayload.message = message;
-      }
-    } else {
-      upstreamPayload.message = message;
-    }
-
-    try {
-      const upstream = await fetch(gatewayUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(gatewayKey ? { Authorization: `Bearer ${gatewayKey}` } : {}),
-        },
-        body: JSON.stringify(upstreamPayload),
-      });
-      const rawData = await upstream.json().catch(() => ({}));
-      const dataObj =
-        rawData && typeof rawData === "object" && !Array.isArray(rawData)
-          ? (rawData as Record<string, unknown>)
-          : {};
-      if (!upstream.ok || dataObj.ok === false) {
-        res.status(!upstream.ok ? upstream.status : 502).json({
-          ok: false,
-          error:
-            (typeof dataObj.error === "string" && dataObj.error) ||
-            (isSeller
-              ? "Seller AI assistant is temporarily unavailable. Please try again shortly."
-              : "AI assistant is temporarily unavailable. Please try again later."),
-        });
-        return;
-      }
-      res.json({ ...dataObj, ok: true });
-    } catch {
-      res.status(502).json({
-        ok: false,
-        error: isSeller
-          ? "Could not reach the seller AI assistant gateway right now. Please try again shortly."
-          : "Could not reach AI assistant right now. Please try Live Chat.",
-      });
-    }
-  });
-
-  // Expose lightweight AI availability flag so clients never show a dead/unconfigured drawer
-  app.get("/api/ai/status", (_req, res) => {
-    const gatewayUrl = (
-      process.env.MASTAR_AI_GATEWAY_URL ||
-      process.env.VEXISO_AI_GATEWAY_URL ||
-      process.env.AI_ASSISTANT_EDGE_FUNCTION_URL ||
-      ""
-    ).trim();
-    const gatewayKey = (
-      process.env.MASTAR_AI_GATEWAY_KEY ||
-      process.env.VEXISO_AI_GATEWAY_KEY ||
-      ""
-    ).trim();
-    res.json({
-      ok: true,
-      customerEnabled: Boolean(gatewayUrl),
-      sellerEnabled: Boolean(gatewayUrl && gatewayKey),
-    });
   });
 
   // Robots policy for customer storefronts

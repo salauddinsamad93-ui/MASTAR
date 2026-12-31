@@ -392,7 +392,7 @@ export default function AllReviewsView({
                             {review.author}
                           </span>
                           {review.verified && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                               {isBn ? "যাচাইকৃত ক্রয়" : "Verified Purchase"}
                             </span>

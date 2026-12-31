@@ -34,9 +34,6 @@ const PaymentsView = lazy(() =>
 const ProductsView = lazy(() =>
   import('./components/ProductsView').then((m) => ({ default: m.ProductsView }))
 );
-const MastarAiDrawer = lazy(() =>
-  import('./components/MastarAiDrawer').then((m) => ({ default: m.MastarAiDrawer }))
-);
 const BillingView = lazy(() =>
   import('./components/BillingView').then((m) => ({ default: m.BillingView }))
 );
@@ -180,9 +177,6 @@ export default function App() {
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [aiSellerEnabled, setAiSellerEnabled] = useState(
-    () => import.meta.env.VITE_AI_ENABLED === 'true'
-  );
 
   const [store, setStore] = useState<StoreRecord | null>(null);
   const [storeLoading, setStoreLoading] = useState(false);
@@ -231,7 +225,6 @@ export default function App() {
   const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlanRecord[]>([]);
   const [subscriptionRequests, setSubscriptionRequests] = useState<SubscriptionRequestRecord[]>([]);
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
-  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
 
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(
@@ -1639,8 +1632,6 @@ export default function App() {
     platformSettings?.platform_logo_url ?? platformBranding?.platform_logo_url ?? null;
   const loadingPlatformName =
     platformSettings?.platform_name ?? platformBranding?.platform_name ?? 'MASTAR';
-  const aiLogoUrl =
-    platformSettings?.ai_logo_url ?? platformBranding?.ai_logo_url ?? null;
 
   const renderWorkspaceLoader = (message: string) => (
     <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
@@ -1694,25 +1685,6 @@ export default function App() {
       </div>
     </div>
   );
-
-  // Check live AI gateway availability so an unconfigured drawer is never exposed
-  useEffect(() => {
-    if (import.meta.env.VITE_AI_ENABLED === 'true') return;
-    let cancelled = false;
-    fetch('/api/ai/status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { sellerEnabled?: boolean } | null) => {
-        if (!cancelled && data?.sellerEnabled) {
-          setAiSellerEnabled(true);
-        }
-      })
-      .catch(() => {
-        // leave disabled when API unavailable
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Sync URL pathname -> activeSection only when the URL itself changes (browser back/forward or direct link)
   useEffect(() => {
@@ -1942,8 +1914,6 @@ export default function App() {
         onSelectSection={handleJumpToSection}
         onOpenNotifications={handleOpenNotifications}
         onOpenSupport={() => handleDrillDownSection('support')}
-        aiLogoUrl={aiLogoUrl}
-        onOpenAiAssistant={aiSellerEnabled ? () => setAiDrawerOpen(true) : undefined}
         onOpenSubscription={isVip ? undefined : () => setSubscriptionModalOpen(true)}
         onOpenPlatformTerms={() => setPlatformTermsOpen(true)}
         onToggleLang={handleToggleLang}
@@ -2295,18 +2265,6 @@ export default function App() {
             setSubscriptionRequests((prev) => [created, ...prev]);
           }}
         />
-      )}
-
-      {aiSellerEnabled && aiDrawerOpen && (
-        <Suspense fallback={null}>
-          <MastarAiDrawer
-            open={aiDrawerOpen}
-            store={store}
-            lang={lang}
-            aiLogoUrl={aiLogoUrl}
-            onClose={() => setAiDrawerOpen(false)}
-          />
-        </Suspense>
       )}
     </>
   );

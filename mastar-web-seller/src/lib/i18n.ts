@@ -621,7 +621,7 @@ export const COPY = {
       addSpec: 'Add Detail Row',
       specKey: 'Detail Name (e.g. Battery)',
       specVal: 'Detail Value (e.g. 5000 mAh)',
-      secretAiNote:
+      privateMinPriceNote:
         'Only visible to you — never shown to buyers. Used to calculate your profit automatically.',
       minPrice: 'Lowest Price I Can Accept (৳)',
       saveProduct: 'Publish Product',
@@ -765,7 +765,7 @@ export const COPY = {
       addSpec: 'তথ্য যোগ করুন',
       specKey: 'তথ্যের নাম (যেমন: ব্যাটারি)',
       specVal: 'বিবরণ (যেমন: ৫০০০ mAh)',
-      secretAiNote:
+      privateMinPriceNote:
         'এটি শুধুমাত্র আপনি দেখতে পারবেন — কাস্টমারদের দেখানো হবে না। আপনার লাভ হিসাব করতে এটি কাজে লাগে।',
       minPrice: 'সর্বনিম্ন যে দামে বিক্রি করতে পারি (৳)',
       saveProduct: 'পণ্য পাবলিশ করুন',

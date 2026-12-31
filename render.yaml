@@ -27,16 +27,10 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
       # Customer accounts & guest chat threads now use Postgres tables (migration 0006)
       # when SUPABASE_SERVICE_ROLE_KEY is set. DATA_DIR is only a local fallback when
       # running without SUPABASE_SERVICE_ROLE_KEY.
       - key: DATA_DIR
-        sync: false
-      - key: MASTAR_AI_GATEWAY_URL
-        sync: false
-      - key: MASTAR_AI_GATEWAY_KEY
         sync: false
 
   - type: web

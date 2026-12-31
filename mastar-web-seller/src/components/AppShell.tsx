@@ -26,7 +26,6 @@ import {
   Settings2,
   ShieldAlert,
   ShoppingBag,
-  Sparkles,
   Store,
   Tag,
   Trash2,
@@ -88,8 +87,6 @@ interface AppShellProps {
   onSelectSection: (section: AdminSection) => void;
   onOpenNotifications: (tab?: 'alerts' | 'settings') => void;
   onOpenSupport?: () => void;
-  aiLogoUrl?: string | null;
-  onOpenAiAssistant?: () => void;
   onOpenSubscription?: () => void;
   onOpenPlatformTerms?: () => void;
   onToggleLang: () => void;
@@ -128,8 +125,6 @@ export function AppShell({
   onSelectSection,
   onOpenNotifications,
   onOpenSupport,
-  aiLogoUrl,
-  onOpenAiAssistant,
   onOpenSubscription,
   onOpenPlatformTerms,
   onToggleLang,
@@ -139,7 +134,6 @@ export function AppShell({
   const t = COPY[lang];
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [logoImgFailed, setLogoImgFailed] = useState(false);
-  const [aiLogoImgFailed, setAiLogoImgFailed] = useState(false);
   const [deletingBellId, setDeletingBellId] = useState<string | null>(null);
   const [clearingBellRead, setClearingBellRead] = useState(false);
   const [clearingBellAll, setClearingBellAll] = useState(false);
@@ -163,10 +157,6 @@ export function AppShell({
     window.addEventListener('keydown', onCmdKey);
     return () => window.removeEventListener('keydown', onCmdKey);
   }, [bellOpen, mobileMoreOpen, onCloseBell, onCloseMobileMore]);
-
-  React.useEffect(() => {
-    setAiLogoImgFailed(false);
-  }, [aiLogoUrl]);
 
   React.useEffect(() => {
     setLogoImgFailed(false);
@@ -817,7 +807,7 @@ export function AppShell({
               </div>
             </div>
 
-            {/* Right Zone: Command Trigger, Language, AI, Bell, View Store */}
+            {/* Right Zone: Command Trigger, Language, Bell, View Store */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
@@ -843,29 +833,6 @@ export function AppShell({
                 <span className="hidden sm:inline">{lang === 'en' ? 'বাংলা' : 'EN'}</span>
                 <span className="sm:hidden">{lang === 'en' ? 'বাং' : 'EN'}</span>
               </button>
-
-              {/* MASTAR AI Assistant Shortcut (hidden when AI gateway is not configured) */}
-              {onOpenAiAssistant && (
-                <button
-                  type="button"
-                  onClick={onOpenAiAssistant}
-                  title={lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট' : 'MASTAR AI Assistant'}
-                  aria-label={lang === 'bn' ? 'MASTAR AI অ্যাসিস্ট্যান্ট' : 'MASTAR AI Assistant'}
-                  className="relative w-8 h-8 flex items-center justify-center rounded-lg border border-transparent hover:border-border hover:bg-surface-hover text-ink-secondary hover:text-ink transition-colors cursor-pointer"
-                >
-                  {aiLogoUrl && !aiLogoImgFailed ? (
-                    <img
-                      src={aiLogoUrl}
-                      alt="MASTAR AI"
-                      referrerPolicy="no-referrer"
-                      className="w-5 h-5 rounded-full object-contain"
-                      onError={() => setAiLogoImgFailed(true)}
-                    />
-                  ) : (
-                    <Sparkles className="w-4 h-4 text-accent" />
-                  )}
-                </button>
-              )}
 
               {/* Notifications Bell */}
               <button
@@ -1517,7 +1484,7 @@ export function AppShell({
                             : n.type === 'new_messages'
                               ? { icon: MessageCircle, tone: 'text-sky-600 dark:text-sky-400' }
                               : n.type === 'daily_summary'
-                                ? { icon: Sparkles, tone: 'text-accent' }
+                                ? { icon: FileText, tone: 'text-accent' }
                                 : { icon: Bell, tone: 'text-ink-secondary' };
                   const ItemIcon = visual.icon;
 
@@ -1617,7 +1584,6 @@ export function AppShell({
         themeMode={themeMode}
         onChangeThemeMode={onChangeThemeMode}
         onToggleLang={onToggleLang}
-        onOpenAiAssistant={onOpenAiAssistant}
         onOpenNotifications={() => onOpenNotifications('alerts')}
         onOpenSupport={onOpenSupport}
         onOpenSubscription={!hideSubscription ? () => onSelectSection('billing') : undefined}

@@ -8,7 +8,6 @@ export interface PlatformBrandingCache {
   platform_name: string;
   platform_logo_url: string | null;
   platform_brand_color: string | null;
-  ai_logo_url?: string | null;
   updated_at?: string;
 }
 
@@ -35,15 +34,10 @@ export function getCachedPlatformBranding(): PlatformBrandingCache | null {
     const platform_brand_color = isValidCssColor(parsed.platform_brand_color)
       ? parsed.platform_brand_color.trim()
       : null;
-    const ai_logo_url =
-      typeof parsed.ai_logo_url === 'string' && parsed.ai_logo_url.trim()
-        ? parsed.ai_logo_url.trim()
-        : null;
     return {
       platform_name,
       platform_logo_url,
       platform_brand_color,
-      ai_logo_url,
       updated_at: typeof parsed.updated_at === 'string' ? parsed.updated_at : undefined,
     };
   } catch {
@@ -55,7 +49,7 @@ export function cachePlatformBranding(
   settings:
     | Pick<
         PlatformSettingsRecord,
-        'platform_name' | 'platform_logo_url' | 'platform_brand_color' | 'ai_logo_url'
+        'platform_name' | 'platform_logo_url' | 'platform_brand_color'
       >
     | null
     | undefined
@@ -73,10 +67,6 @@ export function cachePlatformBranding(
     platform_brand_color: isValidCssColor(settings.platform_brand_color)
       ? settings.platform_brand_color.trim()
       : null,
-    ai_logo_url:
-      typeof settings.ai_logo_url === 'string' && settings.ai_logo_url.trim()
-        ? settings.ai_logo_url.trim()
-        : null,
     updated_at: new Date().toISOString(),
   };
 

@@ -90,9 +90,9 @@ export default function PromoCodeBox({
   return (
     <div className="space-y-1.5">
       {appliedPromo ? (
-        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-900/70 dark:text-emerald-200">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <Tag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="text-xs font-bold tracking-wide truncate tabular-nums">
               {appliedPromo.code} · -{formatTaka(promoDiscount)}
             </span>
@@ -101,7 +101,7 @@ export default function PromoCodeBox({
             type="button"
             onClick={handleRemove}
             aria-label={t.promoRemove}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-rose-600 px-1.5 py-0.5 rounded hover:bg-white/80 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-rose-600 dark:text-emerald-300 dark:hover:text-rose-400 px-1.5 py-0.5 rounded hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
             <span>{t.promoRemove}</span>
@@ -151,7 +151,7 @@ export default function PromoCodeBox({
       {promoError && (
         <p
           role="alert"
-          className="text-xs text-rose-600 font-medium flex items-center gap-1"
+          className="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1"
         >
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{promoError}</span>

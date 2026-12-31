@@ -4262,26 +4262,55 @@ function normalizeStoreMessageRow(
   row: Record<string, unknown>,
   localReadSet: Set<string> = new Set()
 ): StoreMessageRecord {
-  const roleRaw = pickString(row.sender_role).toLowerCase();
-  const sender_role: StoreMessageRecord["sender_role"] =
-    roleRaw === "customer"
-      ? "customer"
-      : roleRaw === "system"
-      ? "system"
-      : "seller";
+  const roleCandidates = [
+    row.sender_role,
+    row.sender_type,
+    row.sender,
+    row.direction,
+    row.role,
+  ];
+  const isSellerRoleVal = (s: string): boolean =>
+    s === "seller" ||
+    s === "admin" ||
+    s === "merchant" ||
+    s === "store" ||
+    s === "outbound";
+  const isSeller =
+    row.is_from_seller === true ||
+    roleCandidates.some(
+      (v) => typeof v === "string" && isSellerRoleVal(v.trim().toLowerCase())
+    );
+  const firstNonEmptyRole =
+    roleCandidates
+      .find((v): v is string => typeof v === "string" && v.trim().length > 0)
+      ?.trim()
+      .toLowerCase() ?? "";
+  const sender_role: StoreMessageRecord["sender_role"] = isSeller
+    ? "seller"
+    : firstNonEmptyRole === "system"
+    ? "system"
+    : "customer";
+  const rawId =
+    typeof row.id === "number" && Number.isFinite(row.id)
+      ? String(row.id)
+      : pickString(row.id);
   const id =
-    pickString(row.id) ||
+    rawId ||
     `msg-${pickString(row.created_at)}-${Math.random()
       .toString(36)
       .slice(2, 7)}`;
+  const rawStoreId =
+    typeof row.store_id === "number" && Number.isFinite(row.store_id)
+      ? String(row.store_id)
+      : pickString(row.store_id);
   const isReadDb = Boolean(row.is_read ?? row.read);
   return {
     id,
-    store_id: pickString(row.store_id),
+    store_id: rawStoreId,
     customer_name: pickString(row.customer_name) || "Customer",
     customer_phone: pickString(row.customer_phone),
     sender_role,
-    message: pickString(row.message, row.body),
+    message: pickString(row.message, row.body, row.content, row.text),
     is_read: isReadDb || localReadSet.has(id),
     created_at: pickString(row.created_at) || new Date().toISOString(),
   };
@@ -4312,10 +4341,28 @@ export async function fetchStoreMessagesFromSupabase(params: {
       errorMessage?: string | null;
     };
     const rows = Array.isArray(payload.messages) ? payload.messages : [];
+    const normalized: StoreMessageRecord[] = [];
+    for (const row of sortRowsNewestFirst(rows)) {
+      const msg = normalizeStoreMessageRow(row, localReadSet);
+      normalized.push(msg);
+      const inlineReply = pickString(row.seller_reply, row.reply);
+      if (msg.sender_role === "customer" && inlineReply) {
+        const replyId = `reply:${msg.id}`;
+        normalized.push({
+          id: replyId,
+          store_id: msg.store_id,
+          customer_name: msg.customer_name,
+          customer_phone: msg.customer_phone,
+          sender_role: "seller",
+          message: inlineReply,
+          is_read: localReadSet.has(replyId),
+          created_at:
+            pickString(row.seller_reply_at, row.replied_at) || msg.created_at,
+        });
+      }
+    }
     return {
-      messages: sortRowsNewestFirst(rows).map((row) =>
-        normalizeStoreMessageRow(row, localReadSet)
-      ),
+      messages: normalized,
       errorMessage: payload.errorMessage || null,
     };
   } catch (err) {
@@ -4336,6 +4383,8 @@ export async function markStoreMessagesReadInSupabase(
   if (!cleanStoreId || ids.length === 0) return;
 
   persistLocallyReadMessageIds(cleanStoreId, ids);
+  const dbIds = ids.filter((id) => !id.startsWith("reply:"));
+  if (dbIds.length === 0) return;
 
   try {
     await fetch("/api/messages", {
@@ -4343,7 +4392,7 @@ export async function markStoreMessagesReadInSupabase(
       cache: "no-store",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ store_id: cleanStoreId, ids }),
+      body: JSON.stringify({ store_id: cleanStoreId, ids: dbIds }),
     });
   } catch {
     // local read state already persisted
@@ -5463,62 +5512,6 @@ export async function validatePromoCodeInSupabase(
         err instanceof Error ? err.message : "Failed to validate promo code.",
     };
   }
-}
-
-const PLATFORM_AI_LOGO_CACHE_KEY = "mastar_platform_ai_logo_url";
-
-export function readCachedPlatformAiLogoUrl(): string | null {
-  try {
-    const val = localStorage.getItem(PLATFORM_AI_LOGO_CACHE_KEY);
-    return val && val.trim() ? val.trim() : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function fetchPlatformAiLogoUrl(): Promise<string | null> {
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("platform_settings")
-        .select("ai_logo_url")
-        .limit(1)
-        .maybeSingle();
-      if (!error && data && typeof data === "object") {
-        const raw = pickString((data as Record<string, unknown>).ai_logo_url);
-        if (raw) {
-          try {
-            localStorage.setItem(PLATFORM_AI_LOGO_CACHE_KEY, raw);
-          } catch {
-            // ignore storage errors
-          }
-          return raw;
-        }
-      }
-    } catch {
-      // fall through to API proxy
-    }
-  }
-
-  try {
-    const res = await fetch("/api/platform-settings", { cache: "no-store" });
-    if (res.ok) {
-      const payload = (await res.json()) as { ai_logo_url?: string | null };
-      const raw = typeof payload.ai_logo_url === "string" ? payload.ai_logo_url.trim() : "";
-      if (raw) {
-        try {
-          localStorage.setItem(PLATFORM_AI_LOGO_CACHE_KEY, raw);
-        } catch {
-          // ignore
-        }
-        return raw;
-      }
-    }
-  } catch {
-    // ignore
-  }
-
-  return readCachedPlatformAiLogoUrl();
 }
 
 

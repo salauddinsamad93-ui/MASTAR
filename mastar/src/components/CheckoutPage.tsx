@@ -664,7 +664,7 @@ export default function CheckoutPage({
       <main className="w-full max-w-2xl mx-auto px-3 sm:px-6 py-6 sm:py-12 min-h-[65dvh] overflow-x-hidden">
         <div className="bg-white rounded-xl border border-zinc-200 p-5 sm:p-8 space-y-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md font-semibold text-xs sm:text-sm">
+            <div className="inline-flex items-center gap-2 text-amber-700 bg-amber-50 border border-amber-200 dark:text-amber-300 dark:bg-amber-950/50 dark:border-amber-800/70 px-2.5 py-1 rounded-md font-semibold text-xs sm:text-sm">
               <Clock className="w-4 h-4 shrink-0" />
               <span>
                 {language === "bn"
@@ -741,7 +741,7 @@ export default function CheckoutPage({
             </div>
             {confirmedOrder.promo_discount !== undefined &&
               confirmedOrder.promo_discount > 0 && (
-                <div className="flex justify-between text-emerald-700 font-medium">
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
                   <span>
                     {t.promoCouponDiscount(confirmedOrder.promo_code || "PROMO")}
                   </span>
@@ -751,7 +751,7 @@ export default function CheckoutPage({
                 </div>
               )}
             {confirmedOrder.advance_discount > 0 && (
-              <div className="flex justify-between text-emerald-700 font-medium">
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
                 <span>{t.advanceDiscount}</span>
                 <span className="tabular-nums">
                   -{formatTaka(confirmedOrder.advance_discount)}
@@ -811,11 +811,11 @@ export default function CheckoutPage({
           {error && (
             <div
               role="alert"
-              className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-sm text-rose-800"
+              className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70 flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200"
             >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
               <div className="min-w-0 space-y-0.5">
-                <p className="font-semibold text-rose-900">
+                <p className="font-semibold text-rose-900 dark:text-rose-200">
                   {language === "bn"
                     ? "অর্ডার প্লেস করা যায়নি"
                     : "Unable to Place Order"}
@@ -1459,8 +1459,8 @@ export default function CheckoutPage({
           </div>
 
           {selectMode && selectedItemKeys.length > 0 && (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200">
-              <span className="text-xs font-semibold text-rose-800 tabular-nums">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70">
+              <span className="text-xs font-semibold text-rose-800 dark:text-rose-200 tabular-nums">
                 {language === "bn"
                   ? `${selectedItemKeys.length}টি নির্বাচিত`
                   : `${selectedItemKeys.length} selected`}

@@ -17,7 +17,7 @@ import {
   X,
   Clock,
   Truck,
-  Sparkles,
+  Tag,
   Package,
   AlertTriangle,
   RefreshCw,
@@ -66,7 +66,6 @@ import {
   deleteStoreNotificationsInSupabase,
   fetchLandingPageFromSupabase,
   fetchOrdersFromSupabase,
-  fetchPlatformAiLogoUrl,
   fetchReturnRequestsFromSupabase,
   fetchReviewsFromSupabase,
   fetchStorefrontDataFromSupabase,
@@ -76,7 +75,6 @@ import {
   incrementLandingPageViewsInSupabase,
   markStoreMessagesReadInSupabase,
   markStoreNotificationsReadInSupabase,
-  readCachedPlatformAiLogoUrl,
   readCachedStoreTheme,
   RESOLVED_SUPABASE_URL,
   resolveCurrentTenantSlugKey,
@@ -140,7 +138,6 @@ import SimilarProductsSheet from "./components/SimilarProductsSheet";
 import PolicyModal from "./components/PolicyModal";
 import LandingPageView from "./components/LandingPageView";
 import OrderTrackingPage from "./components/OrderTrackingPage";
-import StoreAssistantDrawer from "./components/StoreAssistantDrawer";
 
 type ViewState =
   | "home"
@@ -519,22 +516,6 @@ function StorefrontApp() {
   const [themeMode, setThemeMode] = useState<StoreThemeMode>(() =>
     readStoredThemeMode()
   );
-  const [aiLogoUrl, setAiLogoUrl] = useState<string | null>(() =>
-    readCachedPlatformAiLogoUrl()
-  );
-  const [assistantOpen, setAssistantOpen] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void fetchPlatformAiLogoUrl().then((url) => {
-      if (active && url) {
-        setAiLogoUrl(url);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     applyThemeModeToDocument(themeMode);
@@ -1026,8 +1007,10 @@ function StorefrontApp() {
   }, [activeStore.id, currentUser?.mobile]);
 
   const activeChatPhone = currentUser?.mobile || guestChatPhone || undefined;
+  const messagesReqSeqRef = useRef(0);
 
   const loadStoreMessages = useCallback(async () => {
+    const reqSeq = ++messagesReqSeqRef.current;
     if (!activeStore.id) {
       setStoreMessages([]);
       return;
@@ -1036,6 +1019,7 @@ function StorefrontApp() {
       storeId: activeStore.id,
       customerPhone: activeChatPhone,
     });
+    if (reqSeq !== messagesReqSeqRef.current) return;
     setStoreMessages(res.messages);
   }, [activeStore.id, activeChatPhone]);
 
@@ -1096,7 +1080,10 @@ function StorefrontApp() {
         message: payload.message,
         created_at: new Date().toISOString(),
       };
-      setStoreMessages((prev) => [...prev, nextMsg]);
+      messagesReqSeqRef.current += 1;
+      setStoreMessages((prev) =>
+        prev.some((m) => m.id === nextMsg.id) ? prev : [...prev, nextMsg]
+      );
       return { ok: true };
     },
     [activeStore.id]
@@ -3649,7 +3636,6 @@ function StorefrontApp() {
         store={activeStore}
         isLoadingStore={isLoadingStore}
         searchQuery={searchQuery}
-        aiLogoUrl={aiLogoUrl}
         language={language}
         activeTab={activeBottomTab}
         cartCount={cartCount}
@@ -3699,7 +3685,6 @@ function StorefrontApp() {
           );
         }}
         onOpenSearchPage={handleOpenSearchPage}
-        onOpenAssistant={() => setAssistantOpen(true)}
         onGoHome={goHome}
         onOpenImageSearch={() => {
           setImageSearchSessionId((s) => s + 1);
@@ -3741,7 +3726,7 @@ function StorefrontApp() {
                     type="button"
                     onClick={() => void loadLiveCatalog()}
                     aria-label={language === "bn" ? "পুনরায় সংযোগের চেষ্টা করুন" : "Retry connection"}
-                    className="p-1 rounded hover:bg-amber-200/70 text-amber-900 transition-colors"
+                    className="p-1 rounded hover:bg-amber-200/70 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                   </button>
@@ -3749,7 +3734,7 @@ function StorefrontApp() {
                     type="button"
                     onClick={() => setDiagnosticDismissed(true)}
                     aria-label="Dismiss diagnostic"
-                    className="p-1 rounded hover:bg-amber-200/70 text-amber-900 transition-colors"
+                    className="p-1 rounded hover:bg-amber-200/70 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -4242,13 +4227,13 @@ function StorefrontApp() {
                       ch.icon === "phone" ? (
                         <Phone className="w-3.5 h-3.5 text-brand shrink-0" />
                       ) : ch.icon === "whatsapp" ? (
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       ) : ch.icon === "facebook" ? (
                         <Globe className="w-3.5 h-3.5 text-[#1877F2] shrink-0" />
                       ) : ch.icon === "messenger" ? (
                         <MessageSquare className="w-3.5 h-3.5 text-[#0084FF] shrink-0" />
                       ) : ch.icon === "email" ? (
-                        <Mail className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <Mail className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                       ) : ch.icon === "telegram" ? (
                         <Send className="w-3.5 h-3.5 text-[#229ED9] shrink-0" />
                       ) : (
@@ -4507,29 +4492,6 @@ function StorefrontApp() {
         />
       )}
 
-      {/* Isolated Session-Only Store AI Shopping Assistant Drawer */}
-      <StoreAssistantDrawer
-        isOpen={assistantOpen}
-        store={activeStore}
-        aiLogoUrl={aiLogoUrl}
-        language={language}
-        onClose={() => setAssistantOpen(false)}
-        onOpenLiveChat={() => {
-          if (unreadChatCount > 0) {
-            handleMarkUnreadChatMessagesRead();
-          }
-          pushNavState(
-            { view: "messages", messagesSurface: "chat" },
-            { scrollTop: true }
-          );
-          window.scrollTo({
-            top: 0,
-            behavior: "instant" as ScrollBehavior,
-          });
-        }}
-        onConfirmOrderAction={handlePlaceOrder}
-      />
-
       {/* Customer In-App Notification Drawer (Supabase store_notifications) */}
       <NotificationsDrawer
         isOpen={notificationsOpen}
@@ -4582,7 +4544,7 @@ function StorefrontApp() {
         }}
       />
 
-      {/* Forgiving AI-Style Image Search Modal (Opened via Header Camera Icon) */}
+      {/* Visual Image Search Modal (Opened via Header Camera Icon) */}
       <ImageSearchModal
         isOpen={imageSearchOpen}
         sessionId={imageSearchSessionId}
@@ -4684,7 +4646,7 @@ function StorefrontApp() {
               ) : activeTopBanner.prefKey === "smsAlerts" ? (
                 <Truck className="w-4 h-4" />
               ) : activeTopBanner.prefKey === "flashSaleAlerts" ? (
-                <Sparkles className="w-4 h-4" />
+                <Tag className="w-4 h-4" />
               ) : activeTopBanner.category === "order" ? (
                 <Package className="w-4 h-4" />
               ) : (

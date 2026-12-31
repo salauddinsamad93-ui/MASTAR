@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -47,6 +47,7 @@ interface MessagesViewProps {
 
 interface MessageThread {
   key: string;
+  customerId: string | null;
   customerName: string;
   customerPhone: string | null;
   customerEmail: string | null;
@@ -134,6 +135,11 @@ export function MessagesView({
       const latestCustomerMessage =
         customerMsgs.length > 0 ? customerMsgs[customerMsgs.length - 1] : latest;
 
+      const reversed = [...chronological].reverse();
+      const customerId =
+        reversed.find((m) => m.sender_type === 'customer' && m.customer_id)?.customer_id ||
+        reversed.find((m) => m.customer_id)?.customer_id ||
+        null;
       const customerName =
         chronological.find((m) => m.sender_type === 'customer' && m.customer_name)?.customer_name ||
         latest.customer_name;
@@ -141,15 +147,16 @@ export function MessagesView({
         chronological.find((m) => m.customer_phone)?.customer_phone || null;
       const customerEmail =
         chronological.find((m) => m.customer_email)?.customer_email || null;
-      const subject = chronological.find((m) => m.subject)?.subject || null;
+      const subject = chronological.find((m) => m.subject?.trim())?.subject?.trim() || null;
       const productTitle = chronological.find((m) => m.product_title)?.product_title || null;
 
-      const unreadCount = customerMsgs.filter((m) => !m.is_read && !m.seller_reply).length;
-      const lastPreview = latest.seller_reply || latest.message || subject || '';
+      const unreadCount = customerMsgs.filter((m) => !m.is_read && !m.seller_reply?.trim()).length;
+      const lastPreview = latest.seller_reply?.trim() || latest.message || subject || '';
       const lastTimestamp = latest.seller_reply_at || latest.created_at;
 
       result.push({
         key,
+        customerId,
         customerName,
         customerPhone,
         customerEmail,
@@ -184,6 +191,18 @@ export function MessagesView({
     () => threads.find((th) => th.key === selectedKey) ?? null,
     [threads, selectedKey]
   );
+
+  // Reset composer height when switching conversations, send mode, or language
+  useLayoutEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const borderY = el.offsetHeight - el.clientHeight;
+    const fullH = el.scrollHeight + borderY;
+    const nextH = Math.min(fullH, 140);
+    el.style.height = `${nextH}px`;
+    el.style.overflowY = fullH > 140 ? 'auto' : 'hidden';
+  }, [selectedKey, sendMode, replyText, lang]);
 
   // Auto-mark newly arrived customer messages read while thread is open + auto-scroll to newest bubble
   useEffect(() => {
@@ -264,6 +283,7 @@ export function MessagesView({
         setReplyText('');
         if (composerRef.current) {
           composerRef.current.style.height = 'auto';
+          composerRef.current.style.overflowY = 'hidden';
         }
         setNotifSuccess(
           lang === 'bn'
@@ -282,12 +302,18 @@ export function MessagesView({
     const target =
       activeThread.latestCustomerMessage ?? activeThread.items[activeThread.items.length - 1];
     if (!target) return;
+    const replyTarget: StoreMessageRecord = {
+      ...target,
+      customer_id: target.customer_id ?? activeThread.customerId,
+      customer_phone: target.customer_phone ?? activeThread.customerPhone,
+      customer_email: target.customer_email ?? activeThread.customerEmail,
+    };
 
     setSending(true);
     setErrorMsg(null);
     setNotifSuccess(null);
     try {
-      const res = await sendSellerMessageReply(store.id, target, replyText);
+      const res = await sendSellerMessageReply(store.id, replyTarget, replyText);
       if (res.mode === 'updated') {
         onMessagesChange((prev) =>
           prev.map((m) => (m.id === res.record.id ? res.record : m))
@@ -302,6 +328,7 @@ export function MessagesView({
       setReplyText('');
       if (composerRef.current) {
         composerRef.current.style.height = 'auto';
+        composerRef.current.style.overflowY = 'hidden';
       }
     } catch (err) {
       setErrorMsg(formatSupabaseError(err, lang));
@@ -444,7 +471,7 @@ export function MessagesView({
                   placeholder={
                     lang === 'bn' ? 'নাম, ফোন বা মেসেজ খুঁজুন...' : 'Search name, phone, or message...'
                   }
-                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700"
+                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
             </div>
@@ -553,7 +580,7 @@ export function MessagesView({
                         {activeThread.customerPhone && (
                           <a
                             href={`tel:${activeThread.customerPhone}`}
-                            className="inline-flex items-center gap-1 font-mono text-indigo-700 hover:underline dark:text-indigo-400"
+                            className="inline-flex items-center gap-1 font-mono text-indigo-700 hover:underline dark:text-indigo-300"
                           >
                             <Phone className="w-3 h-3" />
                             <span>{activeThread.customerPhone}</span>
@@ -602,7 +629,7 @@ export function MessagesView({
                               onClick={() => setDeleteConfirm({ type: 'message', message: msg })}
                               title={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
                               aria-label={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
-                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -619,13 +646,13 @@ export function MessagesView({
                                 : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200'
                             }`}
                           >
-                            {msg.subject && (
+                            {msg.subject?.trim() && (
                               <p
                                 className={`text-xs font-bold ${
                                   isSeller ? 'opacity-90' : 'text-slate-900 dark:text-slate-100'
                                 }`}
                               >
-                                {msg.subject}
+                                {msg.subject.trim()}
                               </p>
                             )}
                             <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.message}</p>
@@ -644,7 +671,7 @@ export function MessagesView({
                               onClick={() => setDeleteConfirm({ type: 'message', message: msg })}
                               title={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
                               aria-label={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
-                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                              className="opacity-70 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -652,14 +679,14 @@ export function MessagesView({
                         </div>
 
                         {/* Inline seller_reply if the table uses single-row inquiry replies */}
-                        {!isSeller && msg.seller_reply && (
+                        {!isSeller && msg.seller_reply?.trim() && (
                           <div className="flex justify-end">
                             <div
                               style={{ backgroundColor: brandColor, color: brandText }}
                               className="max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm space-y-1 shadow-2xs"
                             >
                               <p className="leading-relaxed whitespace-pre-wrap break-words">
-                                {msg.seller_reply}
+                                {msg.seller_reply.trim()}
                               </p>
                               {msg.seller_reply_at && (
                                 <p className="text-[10px] opacity-80 inline-flex items-center gap-1 tabular-nums">
@@ -756,7 +783,7 @@ export function MessagesView({
                           ? 'নোটিফিকেশনের শিরোনাম (যেমন: স্পেশাল ডিসকাউন্ট / আপডেট)'
                           : 'Notification title (e.g., Delivery Update / Special Offer)'
                       }
-                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-600 dark:bg-slate-950 dark:focus:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
                     />
                   )}
 
@@ -769,9 +796,6 @@ export function MessagesView({
                       onChange={(e) => {
                         setReplyText(e.target.value);
                         setNotifSuccess(null);
-                        const el = e.currentTarget;
-                        el.style.height = 'auto';
-                        el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -788,7 +812,7 @@ export function MessagesView({
                             ? 'কাস্টমারকে উত্তর লিখুন... (নতুন লাইনের জন্য Enter, পাঠাতে বোতামে চাপুন)'
                             : 'Write a reply... (Enter for new line, tap Send or Ctrl+Enter)'
                       }
-                      className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 resize-none overflow-y-auto leading-relaxed dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100"
+                      className="flex-1 min-w-0 min-h-[42px] max-h-[140px] px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-600 resize-none overflow-hidden leading-relaxed placeholder:text-slate-400 placeholder:whitespace-nowrap placeholder:overflow-hidden placeholder:text-ellipsis dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
                     />
                     <button
                       type="submit"

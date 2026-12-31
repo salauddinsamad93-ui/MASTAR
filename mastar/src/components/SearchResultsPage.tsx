@@ -482,8 +482,8 @@ export default function SearchResultsPage({
                     ))}
                   </div>
                 ) : (
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 font-medium">
-                    <Info className="w-4 h-4 text-amber-700 shrink-0" />
+                  <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/50 dark:border-amber-800/70 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200 font-medium">
+                    <Info className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
                     <span>{t.noExactTextMatch}</span>
                   </div>
                 )}

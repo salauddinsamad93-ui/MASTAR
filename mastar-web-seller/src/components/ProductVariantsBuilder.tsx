@@ -211,7 +211,7 @@ function LinkedPhotoPicker({
             <button
               type="button"
               onClick={() => onSelect(null)}
-              className="text-[11px] font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+              className="text-[11px] font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 cursor-pointer"
             >
               {lang === 'bn' ? 'মুছুন' : 'Clear'}
             </button>
@@ -578,7 +578,7 @@ export function ProductVariantsBuilder({
           type="button"
           onClick={() => setSectionExpanded((s) => !s)}
           aria-expanded={sectionExpanded}
-          className="flex items-center gap-1.5 min-w-0 text-left hover:text-indigo-800 cursor-pointer"
+          className="flex items-center gap-1.5 min-w-0 text-left hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
         >
           {sectionExpanded ? (
             <ChevronDown className="w-4 h-4 text-slate-500 shrink-0 dark:text-slate-400" />
@@ -837,7 +837,7 @@ export function ProductVariantsBuilder({
                                   <button
                                     type="button"
                                     onClick={() => addLevel2Option(opt.id)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-200 cursor-pointer"
                                   >
                                     <Plus className="w-3.5 h-3.5" />
                                     <span>{lang === 'bn' ? 'নতুন অপশন' : 'Add Option'}</span>
@@ -845,7 +845,7 @@ export function ProductVariantsBuilder({
                                   <button
                                     type="button"
                                     onClick={() => disableSubVariants(opt.id)}
-                                    className="text-[11px] font-medium text-slate-400 hover:text-rose-600 cursor-pointer"
+                                    className="text-[11px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                                   >
                                     {lang === 'bn' ? 'সব বাদ দিন' : 'Remove All'}
                                   </button>
@@ -902,9 +902,9 @@ export function ProductVariantsBuilder({
                                           className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                                         >
                                           {isL2Open ? (
-                                            <ChevronDown className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                                            <ChevronDown className="w-3.5 h-3.5 text-blue-700 dark:text-blue-300 shrink-0" />
                                           ) : (
-                                            <ChevronRight className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                                            <ChevronRight className="w-3.5 h-3.5 text-blue-700 dark:text-blue-300 shrink-0" />
                                           )}
 
                                           {l2.image && (
@@ -939,7 +939,7 @@ export function ProductVariantsBuilder({
                                               </span>
                                             )}
                                             {l3Count > 0 && (
-                                              <span className="text-purple-700 font-medium">
+                                              <span className="text-purple-700 dark:text-purple-300 font-medium">
                                                 {' '}
                                                 ·{' '}
                                                 {lang === 'bn'
@@ -1056,7 +1056,7 @@ export function ProductVariantsBuilder({
                                               <button
                                                 type="button"
                                                 onClick={() => addLevel3Option(opt.id, l2.id)}
-                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:text-purple-900 cursor-pointer"
+                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-200 cursor-pointer"
                                               >
                                                 <Plus className="w-3 h-3" />
                                                 <span>
@@ -1068,7 +1068,7 @@ export function ProductVariantsBuilder({
                                             ) : (
                                               <div className="pl-2 space-y-2">
                                                 <div className="flex items-center justify-between gap-2">
-                                                  <span className="text-[11px] font-bold text-purple-800">
+                                                  <span className="text-[11px] font-bold text-purple-800 dark:text-purple-300">
                                                     {lang === 'bn'
                                                       ? 'সাব-অপশন তালিকা'
                                                       : 'Sub-Options'}
@@ -1076,7 +1076,7 @@ export function ProductVariantsBuilder({
                                                   <button
                                                     type="button"
                                                     onClick={() => addLevel3Option(opt.id, l2.id)}
-                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:text-purple-900 cursor-pointer"
+                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-200 cursor-pointer"
                                                   >
                                                     <Plus className="w-3 h-3" />
                                                     <span>
@@ -1138,9 +1138,9 @@ export function ProductVariantsBuilder({
                                                             className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
                                                           >
                                                             {isL3Open ? (
-                                                              <ChevronDown className="w-3.5 h-3.5 text-purple-700 shrink-0" />
+                                                              <ChevronDown className="w-3.5 h-3.5 text-purple-700 dark:text-purple-300 shrink-0" />
                                                             ) : (
-                                                              <ChevronRight className="w-3.5 h-3.5 text-purple-700 shrink-0" />
+                                                              <ChevronRight className="w-3.5 h-3.5 text-purple-700 dark:text-purple-300 shrink-0" />
                                                             )}
 
                                                             {l3.image && (

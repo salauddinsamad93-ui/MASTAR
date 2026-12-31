@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   ArrowLeft,
   Bell,
@@ -7,7 +7,6 @@ import {
   CheckCheck,
   Clock,
   Truck,
-  Sparkles,
   ChevronRight,
   Trash2,
   Check,
@@ -120,7 +119,7 @@ function NotificationItemCard({
       aria-pressed={selectMode ? selected : undefined}
       className={`relative w-full text-left rounded-xl border p-3.5 sm:p-4 flex items-start gap-3 transition-all select-none cursor-pointer ${
         selected
-          ? "border-brand bg-zinc-950/[0.06] ring-1 ring-brand/70"
+          ? "border-brand bg-zinc-950/[0.06] dark:bg-white/[0.08] ring-1 ring-brand/70"
           : item.read
           ? "bg-white border-zinc-200/80 hover:border-zinc-300"
           : "bg-brand/10 border-brand/25 hover:border-brand"
@@ -142,7 +141,7 @@ function NotificationItemCard({
       <div
         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
           isOrder
-            ? "bg-amber-50 text-amber-700"
+            ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
             : "bg-brand/10 text-brand"
         }`}
       >
@@ -158,9 +157,6 @@ function NotificationItemCard({
           ) : (
             <Package className="w-5 h-5" />
           )
-        ) : item.prefKey === "flashSaleAlerts" ||
-          item.title.toLowerCase().includes("flash") ? (
-          <Sparkles className="w-5 h-5" />
         ) : (
           <Tag className="w-5 h-5" />
         )}
@@ -195,7 +191,7 @@ function NotificationItemCard({
                 }}
                 aria-label={deleteAlertLabel}
                 title={deleteAlertLabel}
-                className="w-6 h-6 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors ml-0.5 cursor-pointer"
+                className="w-6 h-6 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors ml-0.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -315,10 +311,27 @@ export default function MessagesPage({
   });
   const [editingGuest, setEditingGuest] = useState(false);
 
+  // Keep guest identity in sync if store changes or user logs out while mounted
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(guestStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { name?: string; phone?: string };
+        setGuestName(parsed.name || "");
+        setGuestPhone(guestChatPhone || parsed.phone || "");
+        return;
+      }
+    } catch {
+      // ignore
+    }
+    setGuestName("");
+    setGuestPhone(guestChatPhone || "");
+  }, [guestStorageKey, guestChatPhone]);
+
   const [draftText, setDraftText] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Notifications view state
@@ -354,8 +367,8 @@ export default function MessagesPage({
   }, [effectiveSurface]);
 
   useEffect(() => {
-    if (effectiveSurface === "chat") {
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (effectiveSurface === "chat" && chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
     }
   }, [sortedChatMessages.length, effectiveSurface]);
 
@@ -372,13 +385,17 @@ export default function MessagesPage({
     }
   }, [effectiveSurface, unreadAlertsCount, onMarkAlertsRead]);
 
-  // Smooth auto-expanding height for multiline textarea up to max-h-32 (128px)
-  useEffect(() => {
+  // Smooth auto-expanding height for multiline textarea up to 128px without showing border-box scrollbar arrows
+  useLayoutEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-  }, [draftText, effectiveSurface]);
+    const borderY = el.offsetHeight - el.clientHeight;
+    const fullHeight = el.scrollHeight + borderY;
+    const nextHeight = Math.min(fullHeight, 128);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = fullHeight > 128 ? "auto" : "hidden";
+  }, [draftText, effectiveSurface, needsGuestIdentity, language]);
 
   const [guestError, setGuestError] = useState("");
   const forceCloseDeleteMsgRef = useRef(false);
@@ -551,7 +568,7 @@ export default function MessagesPage({
               href={telegramChatHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 dark:text-sky-300 text-xs font-semibold shrink-0 transition-colors"
             >
               <span>Telegram</span>
             </a>
@@ -645,10 +662,16 @@ export default function MessagesPage({
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-bold text-zinc-950 truncate">
-                  {t.liveChatWithStore(storeDisplayName)}
-                </h1>
-                <p className="text-[11px] text-emerald-700 font-medium truncate">
+                {onBack ? (
+                  <h2 className="text-sm sm:text-base font-bold text-zinc-950 truncate">
+                    {t.liveChatWithStore(storeDisplayName)}
+                  </h2>
+                ) : (
+                  <h1 className="text-sm sm:text-base font-bold text-zinc-950 truncate">
+                    {t.liveChatWithStore(storeDisplayName)}
+                  </h1>
+                )}
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
                   {t.liveChatOnlineSub}
                 </p>
               </div>
@@ -725,6 +748,7 @@ export default function MessagesPage({
 
           {/* Scrollable Message Bubbles */}
           <div
+            ref={chatScrollRef}
             className={`${
               needsGuestIdentity
                 ? "h-[24vh] min-h-[140px] sm:h-[42vh]"
@@ -797,7 +821,7 @@ export default function MessagesPage({
                           }}
                           aria-label={t.deleteMessageBtn}
                           title={t.deleteMessageBtn}
-                          className="w-6 h-6 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-white/90 flex items-center justify-center shrink-0 mb-0.5 transition-colors cursor-pointer"
+                          className="w-6 h-6 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-white/90 dark:hover:text-rose-400 dark:hover:bg-zinc-800 flex items-center justify-center shrink-0 mb-0.5 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -821,11 +845,10 @@ export default function MessagesPage({
                 );
               })
             )}
-            <div ref={chatEndRef} />
           </div>
 
           {sendError && (
-            <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 text-xs font-mono text-rose-700">
+            <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 text-xs font-mono text-rose-700 dark:bg-rose-950/50 dark:border-rose-900/70 dark:text-rose-300">
               {sendError}
             </div>
           )}
@@ -846,13 +869,13 @@ export default function MessagesPage({
               }}
               placeholder={t.liveChatPlaceholder}
               disabled={isSending}
-              className="flex-1 min-w-0 min-h-[40px] max-h-32 py-2.5 px-3.5 rounded-xl border border-zinc-300 bg-[#fafafa] focus:bg-white text-xs sm:text-sm text-zinc-900 focus:border-brand outline-none transition-colors resize-none overflow-y-auto leading-snug"
+              className="flex-1 min-w-0 min-h-[40px] max-h-32 py-2.5 px-3.5 rounded-xl border border-zinc-300 bg-[#fafafa] focus:bg-white text-xs sm:text-sm text-zinc-900 placeholder:whitespace-nowrap placeholder:overflow-hidden placeholder:text-ellipsis focus:border-brand outline-none transition-colors resize-none overflow-hidden leading-snug"
             />
             <button
               type="button"
               onClick={() => void handleSend()}
               disabled={isSending || !draftText.trim()}
-              className="h-10 px-4 rounded-xl bg-[#F85606] hover:bg-[#e04c05] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 shrink-0 cursor-pointer"
+              className="h-10 px-4 rounded-xl bg-brand hover:bg-brand-hover text-brand-fg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 shrink-0 cursor-pointer"
             >
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -905,7 +928,7 @@ export default function MessagesPage({
                     onClick={handleImmediateDelete}
                     aria-label="Delete selected notifications"
                     title="Delete selected"
-                    className="w-9 h-9 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 flex items-center justify-center shrink-0 transition-colors disabled:opacity-40"
+                    className="w-9 h-9 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 dark:bg-rose-950/50 dark:border-rose-900/70 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white flex items-center justify-center shrink-0 transition-colors disabled:opacity-40"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -940,7 +963,7 @@ export default function MessagesPage({
                     <button
                       type="button"
                       onClick={onClearReadNotifications}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline whitespace-nowrap"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t.clearReadAlerts}</span>
@@ -1061,7 +1084,7 @@ export default function MessagesPage({
                 {t.deleteMessageConfirmBody}
               </p>
               {deleteMsgError && (
-                <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2 break-words">
+                <p className="text-xs font-mono text-rose-600 bg-rose-50 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/50 dark:border-rose-900/70 rounded-lg p-2 break-words">
                   {deleteMsgError}
                 </p>
               )}
@@ -1072,7 +1095,7 @@ export default function MessagesPage({
                 type="button"
                 disabled={isDeletingMsg}
                 onClick={closeDeleteMsgLayer}
-                className="h-10 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-sm font-semibold transition-colors disabled:opacity-50"
+                className="h-10 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 text-zinc-800 text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 {t.cancel}
               </button>

@@ -5,12 +5,12 @@ import {
   Check,
   CheckCheck,
   CheckSquare,
+  FileText,
   MessageCircle,
   MessageSquare,
   RotateCcw,
   Settings2,
   ShoppingBag,
-  Sparkles,
   Trash2,
   Volume2,
   X,
@@ -101,7 +101,7 @@ const CATEGORY_OPTIONS: Array<{
     hintEn: 'Daily sales recap & store status alerts',
     hintBn: 'বিক্রির সারসংক্ষেপ ও স্টোর আপডেট',
     accentBg: 'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    icon: Sparkles,
+    icon: FileText,
   },
 ];
 
@@ -514,7 +514,7 @@ export function NotificationsView({
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden dark:bg-slate-900 dark:border-slate-700">
             {notifications.length === 0 ? (
               <div className="p-12 text-center space-y-2.5">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto dark:bg-indigo-950/40">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto dark:bg-indigo-950/40 dark:text-indigo-400">
                   <Bell className="w-6 h-6" />
                 </div>
                 <p className="font-display text-base font-bold text-slate-900 dark:text-slate-100">

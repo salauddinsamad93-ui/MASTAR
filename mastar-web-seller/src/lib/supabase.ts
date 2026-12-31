@@ -2157,41 +2157,52 @@ export async function clearAllStoreNotifications(storeId: string): Promise<void>
 // STORE MESSAGES (Real-time bidirectional Customer <-> Seller sync)
 // ============================================================================
 
+function pickNonBlankString(...values: unknown[]): string {
+  for (const val of values) {
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
 export function normalizeStoreMessageRow(raw: Record<string, unknown>): StoreMessageRecord {
-  const rawSender = String(
-    raw.sender_role ?? raw.sender_type ?? raw.sender ?? raw.direction ?? raw.role ?? ''
-  )
-    .trim()
-    .toLowerCase();
+  const roleCandidates = [
+    raw.sender_role,
+    raw.sender_type,
+    raw.sender,
+    raw.direction,
+    raw.role,
+  ];
+  const isSellerRoleVal = (s: string): boolean =>
+    s === 'seller' ||
+    s === 'admin' ||
+    s === 'merchant' ||
+    s === 'store' ||
+    s === 'outbound';
   const isSeller =
     raw.is_from_seller === true ||
-    rawSender === 'seller' ||
-    rawSender === 'admin' ||
-    rawSender === 'merchant' ||
-    rawSender === 'store' ||
-    rawSender === 'outbound';
+    roleCandidates.some(
+      (v) => typeof v === 'string' && isSellerRoleVal(v.trim().toLowerCase())
+    );
 
   return {
     id: String(raw.id || ''),
     store_id: String(raw.store_id || ''),
     customer_id: raw.customer_id ? String(raw.customer_id) : null,
     customer_name:
-      String(raw.customer_name || raw.sender_name || raw.name || '').trim() || 'Customer',
+      pickNonBlankString(raw.customer_name, raw.sender_name, raw.name) || 'Customer',
     customer_phone:
-      raw.customer_phone || raw.phone || raw.sender_phone
-        ? String(raw.customer_phone || raw.phone || raw.sender_phone)
-        : null,
+      pickNonBlankString(raw.customer_phone, raw.phone, raw.sender_phone) || null,
     customer_email:
-      raw.customer_email || raw.email ? String(raw.customer_email || raw.email) : null,
-    subject: raw.subject ? String(raw.subject) : null,
-    message: String(raw.message ?? raw.body ?? raw.content ?? raw.text ?? '').trim(),
+      pickNonBlankString(raw.customer_email, raw.email) || null,
+    subject: pickNonBlankString(raw.subject) || null,
+    message: pickNonBlankString(raw.message, raw.body, raw.content, raw.text),
     sender_type: isSeller ? 'seller' : 'customer',
     seller_reply:
-      raw.seller_reply || raw.reply ? String(raw.seller_reply || raw.reply) : null,
+      pickNonBlankString(raw.seller_reply, raw.reply) || null,
     seller_reply_at:
-      raw.seller_reply_at || raw.replied_at
-        ? String(raw.seller_reply_at || raw.replied_at)
-        : null,
+      pickNonBlankString(raw.seller_reply_at, raw.replied_at) || null,
     is_read: Boolean(raw.is_read ?? raw.read ?? isSeller),
     product_id: raw.product_id ? String(raw.product_id) : null,
     product_title: raw.product_title ? String(raw.product_title) : null,
@@ -2202,6 +2213,7 @@ export function normalizeStoreMessageRow(raw: Record<string, unknown>): StoreMes
       'sender_role' in raw ||
       'sender_type' in raw ||
       'sender' in raw ||
+      'role' in raw ||
       'is_from_seller' in raw ||
       'direction' in raw,
   };
@@ -3427,12 +3439,6 @@ export async function fetchPlatformSettings(): Promise<PlatformSettingsRecord | 
       raw.working_hours,
       raw.hours
     ),
-    ai_logo_url: pickTrimmed(
-      raw.ai_logo_url,
-      raw.ai_assistant_logo_url,
-      raw.assistant_logo_url,
-      raw.ai_icon_url
-    ),
   };
 
   cachePlatformBranding(parsed);
@@ -3918,13 +3924,14 @@ export async function runDailyStorageAndDbCleanup(storeId: string): Promise<void
 export function normalizePlatformSupportMessageRow(
   raw: Record<string, unknown>
 ): PlatformSupportMessageRecord {
-  const roleRaw = String(raw.sender_role ?? raw.sender_type ?? 'seller')
-    .trim()
-    .toLowerCase();
-  const sender_role: 'seller' | 'admin' =
-    roleRaw === 'admin' || roleRaw === 'founder' || roleRaw === 'support' || roleRaw === 'staff'
-      ? 'admin'
-      : 'seller';
+  const roleCandidates = [raw.sender_role, raw.sender_type];
+  const isAdminRole = (s: string): boolean =>
+    s === 'admin' || s === 'founder' || s === 'support' || s === 'staff';
+  const sender_role: 'seller' | 'admin' = roleCandidates.some(
+    (v) => typeof v === 'string' && isAdminRole(v.trim().toLowerCase())
+  )
+    ? 'admin'
+    : 'seller';
 
   const attachmentRaw = raw.attachment_url ?? raw.image_url ?? raw.screenshot_url ?? null;
   const attachment_url =
@@ -3936,7 +3943,7 @@ export function normalizePlatformSupportMessageRow(
     store_name: typeof raw.store_name === 'string' ? raw.store_name : null,
     sender_role,
     sender_name: typeof raw.sender_name === 'string' ? raw.sender_name : null,
-    message: String(raw.message ?? raw.body ?? raw.content ?? ''),
+    message: pickNonBlankString(raw.message, raw.body, raw.content, raw.text),
     attachment_url,
     is_read: Boolean(raw.is_read ?? raw.read ?? false),
     created_at: String(raw.created_at || new Date().toISOString()),

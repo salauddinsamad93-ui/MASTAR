@@ -246,7 +246,7 @@ export default function OrderTrackingPage({
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-800 font-medium"
+            className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800/70 dark:bg-rose-950/50 px-4 py-3 text-xs sm:text-sm text-rose-800 dark:text-rose-200 font-medium"
           >
             {errorMessage}
           </div>
@@ -290,11 +290,11 @@ export default function OrderTrackingPage({
             <span
               className={`px-3 py-1.5 rounded-full text-xs font-bold ${
                 isCancelled
-                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                  ? "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70"
                   : isReturnRequested || isReturned
-                  ? "bg-amber-50 text-amber-800 border border-amber-200"
+                  ? "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70"
                   : isRefunded || trackedOrder.status === "Delivered"
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70"
                   : "bg-brand/10 text-brand border border-brand/25"
               }`}
             >
@@ -304,14 +304,14 @@ export default function OrderTrackingPage({
 
           {/* Step-by-Step Progress Tracker */}
           {isCancelled ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 flex items-center gap-3">
-              <XCircle className="w-6 h-6 text-rose-600 shrink-0" />
+            <div className="rounded-xl border border-rose-200 bg-rose-50/70 dark:border-rose-800/70 dark:bg-rose-950/40 p-4 flex items-center gap-3">
+              <XCircle className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0" />
               <div>
-                <p className="text-sm font-bold text-rose-900">
+                <p className="text-sm font-bold text-rose-900 dark:text-rose-200">
                   {t.trackOrderCancelledTitle}
                 </p>
                 {trackedOrder.cancelled_at && (
-                  <p className="text-xs text-rose-700 mt-0.5 tabular-nums">
+                  <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5 tabular-nums">
                     {new Date(trackedOrder.cancelled_at).toLocaleString(
                       language === "bn" ? "bn-BD" : "en-GB"
                     )}
@@ -320,27 +320,27 @@ export default function OrderTrackingPage({
               </div>
             </div>
           ) : isReturnRequested ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex items-center gap-3">
-              <RotateCcw className="w-6 h-6 text-amber-700 shrink-0" />
-              <p className="text-sm font-bold text-amber-950">
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/40 p-4 flex items-center gap-3">
+              <RotateCcw className="w-6 h-6 text-amber-700 dark:text-amber-300 shrink-0" />
+              <p className="text-sm font-bold text-amber-950 dark:text-amber-200">
                 {language === "bn"
                   ? "আপনার রিটার্ন / রিফান্ড অনুরোধ পর্যালোচনাধীন রয়েছে।"
                   : "Your return / refund request is currently under review."}
               </p>
             </div>
           ) : isRefunded ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0" />
-              <p className="text-sm font-bold text-emerald-950">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/40 p-4 flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-700 dark:text-emerald-300 shrink-0" />
+              <p className="text-sm font-bold text-emerald-950 dark:text-emerald-200">
                 {language === "bn"
                   ? "এই অর্ডারের রিফান্ড সম্পন্ন হয়েছে।"
                   : "This order has been refunded."}
               </p>
             </div>
           ) : isReturned ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex items-center gap-3">
-              <RotateCcw className="w-6 h-6 text-amber-700 shrink-0" />
-              <p className="text-sm font-bold text-amber-950">
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/40 p-4 flex items-center gap-3">
+              <RotateCcw className="w-6 h-6 text-amber-700 dark:text-amber-300 shrink-0" />
+              <p className="text-sm font-bold text-amber-950 dark:text-amber-200">
                 {t.trackOrderReturnedTitle}
               </p>
             </div>
@@ -493,7 +493,7 @@ export default function OrderTrackingPage({
               </div>
               {trackedOrder.promo_discount !== undefined &&
                 trackedOrder.promo_discount > 0 && (
-                  <div className="flex justify-between text-emerald-700 font-medium tabular-nums">
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium tabular-nums">
                     <span>
                       {t.promoCouponDiscount(trackedOrder.promo_code || "PROMO")}
                     </span>
@@ -501,7 +501,7 @@ export default function OrderTrackingPage({
                   </div>
                 )}
               {trackedOrder.advance_discount > 0 && (
-                <div className="flex justify-between text-emerald-700 font-medium tabular-nums">
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium tabular-nums">
                   <span>{t.advanceDiscount}</span>
                   <span>-{formatTaka(trackedOrder.advance_discount)}</span>
                 </div>

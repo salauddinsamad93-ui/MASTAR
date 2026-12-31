@@ -553,7 +553,7 @@ export function BillingView({
                         className="h-7 px-2 rounded-md border border-border bg-surface text-[11px] font-medium text-ink-secondary hover:text-ink inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedKey === acc.key ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
+                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                         ) : (
                           <Copy className="w-3 h-3" />
                         )}

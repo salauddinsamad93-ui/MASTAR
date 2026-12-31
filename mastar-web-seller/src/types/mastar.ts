@@ -135,7 +135,6 @@ export interface PlatformSettingsRecord {
   support_facebook?: string | null;
   support_email?: string | null;
   support_hours?: string | null;
-  ai_logo_url?: string | null;
 }
 
 export interface SubscriptionPlanRecord {

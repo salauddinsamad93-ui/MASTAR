@@ -29,10 +29,43 @@
     overflow-x: clip;
   }
 
+  html {
+    color-scheme: light;
+  }
+
   html.dark,
   html.dark body {
+    color-scheme: dark;
     background-color: #0b0d10;
     color: #f4f4f5;
+  }
+
+  /* Subtle scrollbars matching seller dashboard (prevents bright native arrows on Windows dark mode) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(113, 113, 122, 0.45) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(113, 113, 122, 0.45);
+    border-radius: 9999px;
+  }
+
+  html.dark * {
+    scrollbar-color: #3a3f4b transparent;
+  }
+
+  html.dark *::-webkit-scrollbar-thumb {
+    background-color: #3a3f4b;
   }
 
   h1,
@@ -80,6 +113,7 @@ html.dark .bg-zinc-200\/80 {
 
 html.dark .hover\:bg-zinc-50:hover,
 html.dark .hover\:bg-zinc-100:hover,
+html.dark .hover\:bg-zinc-200:hover,
 html.dark .hover\:bg-zinc-200\/70:hover,
 html.dark .hover\:bg-zinc-200\/60:hover {
   background-color: #20252e;

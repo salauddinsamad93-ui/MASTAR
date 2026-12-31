@@ -4,7 +4,7 @@ import {
   Bell,
   Package,
   MessageSquareText,
-  Sparkles,
+  Tag,
   Megaphone,
   CheckCheck,
   RefreshCw,
@@ -83,7 +83,7 @@ function DrawerNotificationRow({
     notif.type === "review"
       ? MessageSquareText
       : notif.type === "promo"
-      ? Sparkles
+      ? Tag
       : notif.type === "announcement"
       ? Megaphone
       : Package;
@@ -182,7 +182,7 @@ function DrawerNotificationRow({
           onMouseDown={(e) => e.stopPropagation()}
           aria-label={deleteAlertLabel}
           title={deleteAlertLabel}
-          className="w-8 h-8 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 flex items-center justify-center shrink-0 transition-colors disabled:opacity-50"
+          className="w-8 h-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center shrink-0 transition-colors disabled:opacity-50"
         >
           {isDeleting ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
@@ -487,7 +487,7 @@ export default function NotificationsDrawer({
                   type="button"
                   disabled={isBulkDeleting}
                   onClick={() => void handleClearRead()}
-                  className="text-[11px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+                  className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-1 disabled:opacity-50"
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>{t.clearReadAlerts}</span>
@@ -497,7 +497,7 @@ export default function NotificationsDrawer({
                 type="button"
                 disabled={isBulkDeleting}
                 onClick={() => setConfirmClearAllOpen(true)}
-                className="text-[11px] font-semibold text-rose-700 hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+                className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline inline-flex items-center gap-1 disabled:opacity-50"
               >
                 <Trash2 className="w-3 h-3" />
                 <span>{t.clearAllNotifications}</span>

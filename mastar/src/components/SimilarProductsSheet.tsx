@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   X,
-  Sparkles,
+  Search,
   Star,
   ShoppingCart,
   Heart,
@@ -119,7 +119,7 @@ export default function SimilarProductsSheet({
         <div className="px-4 sm:px-5 py-3 border-b border-zinc-200 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4" />
+              <Search className="w-4 h-4" />
             </span>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-zinc-950 leading-tight truncate">
@@ -277,7 +277,7 @@ export default function SimilarProductsSheet({
                           onClick={() => onToggleWishlist(product)}
                           className={`w-full h-8 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
                             isWishlisted
-                              ? "bg-rose-50 text-rose-600 border border-rose-200"
+                              ? "bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70"
                               : "bg-zinc-900 hover:bg-zinc-800 text-white"
                           }`}
                         >

@@ -67,7 +67,7 @@ export interface Product {
   compare_at_price: number;
   /** Internal cost price — strictly hidden from Customer Panel UI */
   buying_price: number;
-  /** Minimum negotiable threshold for AI Messenger bot — strictly hidden from Customer Panel UI */
+  /** Minimum negotiable threshold — strictly hidden from Customer Panel UI */
   min_price: number;
   stock: number;
   sold_count: number;
@@ -147,7 +147,7 @@ export interface CartItem {
   variant_id: string | null;
   variant_label: string;
   unit_price: number;
-  /** Future-ready field for Supabase / AI Messenger negotiated orders */
+  /** Final agreed unit price for negotiated orders */
   final_agreed_price: number;
   quantity: number;
   max_stock: number;

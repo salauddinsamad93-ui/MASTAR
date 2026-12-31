@@ -983,7 +983,7 @@ export function AnalyticsReportModal({
                                 {p.title}
                               </span>
                               {isLow && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                   <AlertTriangle className="w-3 h-3" />
                                   {lang === 'bn' ? 'কম স্টক' : 'Low Stock'}
                                 </span>
@@ -1071,7 +1071,7 @@ export function AnalyticsReportModal({
                               {formatTaka(o.total_amount, lang)}
                             </p>
                             {reportType === 'profit' && (
-                              <p className="text-[11px] font-mono text-indigo-700 tabular-nums">
+                              <p className="text-[11px] font-mono text-indigo-700 dark:text-indigo-300 tabular-nums">
                                 +{formatTaka(estProfit, lang)} {lang === 'bn' ? 'লাভ' : 'profit'}
                               </p>
                             )}

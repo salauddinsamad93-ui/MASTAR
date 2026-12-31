@@ -115,7 +115,7 @@ export default function ProductCard({
 
           {showFlashSaleProgress && (
             <div className="pt-1 space-y-1">
-              <div className="w-full h-1.5 rounded-full bg-rose-100 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-rose-100 dark:bg-rose-950/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#F85606]"
                   style={{ width: `${claimedPercent}%` }}
@@ -161,8 +161,8 @@ export default function ProductCard({
               }: ${product.name}`}
               className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
                 isWishlisted
-                  ? "bg-rose-50 text-rose-600"
-                  : "bg-zinc-100 text-zinc-600 hover:bg-rose-50 hover:text-rose-600"
+                  ? "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300"
+                  : "bg-zinc-100 text-zinc-600 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
               }`}
             >
               <Heart

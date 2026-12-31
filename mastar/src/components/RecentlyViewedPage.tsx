@@ -417,7 +417,7 @@ export default function RecentlyViewedPage({
                   onClick={() => setConfirmDeleteOpen(true)}
                   aria-label="Delete selected products"
                   title="Delete selected"
-                  className="w-9 h-9 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 flex items-center justify-center shrink-0 transition-colors"
+                  className="w-9 h-9 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70 dark:hover:bg-rose-600 dark:hover:text-white flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

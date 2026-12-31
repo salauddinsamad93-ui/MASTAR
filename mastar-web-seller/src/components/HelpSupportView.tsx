@@ -339,6 +339,7 @@ export function HelpSupportView({
       setPendingAttachmentUrl(null);
       if (composerRef.current) {
         composerRef.current.style.height = 'auto';
+        composerRef.current.style.overflowY = 'hidden';
       }
     } catch (err) {
       const msg = formatSupabaseError(err, lang);
@@ -533,7 +534,7 @@ export function HelpSupportView({
                       onClick={() => setDeleteTarget(msg)}
                       title={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
                       aria-label={lang === 'bn' ? 'মেসেজ মুছুন' : 'Delete message'}
-                      className="opacity-75 sm:opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                      className="opacity-75 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -657,9 +658,11 @@ export function HelpSupportView({
               setMessageText(e.target.value);
               const el = e.currentTarget;
               el.style.height = 'auto';
-              const nextH = Math.min(el.scrollHeight, 140);
+              const borderY = el.offsetHeight - el.clientHeight;
+              const fullH = el.scrollHeight + borderY;
+              const nextH = Math.min(fullH, 140);
               el.style.height = `${nextH}px`;
-              el.style.overflowY = el.scrollHeight > 140 ? 'auto' : 'hidden';
+              el.style.overflowY = fullH > 140 ? 'auto' : 'hidden';
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {

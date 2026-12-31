@@ -650,7 +650,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                       <span aria-hidden="true" className="text-slate-300">
                         ·
                       </span>
-                      <span className="text-sm font-bold text-emerald-700 font-mono tabular-nums">
+                      <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300 font-mono tabular-nums">
                         {coupon.discount_type === 'fixed'
                           ? `-${formatTaka(coupon.discount_value, lang)}`
                           : `-${coupon.discount_value}%`}
@@ -672,7 +672,7 @@ export function CouponsView({ store, lang, onStoreUpdated, onErrorToast }: Coupo
                             : 'Inactive'}
                       </span>
                       {isExpired && (
-                        <span className="text-xs font-semibold text-rose-600">
+                        <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
                           · {lang === 'bn' ? 'মেয়াদ শেষ' : 'Expired'}
                         </span>
                       )}
@@ -1171,7 +1171,7 @@ export function CustomersView({
                             {customer.full_name}
                           </span>
                           {isBlocked && (
-                            <span className="text-[11px] font-semibold text-rose-600 shrink-0">
+                            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 shrink-0">
                               · {lang === 'bn' ? 'ব্লকড' : 'Blocked'}
                             </span>
                           )}
@@ -1212,7 +1212,7 @@ export function CustomersView({
                             {customer.full_name}
                           </span>
                           {isBlocked && (
-                            <span className="text-[11px] font-semibold text-rose-600">
+                            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                               · {lang === 'bn' ? 'ব্লকড' : 'Blocked'}
                             </span>
                           )}
@@ -1308,7 +1308,7 @@ export function CustomersView({
                       {isBlocked && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-rose-600">
+                          <span className="font-semibold text-rose-600 dark:text-rose-400">
                             {lang === 'bn' ? 'ব্লকড নম্বর' : 'Blocked'}
                           </span>
                         </>
@@ -1430,7 +1430,7 @@ export function CustomersView({
                 {/* Delivery Addresses */}
                 <div className="space-y-2.5">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
-                    <MapPin className="w-4 h-4 text-rose-600" />
+                    <MapPin className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                     <span>
                       {lang === 'bn' ? 'সেভ করা ডেলিভারি ঠিকানা' : 'Delivery Addresses'} ({formatNumber(addressItems.length, lang)})
                     </span>
@@ -1458,7 +1458,7 @@ export function CustomersView({
                 {/* Order History */}
                 <div className="space-y-2.5">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
-                    <ShoppingBag className="w-4 h-4 text-indigo-600" />
+                    <ShoppingBag className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                     <span>
                       {lang === 'bn' ? 'অর্ডার হিস্ট্রি' : 'Order History'} ({formatNumber(matchedOrders.length, lang)})
                     </span>
@@ -1513,7 +1513,7 @@ export function CustomersView({
                 {/* Reviews Given */}
                 <div className="space-y-2.5">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 dark:text-slate-100">
-                    <MessageSquare className="w-4 h-4 text-amber-600" />
+                    <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span>
                       {lang === 'bn' ? 'প্রদত্ত রিভিউ' : 'Reviews Given'} ({formatNumber(matchedReviews.length, lang)})
                     </span>
@@ -2268,7 +2268,7 @@ export function MarketingPoliciesView({
       {/* Social Media Links */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs dark:bg-slate-900 dark:border-slate-700">
         <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-indigo-600" />
+          <Globe className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {lang === 'bn' ? 'সোশ্যাল মিডিয়া লিংক (ফুটারে দেখাবে)' : 'Social Links (Shown on Storefront Footer)'}
           </h2>
