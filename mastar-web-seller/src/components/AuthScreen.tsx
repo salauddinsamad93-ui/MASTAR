@@ -355,19 +355,32 @@ export function AuthScreen({
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <a
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/');
-            }}
-            className="flex items-center gap-2 lg:hidden"
-          >
-            <div className="w-7 h-7 rounded-lg bg-cta-bg text-cta-fg flex items-center justify-center">
-              <Store className="w-3.5 h-3.5" />
-            </div>
-            <span className="font-display text-base font-semibold text-ink tracking-[-0.02em]">MASTAR</span>
-          </a>
+          <div className="flex items-center gap-3 lg:hidden">
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
+              className="flex items-center gap-2"
+            >
+              <div className="w-7 h-7 rounded-lg bg-cta-bg text-cta-fg flex items-center justify-center">
+                <Store className="w-3.5 h-3.5" />
+              </div>
+              <span className="font-display text-base font-semibold text-ink tracking-[-0.02em]">MASTAR</span>
+            </a>
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
+              className="text-xs text-ink-muted hover:text-ink inline-flex items-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{isBn ? 'হোম' : 'Home'}</span>
+            </a>
+          </div>
           <div className="hidden lg:block text-[13px] text-ink-muted">{t.sellerPanel}</div>
 
           <div className="flex items-center gap-2 shrink-0">

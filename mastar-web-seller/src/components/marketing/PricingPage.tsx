@@ -251,15 +251,11 @@ export function PricingPage({ lang }: PricingPageProps) {
       const data = await fetchSubscriptionPlans();
       setPlans(data.filter((p) => p.is_active !== false));
     } catch {
-      setError(
-        isBn
-          ? 'এই মুহূর্তে প্রাইসিং প্ল্যান লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
-          : 'Could not load live pricing plans right now. Please try again.'
-      );
+      setError('load_failed');
     } finally {
       setLoading(false);
     }
-  }, [isBn]);
+  }, []);
 
   useEffect(() => {
     void loadPlans();
@@ -358,10 +354,13 @@ export function PricingPage({ lang }: PricingPageProps) {
             <AlertCircle className="w-8 h-8 text-ink-muted mx-auto" />
             <div className="space-y-1.5">
               <h2 className="text-[16px] font-bold text-ink">
-                {error ||
-                  (isBn
+                {error === 'load_failed'
+                  ? isBn
+                    ? 'এই মুহূর্তে প্রাইসিং প্ল্যান লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+                    : 'Could not load live pricing plans right now. Please try again.'
+                  : isBn
                     ? 'এই মুহূর্তে কোনো সক্রিয় প্ল্যান পাওয়া যায়নি'
-                    : 'No active plans are currently published')}
+                    : 'No active plans are currently published'}
               </h2>
               <p className="text-[13.5px] text-ink-secondary">
                 {isBn

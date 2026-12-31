@@ -493,6 +493,16 @@ export function ChangelogPage({ lang }: { lang: Language }) {
 
 export function DocsPage({ lang }: { lang: Language }) {
   const isBn = lang === 'bn';
+
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const guides = [
     {
       icon: BookOpen,
@@ -569,7 +579,7 @@ export function DocsPage({ lang }: { lang: Language }) {
             <section
               key={g.id}
               id={g.id}
-              className="rounded-2xl border border-border bg-surface p-6 space-y-4"
+              className="scroll-mt-24 rounded-2xl border border-border bg-surface p-6 space-y-4"
             >
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-accent-soft text-accent-fg flex items-center justify-center shrink-0">

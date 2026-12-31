@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Search, Camera, Sparkles, Home, Bell, ShoppingCart, User } from "lucide-react";
+import { Search, Camera, Home, Bell, ShoppingCart, User } from "lucide-react";
 import { StoreInfo } from "../types/store";
 import { AppLanguage, getTranslations } from "../utils/i18n";
 import type { BottomNavTab } from "./BottomNav";
@@ -8,7 +8,6 @@ interface HeaderProps {
   store: StoreInfo;
   isLoadingStore?: boolean;
   searchQuery: string;
-  aiLogoUrl?: string | null;
   language: AppLanguage;
   activeTab?: BottomNavTab;
   cartCount?: number;
@@ -18,7 +17,6 @@ interface HeaderProps {
   onSelectCart?: () => void;
   onSelectAccount?: () => void;
   onOpenSearchPage: () => void;
-  onOpenAssistant: () => void;
   onGoHome: () => void;
   onOpenImageSearch: () => void;
 }
@@ -27,7 +25,6 @@ export default function Header({
   store,
   isLoadingStore = false,
   searchQuery,
-  aiLogoUrl,
   language,
   activeTab = "home",
   cartCount = 0,
@@ -37,20 +34,14 @@ export default function Header({
   onSelectCart,
   onSelectAccount,
   onOpenSearchPage,
-  onOpenAssistant,
   onGoHome,
   onOpenImageSearch,
 }: HeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
-  const [aiLogoFailed, setAiLogoFailed] = useState(false);
 
   useEffect(() => {
     setLogoFailed(false);
   }, [store.logoUrl]);
-
-  useEffect(() => {
-    setAiLogoFailed(false);
-  }, [aiLogoUrl]);
 
   const t = getTranslations(language);
   const displayName = store.name.trim() || store.slug.trim();
@@ -158,30 +149,6 @@ export default function Header({
     </button>
   );
 
-  const renderAssistantBtn = () => (
-    <button
-      type="button"
-      onClick={onOpenAssistant}
-      aria-label={language === "bn" ? "এআই শপিং অ্যাসিস্ট্যান্ট" : "AI Shopping Assistant"}
-      title={language === "bn" ? "এআই শপিং অ্যাসিস্ট্যান্ট" : "AI Shopping Assistant"}
-      className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-lg hover:bg-zinc-100 text-zinc-700 hover:text-brand flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
-    >
-      {aiLogoUrl && !aiLogoFailed ? (
-        <img
-          src={aiLogoUrl}
-          alt={language === "bn" ? "এআই অ্যাসিস্ট্যান্ট" : "AI Assistant"}
-          referrerPolicy="no-referrer"
-          onError={() => setAiLogoFailed(true)}
-          className="w-7 h-7 object-contain rounded-md"
-        />
-      ) : (
-        <span className="w-7 h-7 rounded-md bg-brand/10 text-brand flex items-center justify-center">
-          <Sparkles className="w-4 h-4" />
-        </span>
-      )}
-    </button>
-  );
-
   const desktopNavItems: {
     id: BottomNavTab;
     label: string;
@@ -256,15 +223,14 @@ export default function Header({
       {/* Mobile Two-Row Header (< md): Full legible brand + full-width search bar with zero overflow */}
       <div className="md:hidden w-full px-3 pt-2 pb-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2 min-w-0">
-          {renderBrand("text-base min-w-0 flex-1 max-w-[calc(100%-48px)]")}
-          {renderAssistantBtn()}
+          {renderBrand("text-base min-w-0 flex-1")}
         </div>
         <div className="flex items-center w-full min-w-0">
           {renderSearchBar(true)}
         </div>
       </div>
 
-      {/* Desktop Single-Row Header (>= md): Brand + Search + Navigation Links + AI Assistant */}
+      {/* Desktop Single-Row Header (>= md): Brand + Search + Navigation Links */}
       <div className="hidden md:flex w-full max-w-7xl mx-auto px-5 h-[64px] items-center gap-4">
         {renderBrand("text-lg lg:text-xl shrink-0 max-w-[230px]")}
         {renderSearchBar(false)}
@@ -279,6 +245,8 @@ export default function Header({
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
+                aria-label={item.label}
+                title={item.label}
                 aria-current={isActive ? "page" : undefined}
                 className={`relative h-9 px-2.5 lg:px-3 rounded-lg inline-flex items-center gap-1.5 text-xs lg:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
@@ -299,8 +267,6 @@ export default function Header({
             );
           })}
         </nav>
-
-        {renderAssistantBtn()}
       </div>
     </header>
   );
