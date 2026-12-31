@@ -724,12 +724,47 @@ async function reserveOrderStockAtomic(
   };
 }
 
+interface StockDeltaResult {
+  ok: boolean;
+  usedRpc: boolean;
+  error?: string;
+}
+
+const PENDING_ORDER_STATUSES = new Set([
+  "pending",
+  "pending_12h",
+  "pending (12h)",
+  "pending (12h window)",
+]);
+
+const PENDING_ORDER_STATUS_VALUES = [
+  "pending",
+  "Pending",
+  "PENDING",
+  "pending_12h",
+  "Pending_12h",
+  "pending (12h)",
+  "Pending (12h)",
+  "pending (12h window)",
+  "Pending (12h Window)",
+  "Pending (12h window)",
+];
+
+const CANCELLED_ORDER_STATUS_VALUES = [
+  "cancelled",
+  "Cancelled",
+  "CANCELLED",
+  "canceled",
+  "Canceled",
+  "CANCELED",
+];
+
 async function applyProductStockDeltas(
   supabase: SupabaseClient,
   storeId: string,
   items: unknown[],
   direction: "decrement" | "restore"
-): Promise<void> {
+): Promise<StockDeltaResult> {
   const rpcItems = buildStockRpcItems(items);
   if (rpcItems.length > 0) {
     try {
@@ -741,16 +776,18 @@ async function applyProductStockDeltas(
       if (!error) {
         const res = parseJsonObjectSafe(data);
         if (!res || res.ok !== true) {
+          const msg = String(res?.error ?? `Atomic stock ${direction} rejected.`);
           console.error(
             `[MASTAR server] Atomic stock ${direction} rejected:`,
             res || data
           );
+          return { ok: false, usedRpc: true, error: msg };
         }
-        return;
+        return { ok: true, usedRpc: true };
       }
       if (!isMissingRpcError(error)) {
         console.error(`[MASTAR server] Atomic stock ${direction} failed:`, error.message);
-        return;
+        return { ok: false, usedRpc: true, error: error.message };
       }
       if (!warnedMissingStockRpc) {
         warnedMissingStockRpc = true;
@@ -759,15 +796,14 @@ async function applyProductStockDeltas(
         );
       }
     } catch (err) {
-      console.error(
-        `[MASTAR server] Atomic stock ${direction} threw:`,
-        err instanceof Error ? err.message : String(err)
-      );
-      return;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[MASTAR server] Atomic stock ${direction} threw:`, msg);
+      return { ok: false, usedRpc: true, error: msg };
     }
   }
 
   const sign = direction === "decrement" ? -1 : 1;
+  const failures: string[] = [];
   for (const rawItem of items) {
     const item = parseJsonObjectSafe(rawItem);
     if (!item) continue;
@@ -776,12 +812,20 @@ async function applyProductStockDeltas(
     const qty = parseStrictStockQuantity(item.quantity);
     if (qty === null) continue;
     try {
-      const { data: prodRow } = await supabase
+      const { data: prodRow, error: fetchErr } = await supabase
         .from("products")
         .select("id, stock, sold_count, variants_tree")
         .eq("store_id", storeId)
         .eq("id", prodId)
         .maybeSingle();
+      if (fetchErr) {
+        failures.push(`product ${prodId}: ${fetchErr.message}`);
+        console.error(
+          `[MASTAR server] Fallback stock ${direction} fetch failed for ${prodId}:`,
+          fetchErr.message
+        );
+        continue;
+      }
       if (!prodRow || typeof prodRow !== "object") continue;
       const prod = prodRow as Record<string, unknown>;
       const patch: Record<string, unknown> = {};
@@ -813,16 +857,32 @@ async function applyProductStockDeltas(
         if (nextTree) patch.variants_tree = nextTree;
       }
       if (Object.keys(patch).length > 0) {
-        await supabase
+        const { error: updateErr } = await supabase
           .from("products")
           .update(patch)
           .eq("store_id", storeId)
           .eq("id", prodId);
+        if (updateErr) {
+          failures.push(`product ${prodId}: ${updateErr.message}`);
+          console.error(
+            `[MASTAR server] Fallback stock ${direction} update failed for ${prodId}:`,
+            updateErr.message
+          );
+        }
       }
-    } catch {
-      // non-blocking best-effort inventory adjustment
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      failures.push(`product ${prodId}: ${msg}`);
+      console.error(
+        `[MASTAR server] Fallback stock ${direction} threw for ${prodId}:`,
+        msg
+      );
     }
   }
+
+  return failures.length > 0
+    ? { ok: false, usedRpc: false, error: failures.join("; ") }
+    : { ok: true, usedRpc: false };
 }
 
 async function insertSellerNotificationServer(
@@ -917,6 +977,8 @@ const SENSITIVE_GATEWAY_KEYS = [
   "apiSecret",
   "secret_key",
   "secretKey",
+  "store_id",
+  "storeId",
   "store_password",
   "storePassword",
   "webhook_url",
@@ -924,6 +986,69 @@ const SENSITIVE_GATEWAY_KEYS = [
   "webhook_secret",
   "webhookSecret",
 ];
+
+// Explicit allowlist matching `public.public_stores` in migration 0006.
+// `payment_config` is included separately after sanitization.
+const PUBLIC_STORE_ALLOWED_KEYS = [
+  "id",
+  "name",
+  "slug",
+  "subdomain",
+  "tagline",
+  "category",
+  "custom_categories",
+  "is_active",
+  "status",
+  "logo_url",
+  "banner_url",
+  "banner_title",
+  "banner_subtitle",
+  "hero_banners",
+  "hero_banner_interval_sec",
+  "custom_sections",
+  "section_order",
+  "primary_color",
+  "custom_domain",
+  "theme",
+  "theme_id",
+  "announcement_text",
+  "announcement_bar",
+  "announcement_direction",
+  "auto_welcome_message",
+  "whatsapp_number",
+  "telegram_number",
+  "support_email",
+  "address",
+  "support_links",
+  "delivery_inside_dhaka",
+  "delivery_outside_dhaka",
+  "delivery_time_inside",
+  "delivery_time_outside",
+  "delivery_inside_days",
+  "delivery_outside_days",
+  "custom_delivery_areas",
+  "free_cancel_enabled",
+  "free_cancel_hours",
+  "cod_enabled",
+  "mobile_banking_enabled",
+  "mobile_banking_accounts",
+  "bank_payment_enabled",
+  "bank_accounts",
+  "advance_payment_enabled",
+  "advance_discount_type",
+  "advance_discount_amount",
+  "return_policy_enabled",
+  "custom_return_policy",
+  "custom_refund_policy",
+  "store_policies",
+  "store_pixel_id",
+  "tiktok_pixel_id",
+  "ga4_measurement_id",
+  "gtm_container_id",
+  "custom_pixel_code",
+  "created_at",
+  "updated_at",
+] as const;
 
 function sanitizePaymentConfigForPublic(raw: unknown): unknown {
   if (raw === null || raw === undefined) return raw;
@@ -944,12 +1069,17 @@ function sanitizePaymentConfigForPublic(raw: unknown): unknown {
   } else if (typeof raw === "object" && !Array.isArray(raw)) {
     obj = raw as Record<string, unknown>;
   } else {
-    return raw;
+    return {};
   }
 
   const out: Record<string, unknown> = { ...obj };
   delete out.blocked_phones;
   delete out.courier_config;
+  delete out.coupons;
+  delete out.promo_codes;
+  for (const secretKey of SENSITIVE_GATEWAY_KEYS) {
+    delete out[secretKey];
+  }
 
   for (const sectionKey of ["personal_auto", "official_gateway"] as const) {
     const section = out[sectionKey];
@@ -967,29 +1097,33 @@ function sanitizePaymentConfigForPublic(raw: unknown): unknown {
   return out;
 }
 
+function pickAllowlistedPublicStoreFields(
+  source: Record<string, unknown>
+): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const key of PUBLIC_STORE_ALLOWED_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(source, key)) {
+      clean[key] = source[key];
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(source, "payment_config")) {
+    clean.payment_config = sanitizePaymentConfigForPublic(source.payment_config);
+  }
+  return clean;
+}
+
 function sanitizeStoreForPublic(
   row: Record<string, unknown> | null
 ): Record<string, unknown> | null {
   if (!row) return null;
-  const sanitized: Record<string, unknown> = { ...row };
-  delete sanitized.owner_email;
-  delete sanitized.owner_phone;
-  delete sanitized.owner_alt_phone;
-  delete sanitized.owner_address;
-  delete sanitized.courier_config;
+  const sanitized = pickAllowlistedPublicStoreFields(row);
 
-  if ("payment_config" in sanitized) {
-    sanitized.payment_config = sanitizePaymentConfigForPublic(
-      sanitized.payment_config
-    );
-  }
-
-  // Also sanitize legacy nested `settings` object/JSON if present
-  if ("settings" in sanitized && sanitized.settings != null) {
+  // Also sanitize legacy nested `settings` object/JSON with the exact same allowlist
+  if (Object.prototype.hasOwnProperty.call(row, "settings") && row.settings != null) {
     let settingsObj: Record<string, unknown> | null = null;
-    if (typeof sanitized.settings === "string") {
+    if (typeof row.settings === "string") {
       try {
-        const parsed = JSON.parse(sanitized.settings);
+        const parsed = JSON.parse(row.settings);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
           settingsObj = parsed as Record<string, unknown>;
         }
@@ -997,24 +1131,13 @@ function sanitizeStoreForPublic(
         settingsObj = null;
       }
     } else if (
-      typeof sanitized.settings === "object" &&
-      !Array.isArray(sanitized.settings)
+      typeof row.settings === "object" &&
+      !Array.isArray(row.settings)
     ) {
-      settingsObj = sanitized.settings as Record<string, unknown>;
+      settingsObj = row.settings as Record<string, unknown>;
     }
     if (settingsObj) {
-      const cleanSettings: Record<string, unknown> = { ...settingsObj };
-      delete cleanSettings.owner_email;
-      delete cleanSettings.owner_phone;
-      delete cleanSettings.owner_alt_phone;
-      delete cleanSettings.owner_address;
-      delete cleanSettings.courier_config;
-      if ("payment_config" in cleanSettings) {
-        cleanSettings.payment_config = sanitizePaymentConfigForPublic(
-          cleanSettings.payment_config
-        );
-      }
-      sanitized.settings = cleanSettings;
+      sanitized.settings = pickAllowlistedPublicStoreFields(settingsObj);
     }
   }
 
@@ -2640,27 +2763,63 @@ async function startServer() {
         }
       } catch (insertErr) {
         if (stockReservation.usedRpc) {
-          await applyProductStockDeltas(supabase, storeId, verifiedItems, "restore");
+          const restoreRes = await applyProductStockDeltas(
+            supabase,
+            storeId,
+            verifiedItems,
+            "restore"
+          );
+          if (!restoreRes.ok) {
+            console.error(
+              `[MASTAR server] CRITICAL: Failed to restore reserved stock after order insert exception (store=${storeId}, order_code=${String(payloadToInsert.order_code || "")}):`,
+              restoreRes.error || "Unknown error"
+            );
+          }
         }
         throw insertErr;
       }
 
       if (error) {
         // Compensate reserved stock if order insert failed
+        let stockRestored = true;
         if (stockReservation.usedRpc) {
-          await applyProductStockDeltas(supabase, storeId, verifiedItems, "restore");
+          const restoreRes = await applyProductStockDeltas(
+            supabase,
+            storeId,
+            verifiedItems,
+            "restore"
+          );
+          if (!restoreRes.ok) {
+            stockRestored = false;
+            console.error(
+              `[MASTAR server] CRITICAL: Failed to restore reserved stock after order insert failure (store=${storeId}, order_code=${String(payloadToInsert.order_code || "")}):`,
+              restoreRes.error || "Unknown error"
+            );
+          }
         }
         res.status(400).json({
           ok: false,
           connected: true,
           error: error.message,
+          ...(stockRestored ? {} : { stock_restore_failed: true }),
         });
         return;
       }
 
       // Legacy fallback only when migration 0006 RPC is not yet deployed
       if (!stockReservation.usedRpc) {
-        await applyProductStockDeltas(supabase, storeId, verifiedItems, "decrement");
+        const decRes = await applyProductStockDeltas(
+          supabase,
+          storeId,
+          verifiedItems,
+          "decrement"
+        );
+        if (!decRes.ok) {
+          console.error(
+            `[MASTAR server] Fallback stock decrement failed after order insert (store=${storeId}, order_code=${String(payloadToInsert.order_code || "")}):`,
+            decRes.error || "Unknown error"
+          );
+        }
       }
 
       // Server-side promo usage increment (best-effort atomic RPC, then read-increment fallback)
@@ -2769,13 +2928,7 @@ async function startServer() {
       }
 
       const rawStatus = String(orderRow.status ?? "").trim().toLowerCase();
-      const CANCELLABLE_STATUSES = new Set([
-        "pending",
-        "pending_12h",
-        "pending (12h)",
-        "pending (12h window)",
-      ]);
-      if (!CANCELLABLE_STATUSES.has(rawStatus)) {
+      if (!PENDING_ORDER_STATUSES.has(rawStatus)) {
         res.status(400).json({
           ok: false,
           error: "This order can no longer be cancelled because it is already being processed.",
@@ -2803,11 +2956,19 @@ async function startServer() {
           ? req.body.cancelled_at.trim()
           : new Date().toISOString();
 
-      let { error } = await supabase
+      // Atomically transition only if status is still pending/cancellable so concurrent
+      // cancels, deletes, or auto-confirms cannot double-restore stock.
+      const statusFilter = Array.from(
+        new Set([...PENDING_ORDER_STATUS_VALUES, String(orderRow.status ?? "")])
+      );
+
+      let { data: updatedRows, error } = await supabase
         .from("orders")
         .update({ status: "cancelled", cancelled_at: cancelledAt })
         .eq("store_id", session.store_id)
-        .eq("order_code", orderCode);
+        .eq("order_code", orderCode)
+        .in("status", statusFilter)
+        .select("id, items");
 
       // Optional-column fallback if `cancelled_at` doesn't exist in this schema
       if (error && /\bcancelled_at\b/i.test(String(error.message || ""))) {
@@ -2815,7 +2976,10 @@ async function startServer() {
           .from("orders")
           .update({ status: "cancelled" })
           .eq("store_id", session.store_id)
-          .eq("order_code", orderCode);
+          .eq("order_code", orderCode)
+          .in("status", statusFilter)
+          .select("id, items");
+        updatedRows = retry.data;
         error = retry.error;
       }
 
@@ -2824,10 +2988,33 @@ async function startServer() {
         return;
       }
 
+      if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+        res.status(409).json({
+          ok: false,
+          error: "This order has already been cancelled or is already being processed.",
+        });
+        return;
+      }
+
+      const updatedOrder = updatedRows[0] as Record<string, unknown>;
+
       // Restore product/variant stock & notify seller on cancellation
-      const orderItems = parseJsonArraySafe(orderRow.items);
+      const orderItems = parseJsonArraySafe(updatedOrder.items ?? orderRow.items);
+      let stockRestored = true;
       if (orderItems.length > 0) {
-        await applyProductStockDeltas(supabase, session.store_id, orderItems, "restore");
+        const restoreRes = await applyProductStockDeltas(
+          supabase,
+          session.store_id,
+          orderItems,
+          "restore"
+        );
+        if (!restoreRes.ok) {
+          stockRestored = false;
+          console.error(
+            `[MASTAR server] CRITICAL: Failed to restore stock after cancelling order (store=${session.store_id}, order_code=${orderCode}):`,
+            restoreRes.error || "Unknown error"
+          );
+        }
       }
       await insertSellerNotificationServer(supabase, {
         store_id: session.store_id,
@@ -2836,7 +3023,12 @@ async function startServer() {
         type: "cancellations_returns",
       });
 
-      res.json({ ok: true, connected: true, cancelled_at: cancelledAt });
+      res.json({
+        ok: true,
+        connected: true,
+        cancelled_at: cancelledAt,
+        stock_restored: stockRestored,
+      });
     } catch {
       res.status(500).json({
         ok: false,
@@ -2912,7 +3104,7 @@ async function startServer() {
         .from("orders")
         .update({ status: "confirmed" })
         .eq("store_id", session.store_id)
-        .in("status", ["pending", "Pending", "pending_12h", "Pending (12h)", "Pending (12h Window)"]);
+        .in("status", PENDING_ORDER_STATUS_VALUES);
       updateQ = dbId ? updateQ.eq("id", dbId) : updateQ.eq("order_code", orderCode);
 
       const { data, error } = await updateQ.select("*");
@@ -3125,9 +3317,6 @@ async function startServer() {
     const orderCodes = Array.isArray(req.body?.orderIds)
       ? req.body.orderIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
       : [];
-    const dbIds = Array.isArray(req.body?.dbIds)
-      ? req.body.dbIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
-      : [];
 
     if (!supabase || orderCodes.length === 0) {
       res.status(400).json({
@@ -3185,11 +3374,80 @@ async function startServer() {
       const ownedCodes = ownedOrders
         .map((o) => (typeof o.order_code === "string" ? o.order_code.trim() : ""))
         .filter(Boolean);
-      const codeSet = new Set(ownedCodes);
-      const idSet = new Set([
-        ...dbIds.map((d: string) => d.trim()),
-        ...ownedOrders.map((o) => String(o.id ?? "").trim()).filter(Boolean),
-      ]);
+
+      // Guard DELETE at the SQL layer so a concurrent auto-confirm / seller update
+      // transitioning an order into a non-deletable status cannot be silently deleted.
+      const deletableStatusFilter = Array.from(
+        new Set([
+          ...PENDING_ORDER_STATUS_VALUES,
+          ...CANCELLED_ORDER_STATUS_VALUES,
+          ...ownedOrders
+            .map((o) => (typeof o.status === "string" ? o.status : ""))
+            .filter((s) => s.length > 0),
+        ])
+      );
+
+      // Delete orders FIRST (return_requests.order_id has no FK) so a blocked delete
+      // never orphans/destroys return requests for a concurrently confirmed order.
+      const { data: deletedOrders, error: ordDelErr } = await supabase
+        .from("orders")
+        .delete()
+        .eq("store_id", session.store_id)
+        .in("order_code", ownedCodes)
+        .in("status", deletableStatusFilter)
+        .select("id, order_code, status, items");
+
+      if (ordDelErr) {
+        res.status(400).json({ ok: false, connected: true, error: ordDelErr.message });
+        return;
+      }
+
+      const deletedRows = Array.isArray(deletedOrders)
+        ? (deletedOrders as Record<string, unknown>[])
+        : [];
+      if (deletedRows.length === 0) {
+        res.status(409).json({
+          ok: false,
+          connected: true,
+          error:
+            "These orders could not be deleted because they were already deleted or are already being processed.",
+        });
+        return;
+      }
+
+      // Atomically restore product/variant stock strictly from the rows actually deleted
+      // and whose status at deletion time was still pending (prevents cancel+delete double-restore).
+      let stockRestored = true;
+      for (const ord of deletedRows) {
+        if (PENDING_ORDER_STATUSES.has(String(ord.status ?? "").trim().toLowerCase())) {
+          const ordItems = parseJsonArraySafe(ord.items);
+          if (ordItems.length > 0) {
+            const restoreRes = await applyProductStockDeltas(
+              supabase,
+              session.store_id,
+              ordItems,
+              "restore"
+            );
+            if (!restoreRes.ok) {
+              stockRestored = false;
+              console.error(
+                `[MASTAR server] CRITICAL: Failed to restore stock after deleting order (store=${session.store_id}, order_code=${String(ord.order_code ?? "")}, id=${String(ord.id ?? "")}):`,
+                restoreRes.error || "Unknown error"
+              );
+            }
+          }
+        }
+      }
+
+      const deletedCodeSet = new Set(
+        deletedRows
+          .map((o) => (typeof o.order_code === "string" ? o.order_code.trim() : ""))
+          .filter(Boolean)
+      );
+      const deletedIdSet = new Set(
+        deletedRows.map((o) => String(o.id ?? "").trim()).filter(Boolean)
+      );
+      const skippedOrderCodes = ownedCodes.filter((c) => !deletedCodeSet.has(c));
 
       const { data: reqRows } = await supabase
         .from("return_requests")
@@ -3204,8 +3462,8 @@ async function startServer() {
           const rCode = typeof row.order_code === "string" ? row.order_code.trim() : "";
           const rOrderId = typeof row.order_id === "string" ? row.order_id.trim() : "";
           if (
-            (rCode && codeSet.has(rCode)) ||
-            (rOrderId && (codeSet.has(rOrderId) || idSet.has(rOrderId)))
+            (rCode && deletedCodeSet.has(rCode)) ||
+            (rOrderId && (deletedCodeSet.has(rOrderId) || deletedIdSet.has(rOrderId)))
           ) {
             if (typeof row.id === "string" && row.id.trim()) {
               deletedReturnRequestIds.push(row.id.trim());
@@ -3219,7 +3477,6 @@ async function startServer() {
         }
       }
 
-      // Delete DB rows FIRST so failed DB deletes never leave broken storage URLs
       if (deletedReturnRequestIds.length > 0) {
         const { error: rrDelErr } = await supabase
           .from("return_requests")
@@ -3227,35 +3484,12 @@ async function startServer() {
           .eq("store_id", session.store_id)
           .in("id", deletedReturnRequestIds);
         if (rrDelErr) {
-          res.status(400).json({ ok: false, error: rrDelErr.message });
-          return;
-        }
-      }
-
-      const { error: ordDelErr } = await supabase
-        .from("orders")
-        .delete()
-        .eq("store_id", session.store_id)
-        .in("order_code", ownedCodes);
-
-      if (ordDelErr) {
-        res.status(400).json({ ok: false, connected: true, error: ordDelErr.message });
-        return;
-      }
-
-      // Restore product/variant stock if any deleted order was still pending (not already cancelled)
-      const PENDING_STATUSES = new Set([
-        "pending",
-        "pending_12h",
-        "pending (12h)",
-        "pending (12h window)",
-      ]);
-      for (const ord of ownedOrders) {
-        if (PENDING_STATUSES.has(String(ord.status ?? "").trim().toLowerCase())) {
-          const ordItems = parseJsonArraySafe(ord.items);
-          if (ordItems.length > 0) {
-            await applyProductStockDeltas(supabase, session.store_id, ordItems, "restore");
-          }
+          console.error(
+            `[MASTAR server] Failed to clean up return_requests after deleting orders (store=${session.store_id}):`,
+            rrDelErr.message
+          );
+          deletedReturnRequestIds.length = 0;
+          proofUrls.length = 0;
         }
       }
 
@@ -3269,7 +3503,13 @@ async function startServer() {
         );
       }
 
-      res.json({ ok: true, connected: true, deletedReturnRequestIds });
+      res.json({
+        ok: true,
+        connected: true,
+        deletedReturnRequestIds,
+        stock_restored: stockRestored,
+        ...(skippedOrderCodes.length > 0 ? { skippedOrderCodes } : {}),
+      });
     } catch {
       res.status(500).json({
         ok: false,
